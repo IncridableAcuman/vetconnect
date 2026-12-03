@@ -105,3 +105,26 @@ This document captures key architectural decisions for the VetConnect MVP, inclu
 - **Decision:** Use deterministic v4/name-based UUIDs for seeded `regions` and `districts` rows in Liquibase (`id UUID PRIMARY KEY`), keeping unique `code` columns (`VARCHAR(32)`/`VARCHAR(64)`) and `region_id UUID` foreign key on `districts`. Future business tables (`veterinarian_profiles`, `pharmacy_profiles`, `livestock_listings`) will reference `regions(id)` and `districts(id)` as `UUID`.
 - **Consequences:** Uniform `UUID` identifier type across the entire schema and frontend/API DTOs without mixed `Short`/`Integer`/`UUID` ID handling.
 
+
+---
+
+## ADR-011: USER-Only Public Registration with Provider Applications (M02)
+- **Status:** Accepted
+- **Context:** M00 `API_DESIGN.md`/`SECURITY.md` originally allowed `register` to accept `accountType` (`USER`/`PROVIDER`), but M02 requires that public registration never grant a trusted role and that `PROVIDER` access come from an approved application.
+- **Decision:** `POST /api/v1/auth/register` accepts only `phoneNumber`, `password`, `firstName`, `lastName`, and optional `email`, and always assigns the seeded `USER` role. A `USER` submits `provider_applications`; only an `ADMIN` can approve, and approval grants `PROVIDER` in the same transaction as the review record. A partial unique index allows at most one `PENDING` application per user while permitting reapplication after rejection.
+- **Alternatives Considered:**
+  - *Keep `accountType` on registration and grant `PROVIDER` immediately:* Rejected because it lets anyone self-assign a trusted role and bypasses moderation.
+  - *Require ADMIN to edit the user's roles directly:* Rejected because it lacks an auditable application/review trail and role assignment would be easy to misuse.
+- **Consequences:** Clear privilege-escalation boundary, auditable provider onboarding, and a frontend flow that shows `PENDING`/`APPROVED`/`REJECTED` application states. M03 professional profiles can build on the approved role instead of re-implementing approval.
+
+---
+
+## ADR-012: HttpOnly Refresh Cookie with Custom CSRF Check (M02)
+- **Status:** Accepted
+- **Context:** Refresh tokens must be usable across reloads but unreadable by JavaScript, while the API is stateless JWT and cannot rely on a server session for CSRF tokens.
+- **Decision:** Store the raw refresh token only in an `HttpOnly`, `Secure` (production), `SameSite=Lax` cookie scoped to `/api/v1/auth`. Protect `POST /auth/refresh` and `POST /auth/logout` with a custom `X-CSRF-Protection: 1` header plus an `Origin`/`Referer` check against `CORS_ALLOWED_ORIGINS`. Keep Spring CSRF disabled for the bearer API, but use a module-contributed `CookieAuthCsrfFilter`. The frontend keeps only the access token in memory and performs a single-flight refresh with `credentials: 'include'`.
+- **Alternatives Considered:**
+  - *Refresh token in `localStorage`:* Rejected because any XSS can exfiltrate a long-lived credential.
+  - *Spring session-based CSRF tokens:* Rejected because the API is stateless and has no server session store.
+  - *Cookie with `SameSite=Strict`:* Rejected because the SPA and API may be on different origins in development, breaking the refresh flow.
+- **Consequences:** Refresh tokens are protected from XSS reads, cross-site POSTs lack credentials, and forged refresh/logout requests fail before reaching controllers. Concurrent frontend refreshes share one request, preventing refresh storms and infinite loops.

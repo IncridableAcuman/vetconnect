@@ -11,26 +11,28 @@ Core security rule: **Never trust client-supplied identity, role, status, or own
 ## 2. Authentication Flow
 
 1. **Registration (`POST /api/v1/auth/register`):**
-   - Accepts `phoneNumber` (`+998XXXXXXXXX`), `password`, `fullName`, optional `email`, and `accountType` (`USER` or `PROVIDER` only—`ADMIN` cannot be self-registered).
-   - Validates password strength (minimum 8 chars, mixed complexity rules enforced via Bean Validation).
+   - Accepts `phoneNumber` (`+998XXXXXXXXX`), `password`, `firstName`, `lastName`, and optional `email`. There is **no** `accountType` field: every public registration creates a `USER` account. `PROVIDER` is granted only through an approved provider application; `ADMIN` is created only by the bootstrap runner.
+   - Normalizes the phone number to `+998XXXXXXXXX` via `UzbekPhoneNumber`; duplicate numbers are rejected with `409 PHONE_NUMBER_ALREADY_REGISTERED`.
+   - Validates password strength (8–72 characters, at least one letter and one digit) via Bean Validation.
    - Hashes password with **BCrypt** (`BCryptPasswordEncoder`, strength `12`).
-   - Creates `User` (`status = ACTIVE`) and assigns requested role (`USER` or `PROVIDER`, with `PROVIDER` also holding `USER` privileges or allowed livestock actions).
-   - Returns JWT access token + refresh token (or user payload + tokens).
+   - Creates `User` with `accountStatus = ACTIVE` and the seeded `USER` role only.
+   - Persists a hashed refresh token and returns the access token plus a public `UserProfileResponse`; `passwordHash` is never serialized.
 
 2. **Login (`POST /api/v1/auth/login`):**
    - Accepts `phoneNumber` and `password`.
-   - Verifies password via constant-time `PasswordEncoder.matches`.
-   - Rejects login if `user.status == BLOCKED` (`403 Forbidden` with code `ACCOUNT_BLOCKED`).
-   - Issues short-lived **JWT Access Token** and creates a new hashed **Refresh Token** in `refresh_tokens`.
+   - Normalizes the phone number and uses a dummy BCrypt hash comparison when the number is unknown so response timing does not reveal account existence.
+   - Returns the same generic `401 INVALID_CREDENTIALS` for an unknown number and a wrong password.
+   - Rejects login if `user.accountStatus == BLOCKED` (`403 Forbidden` with code `ACCOUNT_BLOCKED`).
+   - Issues a short-lived **JWT Access Token** and creates a new hashed **Refresh Token** in `refresh_tokens` with a fresh `family_id`.
 
 3. **Token Refresh (`POST /api/v1/auth/refresh`):**
-   - Accepts refresh token (via `HttpOnly; Secure; SameSite=Lax` cookie or JSON body—see Section 3).
-   - Hashes incoming token with SHA-256 and looks up active record in `refresh_tokens`.
-   - Verifies token is not expired, not revoked, and owner `User.status == ACTIVE`.
-   - **Rotation & Reuse Detection:** Marks the consumed refresh token as `revoked_at = NOW()` and issues a fresh access + refresh token pair. If an already-revoked token is replayed, revokes all active refresh tokens for that user immediately (theft mitigation).
+   - Reads the refresh token only from the `HttpOnly` cookie (`vetconnect_refresh`, path `/api/v1/auth`); there is no request-body fallback. Requests must pass the cookie-CSRF check described in Section 3.
+   - Hashes the incoming token with SHA-256 and looks up its record in `refresh_tokens`.
+   - Verifies the token is not expired, not revoked, and its owner's `accountStatus == ACTIVE`.
+   - **Rotation & Reuse Detection:** Marks the consumed token `revoked_at = NOW()` with `replaced_by_token_id`, issues a fresh access + refresh token in the same family, and saves both changes transactionally. Replaying an already-revoked token is treated as theft: **every token in that `family_id` is revoked** and `401 REFRESH_TOKEN_REUSE_DETECTED` is returned. `refresh()` uses `@Transactional(noRollbackFor = BusinessException.class)` so the family revocation survives the error.
 
 4. **Logout (`POST /api/v1/auth/logout`):**
-   - Revokes the presented refresh token (`revoked_at = NOW()`).
+   - Revokes the presented refresh token (`revoked_at = NOW()`) and returns an expired refresh cookie (`Max-Age=0` with `204`).
 
 ---
 
@@ -38,19 +40,28 @@ Core security rule: **Never trust client-supplied identity, role, status, or own
 
 | Token Type | Format | TTL | Storage (Server) | Storage (Client) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Access Token** | Signed JWT (HS256 / RS256, 256-bit+ secret from env) | **15 minutes** | Stateless *(optionally verified against blocked-user check on mutations)* | In-memory JS variable (never `localStorage` for XSS defense) |
-| **Refresh Token** | 256-bit CSPRNG opaque string | **14 days** | SHA-256 hash stored in `refresh_tokens` | `HttpOnly`, `Secure`, `SameSite=Lax` cookie scoped to `/api/v1/auth` |
+| **Access Token** | Signed JWT (HS256, 256-bit+ secret from `JWT_SIGNING_SECRET`) | **15 minutes** (`JWT_ACCESS_TOKEN_TTL`) | Stateless signature check, plus account state and roles re-read from PostgreSQL on every request | In-memory JS variable (never `localStorage` for XSS defense) |
+| **Refresh Token** | 256-bit CSPRNG opaque string | **7 days** (`JWT_REFRESH_TOKEN_TTL`) | SHA-256 hash stored in `refresh_tokens`; raw value never persisted | `HttpOnly`, `Secure` in production, `SameSite=Lax` cookie scoped to `/api/v1/auth` |
 
 ### JWT Claims Payload
 - `sub`: `userId` (UUID string)
 - `roles`: array of role names (`["USER"]`, `["PROVIDER"]`, `["ADMIN"]`)
+- `iss`: configured issuer (`JWT_ISSUER`)
 - `iat`, `exp`, `jti`
 - **No sensitive PII** (no password hash, no email, no internal flags) inside JWT claims.
 
+### Cookie-CSRF Protection for Refresh & Logout
+Because the refresh cookie is sent automatically by browsers, the two cookie-authenticated endpoints are additionally protected without enabling Spring's session CSRF (the API is stateless bearer):
+- `POST /api/v1/auth/refresh` and `POST /api/v1/auth/logout` require the custom header `X-CSRF-Protection: 1`.
+- The request `Origin` (or `Referer` fallback) must exactly match an entry in `CORS_ALLOWED_ORIGINS`.
+- The cookie is `SameSite=Lax`, so a cross-site POST never carries it.
+- CORS uses an explicit origin allowlist with `allowCredentials = true`; wildcard origins are never allowed with credentials.
+- `CookieAuthCsrfFilter` returns `403 CSRF_VALIDATION_FAILED` before the request reaches the controller when either check fails.
+
 ### Immediate Blocking Enforcement
 When an `ADMIN` blocks a user:
-1. `Identity` sets `users.status = 'BLOCKED'` and revokes all active rows in `refresh_tokens` for that `userId`.
-2. `JwtAuthenticationFilter` (or an active-account check via a lightweight `IdentityQueryPort.isUserActive(userId)` check on authenticated requests) rejects any still-unexpired access token of a `BLOCKED` user with `401/403` (`ACCOUNT_BLOCKED`).
+1. `Identity` sets `users.account_status = 'BLOCKED'` and revokes all active rows in `refresh_tokens` for that `userId`.
+2. `JwtAuthenticationFilter` validates the JWT signature/issuer/expiry and then re-reads the user through `IdentityQueryPort.findUserSummary(userId)`. It rejects a deleted user with `401 UNAUTHORIZED` and a `BLOCKED` user with `403 ACCOUNT_BLOCKED`, so a still-unexpired access token stops working immediately. Roles for the security context come from the database, never from the token alone.
 3. `Veterinary`, `Pharmacy`, and `Livestock` set `is_owner_blocked = true` so the user's profiles/listings immediately disappear from public endpoints.
 
 ---
@@ -59,8 +70,19 @@ When an `ADMIN` blocks a user:
 
 - **Algorithm:** `BCrypt` (`BCryptPasswordEncoder` with cost factor `12`).
 - **Validation:** Passwords must never be logged, serialized in DTO responses, or returned in error messages.
-- **Password Change (`PUT /api/v1/users/me/password`):** Requires verifying `currentPassword` before setting `newPassword`, and revokes all existing refresh tokens for the user to force re-authentication on other devices.
-- **Brute-Force Mitigation:** Basic IP/account login throttling (Spring filter / Bucket4j in-memory per-instance rate limiter or reverse-proxy rate limit; no Redis required in MVP) on `/api/v1/auth/login` and `/api/v1/auth/register`.
+- **Password Change (`PUT /api/v1/users/me/password`):** Not implemented in M02; when added it must verify `currentPassword` before setting `newPassword` and revoke all existing refresh tokens for the user to force re-authentication on other devices.
+- **Brute-Force Mitigation:** Login/registration throttling is deferred to M07 (reverse-proxy rate limiting or an in-memory filter, no Redis).
+
+---
+
+## 4.1 Administrative Provisioning (ADMIN Bootstrap)
+
+The first `ADMIN` is created by `AdminBootstrapRunner`, never by an API call:
+- Disabled by default (`ADMIN_BOOTSTRAP_ENABLED=false`); runs only when explicitly enabled.
+- Requires `ADMIN_BOOTSTRAP_PHONE_NUMBER`, `ADMIN_BOOTSTRAP_PASSWORD`, `ADMIN_BOOTSTRAP_FIRST_NAME`, and `ADMIN_BOOTSTRAP_LAST_NAME`; missing values fail startup with a clear error.
+- Normalizes the phone number, validates password strength (minimum 8 chars, letter + digit), hashes with BCrypt, and assigns only the seeded `ADMIN` role.
+- Idempotent: if an account already exists for the phone number it logs a skip and never overwrites the existing password or roles.
+- The password and hash are never logged, returned by an API, or committed to Git.
 
 ---
 
@@ -68,9 +90,9 @@ When an `ADMIN` blocks a user:
 
 ### Role Hierarchy & Boundaries
 - `GUEST`: Unauthenticated visitor (not a DB role). Read-only access to public approved resources and reference locations.
-- `USER`: Authenticated livestock owner/buyer/seller. Can manage own user profile and own livestock listings. Can upgrade to `PROVIDER` via `POST /api/v1/users/me/become-provider`.
-- `PROVIDER`: Authenticated veterinarian or pharmacy owner. Can manage own veterinarian profile / pharmacy profiles, plus all `USER` capabilities (own livestock listings).
-- `ADMIN`: Platform moderator. Accesses `/api/v1/admin/moderation/**` and can view any profile/listing regardless of approval status for moderation review. `ADMIN` accounts are seeded or provisioned by database/CLI bootstrap—never via public registration.
+- `USER`: Authenticated livestock owner/buyer/seller. Can manage own user profile, own livestock listings, and submit provider applications (`POST /api/v1/users/me/provider-applications`). Cannot assign roles to itself.
+- `PROVIDER`: Authenticated veterinarian or pharmacy owner. Holds all `USER` capabilities and is granted only by `ADMIN` approval of a provider application (transactional role assignment).
+- `ADMIN`: Platform moderator. Accesses `/api/v1/admin/moderation/**` and `/api/v1/admin/identity/**`; reviews provider applications and blocks/unblocks accounts. `ADMIN` accounts are provisioned only by `AdminBootstrapRunner` from environment variables—never via public registration.
 
 ### Endpoint Authorization Matrix
 
@@ -78,7 +100,10 @@ When an `ADMIN` blocks a user:
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | `GET /locations/**` | Allow | Allow | Allow | Allow | Public reference data |
 | `POST /auth/register, login, refresh` | Allow | Allow | Allow | Allow | Public auth endpoints |
-| `GET /users/me`, `PUT /users/me` | Deny | Own | Own | Own | Must match `auth.userId` |
+| `GET /users/me`, `PUT /users/me` | Deny | Own | Own | Own | Must match `auth.userId`; body cannot select another user |
+| `POST /users/me/provider-applications` | Deny | Own (`USER` only) | Deny (`ALREADY_PROVIDER`) | Deny | Applicant is `auth.userId`; at most one `PENDING` |
+| `GET /users/me/provider-applications` | Deny | Own | Own | Own | Lists only `auth.userId` applications |
+| `/api/v1/admin/identity/provider-applications/**` | Deny | Deny | Deny | Allow | Strict `hasRole('ADMIN')` at URL and method level |
 | `GET /veterinarians`, `GET /veterinarians/{id}` | `APPROVED` only | `APPROVED` only | `APPROVED` or Own | All | Non-approved visible only to owner/admin |
 | `POST/PUT/DELETE /veterinarians/**` | Deny | Deny | Own | Deny* | `profile.userId == auth.userId` |
 | `GET /pharmacies`, `GET /pharmacies/{id}` | `APPROVED` only | `APPROVED` only | `APPROVED` or Own | All | Non-approved visible only to owner/admin |

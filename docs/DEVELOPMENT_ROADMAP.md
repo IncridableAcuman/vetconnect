@@ -38,14 +38,14 @@ flowchart LR
 
 ---
 
-## M02 — Identity & Security Foundation
+## M02 — Identity & Security Foundation *(Implemented)*
 - **Responsibilities:**
-  - Implement `Identity` domain (`User`, `Role`, `RefreshToken`), Liquibase migrations for `users`, `roles`, `user_roles`, `refresh_tokens`, and role seeding (`USER`, `PROVIDER`, `ADMIN`).
-  - Implement registration, login, BCrypt hashing, JWT access tokens, refresh token rotation + reuse detection, logout, `/api/v1/auth/**`, `/api/v1/users/**`, and `IdentityQueryPort` / `UserModerationPort`.
-  - Implement frontend `auth` feature (login, register, token refresh interceptor, auth context, user profile page, route guards).
+  - Implement `Identity` domain (`User`, `Role`, `RefreshToken`, `ProviderApplication`), Liquibase migrations for `users`, `roles`, `user_roles`, `refresh_tokens`, `provider_applications`, and role seeding (`USER`, `PROVIDER`, `ADMIN`).
+  - Implement registration (always `USER`), login, BCrypt hashing, JWT access tokens, refresh token rotation + family reuse detection, logout, provider application workflow, ADMIN bootstrap, `/api/v1/auth/**`, `/api/v1/users/**`, `/api/v1/admin/identity/**`, and `IdentityQueryPort` / `UserModerationPort`.
+  - Implement frontend `auth` features (login, register, single-flight token refresh, in-memory access token, auth context, user profile page, provider application page, route guards, logout).
 - **Dependencies:** M01.
-- **Acceptance Criteria:** Users register as `USER` or `PROVIDER`, cannot self-register as `ADMIN`, authenticate with JWT, rotate refresh tokens, and manage own profile. Blocked users are rejected immediately.
-- **Testing Requirements:** JUnit 5 unit tests for token rotation/reuse detection and password validation; Testcontainers integration tests for `/auth/**` and `/users/**` security rules (401/403 checks).
+- **Acceptance Criteria:** Users register only as `USER`, cannot self-register as `PROVIDER` or `ADMIN`, authenticate with JWT, rotate refresh tokens with reuse detection, manage their own profile, and submit provider applications that ADMIN can approve to grant `PROVIDER` transactionally. Blocked users are rejected immediately even with an unexpired access token. Secure ADMIN bootstrap works only when explicitly enabled.
+- **Testing Requirements:** JUnit 5 unit tests for token rotation/reuse detection, phone normalization, password hashing, provider application transitions, and admin bootstrap; Testcontainers integration tests for `/auth/**`, `/users/**`, and `/admin/identity/**` security rules (401/403/409/422 checks); frontend tests for form validation, auth state, protected routes, logout, provider application submission, and refresh behavior.
 
 ---
 

@@ -5,9 +5,20 @@
 - **Base URL:** `/api/v1`
 - **Content Type:** `application/json; charset=utf-8` (except `multipart/form-data` for image upload and binary responses for file serving).
 - **Authentication Header:** `Authorization: Bearer <accessToken>`
-- **Identifiers:** `UUID` strings for user/domain resources; integer IDs for static `regionId` / `districtId`.
+- **Identifiers:** `UUID` strings for all resources, including static `regionId` / `districtId` (ADR-010).
 - **Timestamps:** ISO-8601 UTC (`2026-12-03T06:55:00Z`).
-- **Primary Language & Errors:** Error responses include machine-readable `code` (e.g., `VALIDATION_ERROR`, `RESOURCE_NOT_FOUND`, `ACCOUNT_BLOCKED`) and localized Uzbek `message` (with optional `Accept-Language: uz` default).
+- **Primary Language & Errors:** Error responses include machine-readable `code` (e.g., `VALIDATION_ERROR`, `RESOURCE_NOT_FOUND`, `ACCOUNT_BLOCKED`) and localized Uzbek `message`.
+- **Response Envelope:** Every success response is wrapped in `ApiResponse<T>` (`success`, `data`, `timestamp`, `correlationId`); every error uses `ApiErrorResponse` (`success`, `error`, `timestamp`, `correlationId`) per ADR-009.
+
+### Success Envelope
+```json
+{
+  "success": true,
+  "data": {},
+  "timestamp": "2026-12-03T06:55:00Z",
+  "correlationId": "5ce0d1e2-0f5c-4f80-8e1a-2ac2f7a9b111"
+}
+```
 
 ---
 
@@ -38,20 +49,22 @@
 ### Validation & Error Response Structure
 ```json
 {
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Kiritilgan ma'lumotlarda xatolik bor",
+    "details": [
+      {
+        "field": "price",
+        "message": "Narx 0 dan kichik bo'lishi mumkin emas"
+      }
+    ]
+  },
   "timestamp": "2026-12-03T06:55:00Z",
-  "status": 400,
-  "error": "Bad Request",
-  "code": "VALIDATION_ERROR",
-  "message": "Kiritilgan ma'lumotlarda xatolik bor",
-  "path": "/api/v1/livestock",
-  "fieldErrors": [
-    {
-      "field": "price",
-      "message": "Narx 0 dan kichik bo'lishi mumkin emas"
-    }
-  ]
+  "correlationId": "5ce0d1e2-0f5c-4f80-8e1a-2ac2f7a9b111"
 }
 ```
+The HTTP status accompanies the envelope; the body never leaks stack traces or internal class names.
 
 ### Standard HTTP Status Codes
 | Code | Meaning | Typical Trigger |
@@ -76,36 +89,55 @@
 
 | Method | Path | Auth | Request DTO Responsibilities | Success |
 | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/auth/register` | Public | `phoneNumber`, `password`, `fullName`, optional `email`, `accountType` (`USER` or `PROVIDER`) | `201` AuthResponse |
+| `POST` | `/auth/register` | Public | `phoneNumber`, `password`, `firstName`, `lastName`, optional `email`; always creates `USER` | `201` AuthResponse |
 | `POST` | `/auth/login` | Public | `phoneNumber`, `password` | `200` AuthResponse |
-| `POST` | `/auth/refresh` | Public (Cookie/Body) | Optional `refreshToken` (if cookie absent) | `200` AuthResponse |
-| `POST` | `/auth/logout` | Public/Auth | Optional `refreshToken` (revokes refresh token, clears cookie) | `204` |
+| `POST` | `/auth/refresh` | Cookie + `X-CSRF-Protection` | No body; reads `HttpOnly` refresh cookie, rotates the token | `200` AuthResponse |
+| `POST` | `/auth/logout` | Cookie + `X-CSRF-Protection` | No body; revokes the refresh token and clears the cookie | `204` |
 
 **Example `POST /api/v1/auth/register` Request:**
 ```json
 {
   "phoneNumber": "+998901234567",
   "password": "StrongPassword123",
-  "fullName": "Alisher Karimov",
-  "email": "alisher@example.uz",
-  "accountType": "USER"
+  "firstName": "Alisher",
+  "lastName": "Karimov",
+  "email": "alisher@example.uz"
 }
 ```
-**Example `AuthResponse` (`201` / `200`):** *(Refresh token is set in `HttpOnly` cookie)*
+**Example `AuthResponse` (`201` / `200`):** *(Refresh token is set only in the `vetconnect_refresh` `HttpOnly` cookie)*
 ```json
 {
-  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
-  "tokenType": "Bearer",
-  "expiresInSeconds": 900,
-  "user": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "phoneNumber": "+998901234567",
-    "fullName": "Alisher Karimov",
-    "roles": ["USER"],
-    "status": "ACTIVE"
-  }
+  "success": true,
+  "data": {
+    "accessToken": "eyJhbGciOiJIUzI1NiIs...",
+    "tokenType": "Bearer",
+    "expiresInSeconds": 900,
+    "user": {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "phoneNumber": "+998901234567",
+      "email": "alisher@example.uz",
+      "firstName": "Alisher",
+      "lastName": "Karimov",
+      "accountStatus": "ACTIVE",
+      "roles": ["USER"],
+      "createdAt": "2026-12-03T06:55:00Z",
+      "updatedAt": "2026-12-03T06:55:00Z"
+    }
+  },
+  "timestamp": "2026-12-03T06:55:00Z",
+  "correlationId": "5ce0d1e2-0f5c-4f80-8e1a-2ac2f7a9b111"
 }
 ```
+
+**Authentication errors:**
+| Status | Code | Meaning |
+| :--- | :--- | :--- |
+| `401` | `INVALID_CREDENTIALS` | Generic login failure; does not reveal whether the phone number exists |
+| `403` | `ACCOUNT_BLOCKED` | Correct credentials but the account is `BLOCKED` |
+| `409` | `PHONE_NUMBER_ALREADY_REGISTERED` | Registration conflict |
+| `401` | `INVALID_REFRESH_TOKEN` | Missing, expired, or unknown refresh cookie |
+| `401` | `REFRESH_TOKEN_REUSE_DETECTED` | A revoked token was replayed; its whole family is revoked |
+| `403` | `CSRF_VALIDATION_FAILED` | Missing protection header or disallowed Origin on refresh/logout |
 
 ---
 
@@ -114,9 +146,23 @@
 | Method | Path | Auth | Responsibility | Success |
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/users/me` | Authenticated | Fetch current authenticated user profile | `200` UserProfileResponse |
-| `PUT` | `/users/me` | Authenticated | Update `fullName`, optional `email` | `200` UserProfileResponse |
-| `PUT` | `/users/me/password` | Authenticated | Verify `currentPassword`, set `newPassword`, revoke refresh tokens | `204` |
-| `POST` | `/users/me/become-provider` | `USER` | Grant `PROVIDER` role to current user | `200` UserProfileResponse |
+| `PUT` | `/users/me` | Authenticated | Update `firstName`, `lastName`, optional `email`; body cannot change `id`, roles, or status | `200` UserProfileResponse |
+| `POST` | `/users/me/provider-applications` | `USER` | Submit `applicationNote`; rejected if a `PENDING` application exists (`409`) or the account is already `PROVIDER` | `201` ProviderApplicationResponse |
+| `GET` | `/users/me/provider-applications` | Authenticated | List the authenticated user's applications, newest first | `200` ProviderApplicationResponse[] |
+
+**Provider application statuses:** `PENDING` → `APPROVED` (grants `PROVIDER` transactionally) or `PENDING` → `REJECTED` (requires `rejectionReason`). Reapplication is allowed after rejection.
+
+### 4.2.1 Admin Identity (`/api/v1/admin/identity`) — *Identity Module*
+
+All endpoints require `ADMIN` at both the URL and method-security layers.
+
+| Method | Path | Request Body | Success |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/admin/identity/provider-applications?status=PENDING&page=0&size=20` | — | `200` PageResponse<ProviderApplicationResponse> |
+| `POST` | `/admin/identity/provider-applications/{id}/approve` | — | `200` ProviderApplicationResponse (`APPROVED`, `reviewedBy`, `reviewedAt`) |
+| `POST` | `/admin/identity/provider-applications/{id}/reject` | `{ "reason": "..." }` (required) | `200` ProviderApplicationResponse (`REJECTED`, `rejectionReason`) |
+
+Reviewing an application twice returns `422 INVALID_STATE_TRANSITION`.
 
 ---
 

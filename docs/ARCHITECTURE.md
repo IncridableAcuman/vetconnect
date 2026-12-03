@@ -37,10 +37,11 @@ Infrastructure components are strictly limited to **Docker**, **Docker Compose**
 ### 3.1 Exactly Five Business Modules
 
 1. **Identity (`com.vetconnect.identity`)**
-   - **Responsibilities:** User registration, authentication, JWT access token issuance, refresh token rotation/revocation, user profile management, role assignment (`USER`, `PROVIDER`, `ADMIN`), and account status enforcement (`ACTIVE`, `BLOCKED`).
+   - **Responsibilities:** User registration, authentication, JWT access token issuance, refresh token rotation/revocation with family reuse detection, user profile management, role assignment (`USER`, `PROVIDER`, `ADMIN`), provider application review, secure ADMIN bootstrap, and account status enforcement (`ACTIVE`, `BLOCKED`).
    - **Exposed Contracts:**
-     - `IdentityQueryPort`: Read user summary (`userId`, `fullName`, `phoneNumber`, `status`, `roles`) for internal validation/display.
-     - `UserModerationPort`: `blockUser(userId)`, `unblockUser(userId)` invoked solely by `Moderation`.
+     - `IdentityQueryPort`: Read user summary (`userId`, `firstName`, `lastName`, `phoneNumber`, `status`, `roles`) and `isUserActive(userId)` for the JWT filter and internal validation/display.
+     - `UserModerationPort`: `blockUser(userId)`, `unblockUser(userId)` invoked solely by `Moderation`; blocking also revokes the user's refresh tokens.
+   - **Security Filters:** `JwtAuthenticationFilter` authenticates bearer tokens and re-reads account state/roles from PostgreSQL on every request; `CookieAuthCsrfFilter` guards the cookie-authenticated refresh/logout endpoints. Both plug into `SecurityConfig` through `SecurityFilterContributor`, so the shared kernel never imports Identity internals.
 
 2. **Veterinary (`com.vetconnect.veterinary`)**
    - **Responsibilities:** Veterinarian profile creation/updates/deletion by owners, specialization and experience management, approval status lifecycle (`PENDING`, `APPROVED`, `REJECTED`), and public/admin search & filtering by specialization, region, and district.

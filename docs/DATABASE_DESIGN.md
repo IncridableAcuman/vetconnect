@@ -4,8 +4,7 @@
 
 - **Database Engine:** PostgreSQL 16+, managed strictly via **Liquibase** changelogs.
 - **Primary Keys:**
-  - `UUID` for all user, business, and audit entities (`users`, `refresh_tokens`, `veterinarian_profiles`, `pharmacy_profiles`, `livestock_listings`, `livestock_images`, `moderation_actions`) to prevent sequential ID enumeration and avoid cross-module sequence coupling.
-  - `SMALLINT` / `INTEGER` for static reference lookup tables (`roles`, `regions`, `districts`) for compact storage and fast index joins.
+  - `UUID` for all tables, including identity, business, audit, and static reference tables (`users`, `roles`, `user_roles`, `refresh_tokens`, `provider_applications`, `regions`, `districts`, `veterinarian_profiles`, `pharmacy_profiles`, `livestock_listings`, `livestock_images`, `moderation_actions`), per ADR-010, to prevent sequential ID enumeration and avoid cross-module sequence coupling. Reference tables keep a unique human-readable `code` column for stable lookup.
 - **Enum / Status Strategy:** Stored as `VARCHAR(32)` paired with PostgreSQL `CHECK` constraints (and `@Enumerated(EnumType.STRING)` in JPA) instead of native PostgreSQL `ENUM` types, making Liquibase schema evolution straightforward.
 - **Audit Fields:**
   - Mutable entities carry `created_at TIMESTAMPTZ NOT NULL` and `updated_at TIMESTAMPTZ NOT NULL`.
@@ -22,7 +21,8 @@
 | `users` | `User` | **Identity** | Accounts, credentials, status (`ACTIVE` / `BLOCKED`). |
 | `roles` | `Role` | **Identity** | Seeded system roles (`USER`, `PROVIDER`, `ADMIN`). |
 | `user_roles` | *(join table)* | **Identity** | Maps users to one or more roles. |
-| `refresh_tokens` | `RefreshToken` | **Identity** | Hashed revocable refresh tokens for rotation & blocking. |
+| `refresh_tokens` | `RefreshToken` | **Identity** | Hashed revocable refresh tokens for rotation, family reuse detection & blocking. |
+| `provider_applications` | `ProviderApplication` | **Identity** | USER requests for the PROVIDER role with PENDING/APPROVED/REJECTED review state. |
 | `veterinarian_profiles` | `VeterinarianProfile` | **Veterinary** | 1:0..1 profile per provider (`UNIQUE(user_id)` when not deleted). |
 | `pharmacy_profiles` | `PharmacyProfile` | **Pharmacy** | 1:N profiles per provider (supports pharmacy branches). |
 | `livestock_listings` | `LivestockListing` | **Livestock** | Marketplace animal listings with dual moderation/listing status. |
@@ -42,6 +42,7 @@ erDiagram
     regions ||--o{ districts : "contains"
     users }o--o{ roles : "assigned via user_roles"
     users ||--o{ refresh_tokens : "issues"
+    users ||--o{ provider_applications : "submits / reviews"
     users ||--o| veterinarian_profiles : "owns (1:0..1)"
     users ||--o{ pharmacy_profiles : "owns (1:N)"
     users ||--o{ livestock_listings : "owns (1:N)"
@@ -57,16 +58,17 @@ erDiagram
     users {
         uuid id PK
         varchar phone_number UK
-        varchar email UK
+        varchar email "nullable, UK when present"
         varchar password_hash
-        varchar full_name
-        varchar status
+        varchar first_name
+        varchar last_name
+        varchar account_status
         timestamptz created_at
         timestamptz updated_at
     }
 
     roles {
-        smallint id PK
+        uuid id PK
         varchar name UK
         varchar description
     }
@@ -75,21 +77,35 @@ erDiagram
         uuid id PK
         uuid user_id FK
         varchar token_hash UK
+        uuid family_id
         timestamptz expires_at
         timestamptz revoked_at
+        uuid replaced_by_token_id
         timestamptz created_at
     }
 
+    provider_applications {
+        uuid id PK
+        uuid user_id FK
+        varchar status
+        text application_note
+        uuid reviewed_by FK
+        timestamptz reviewed_at
+        text rejection_reason
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
     regions {
-        smallint id PK
+        uuid id PK
         varchar code UK
         varchar name_uz
         varchar name_ru
     }
 
     districts {
-        integer id PK
-        smallint region_id FK
+        uuid id PK
+        uuid region_id FK
         varchar code UK
         varchar name_uz
         varchar name_ru
@@ -104,8 +120,8 @@ erDiagram
         smallint experience_years
         varchar contact_phone
         varchar telegram_username
-        smallint region_id FK
-        integer district_id FK
+        uuid region_id FK
+        uuid district_id FK
         varchar address_note
         varchar approval_status
         text rejection_reason
@@ -123,8 +139,8 @@ erDiagram
         varchar contact_phone
         varchar address
         varchar working_hours
-        smallint region_id FK
-        integer district_id FK
+        uuid region_id FK
+        uuid district_id FK
         varchar approval_status
         text rejection_reason
         boolean is_owner_blocked
@@ -146,8 +162,8 @@ erDiagram
         integer quantity
         text description
         varchar contact_phone
-        smallint region_id FK
-        integer district_id FK
+        uuid region_id FK
+        uuid district_id FK
         varchar moderation_status
         varchar listing_status
         text rejection_reason
@@ -188,17 +204,18 @@ erDiagram
 #### `users`
 - **PK:** `id UUID`
 - **Columns:**
-  - `phone_number VARCHAR(20) NOT NULL` — E.164 format (`+998XXXXXXXXX`), primary login identifier.
+  - `phone_number VARCHAR(20) NOT NULL` — normalized Uzbekistan E.164 format (`+998XXXXXXXXX`), primary login identifier.
   - `email VARCHAR(255) NULL` — optional contact/account email.
-  - `password_hash VARCHAR(255) NOT NULL` — BCrypt hash.
-  - `full_name VARCHAR(120) NOT NULL`
-  - `status VARCHAR(32) NOT NULL DEFAULT 'ACTIVE'` — `CHECK (status IN ('ACTIVE', 'BLOCKED'))`
+  - `password_hash VARCHAR(255) NOT NULL` — BCrypt hash (cost factor 12).
+  - `first_name VARCHAR(60) NOT NULL`
+  - `last_name VARCHAR(60) NOT NULL`
+  - `account_status VARCHAR(32) NOT NULL DEFAULT 'ACTIVE'` — `CHECK (account_status IN ('ACTIVE', 'BLOCKED'))`.
   - `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`
-- **Unique Constraints:** `uq_users_phone_number (phone_number)`, partial unique index `uq_users_email_not_null (LOWER(email)) WHERE email IS NOT NULL`.
-- **Indexes:** `idx_users_status (status)`.
+- **Unique Constraints:** `uq_users_phone_number (phone_number)`, partial unique index `uq_users_email_lower (LOWER(email)) WHERE email IS NOT NULL`.
+- **Indexes:** `idx_users_account_status (account_status)`.
 
 #### `roles` & `user_roles`
-- `roles`: `id SMALLINT PK`, `name VARCHAR(32) NOT NULL UNIQUE` (`CHECK (name IN ('USER', 'PROVIDER', 'ADMIN'))`), `description VARCHAR(255)`.
+- `roles`: `id UUID PK`, `name VARCHAR(32) NOT NULL UNIQUE` (`CHECK (name IN ('USER', 'PROVIDER', 'ADMIN'))`), `description VARCHAR(255)`. Seeded with deterministic UUIDs (`...0001` USER, `...0002` PROVIDER, `...0003` ADMIN).
 - `user_roles`: Composite PK `(user_id, role_id)` with `FK user_id -> users(id) ON DELETE CASCADE`, `FK role_id -> roles(id)`.
 - **Indexes:** `idx_user_roles_role_id (role_id)`.
 
@@ -206,24 +223,40 @@ erDiagram
 - **PK:** `id UUID`
 - **FK:** `user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE`
 - **Columns:**
-  - `token_hash VARCHAR(64) NOT NULL` — SHA-256 hex digest of opaque refresh token.
+  - `token_hash VARCHAR(64) NOT NULL` — SHA-256 hex digest of the opaque refresh token; raw tokens are never stored.
+  - `family_id UUID NOT NULL` — rotation lineage root shared by every token from the same login.
   - `expires_at TIMESTAMPTZ NOT NULL`
   - `revoked_at TIMESTAMPTZ NULL`
+  - `replaced_by_token_id UUID NULL` — link to the rotation replacement.
   - `created_at TIMESTAMPTZ NOT NULL`
-- **Unique Constraints:** `uq_refresh_tokens_hash (token_hash)`.
-- **Indexes:** `idx_refresh_tokens_user_active (user_id) WHERE revoked_at IS NULL`.
+- **Unique Constraints:** `uq_refresh_tokens_token_hash (token_hash)`.
+- **Indexes:** `idx_refresh_tokens_user_active (user_id) WHERE revoked_at IS NULL`, `idx_refresh_tokens_family_id (family_id)`.
+
+#### `provider_applications`
+- **PK:** `id UUID`
+- **FKs:**
+  - `user_id UUID NOT NULL REFERENCES users(id)` — applicant.
+  - `reviewed_by UUID NULL REFERENCES users(id)` — reviewing ADMIN.
+- **Columns:**
+  - `status VARCHAR(32) NOT NULL DEFAULT 'PENDING'` — `CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED'))`.
+  - `application_note TEXT NULL`
+  - `reviewed_at TIMESTAMPTZ NULL`
+  - `rejection_reason TEXT NULL` — required by domain validation for `REJECTED`.
+  - `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`
+- **Unique Constraints:** Partial unique index `uq_provider_applications_pending_user (user_id) WHERE status = 'PENDING'` — a user can have at most one pending application while remaining free to reapply after rejection.
+- **Indexes:** `idx_provider_applications_user (user_id, created_at DESC)`, `idx_provider_applications_status (status, created_at)`.
 
 ---
 
 ### 4.2 Shared Reference Tables (`regions`, `districts`)
 
 #### `regions`
-- **PK:** `id SMALLINT` (1..14 seeded via Liquibase)
+- **PK:** `id UUID` (14 regions seeded via Liquibase)
 - **Columns:** `code VARCHAR(32) NOT NULL UNIQUE`, `name_uz VARCHAR(100) NOT NULL`, `name_ru VARCHAR(100) NULL`.
 
 #### `districts`
-- **PK:** `id INTEGER` (seeded via Liquibase)
-- **FK:** `region_id SMALLINT NOT NULL REFERENCES regions(id)`
+- **PK:** `id UUID` (seeded via Liquibase)
+- **FK:** `region_id UUID NOT NULL REFERENCES regions(id)`
 - **Columns:** `code VARCHAR(64) NOT NULL UNIQUE`, `name_uz VARCHAR(120) NOT NULL`, `name_ru VARCHAR(120) NULL`.
 - **Indexes:** `idx_districts_region_id (region_id)`.
 
@@ -235,8 +268,8 @@ erDiagram
 - **PK:** `id UUID`
 - **FKs:**
   - `user_id UUID NOT NULL REFERENCES users(id)`
-  - `region_id SMALLINT NOT NULL REFERENCES regions(id)`
-  - `district_id INTEGER NOT NULL REFERENCES districts(id)`
+  - `region_id UUID NOT NULL REFERENCES regions(id)`
+  - `district_id UUID NOT NULL REFERENCES districts(id)`
 - **Columns:**
   - `display_name VARCHAR(120) NOT NULL`
   - `specialization VARCHAR(32) NOT NULL` — `CHECK (specialization IN ('GENERAL', 'LARGE_ANIMALS', 'SMALL_RUMINANTS', 'POULTRY', 'EQUINE', 'SURGERY', 'REPRODUCTION'))`
@@ -262,8 +295,8 @@ erDiagram
 - **PK:** `id UUID`
 - **FKs:**
   - `user_id UUID NOT NULL REFERENCES users(id)`
-  - `region_id SMALLINT NOT NULL REFERENCES regions(id)`
-  - `district_id INTEGER NOT NULL REFERENCES districts(id)`
+  - `region_id UUID NOT NULL REFERENCES regions(id)`
+  - `district_id UUID NOT NULL REFERENCES districts(id)`
 - **Columns:**
   - `name VARCHAR(150) NOT NULL`
   - `description TEXT NULL`
@@ -287,8 +320,8 @@ erDiagram
 - **PK:** `id UUID`
 - **FKs:**
   - `user_id UUID NOT NULL REFERENCES users(id)`
-  - `region_id SMALLINT NOT NULL REFERENCES regions(id)`
-  - `district_id INTEGER NOT NULL REFERENCES districts(id)`
+  - `region_id UUID NOT NULL REFERENCES regions(id)`
+  - `district_id UUID NOT NULL REFERENCES districts(id)`
 - **Columns:**
   - `title VARCHAR(160) NOT NULL`
   - `category VARCHAR(32) NOT NULL` — `CHECK (category IN ('CATTLE', 'SHEEP', 'GOAT', 'HORSE', 'CAMEL', 'POULTRY', 'OTHER'))`
