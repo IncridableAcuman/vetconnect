@@ -1,0 +1,16 @@
+spring:
+  jpa:
+    show-sql: false
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  structured:
+    format:
+      console: logstash
+  level:
+    root: INFO
+    com.vetconnect: INFO

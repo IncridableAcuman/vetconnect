@@ -1,0 +1,28 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Backend / Java / Gradle
+backend/.gradle/
+backend/build/
+backend/out/
+backend/bin/
+*.log
+
+# Frontend / Node
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+
+# Docker local volumes
+infrastructure/docker/data/

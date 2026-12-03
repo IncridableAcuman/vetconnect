@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/vetconnect_test}
+    username: ${DB_USERNAME:test}
+    password: ${DB_PASSWORD:test}
+  jpa:
+    show-sql: false
+
+logging:
+  level:
+    com.vetconnect: INFO
+    org.testcontainers: INFO

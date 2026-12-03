@@ -1,0 +1,118 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-regions-table
+      author: vetconnect
+      changes:
+        - createTable:
+            tableName: regions
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_regions
+                    nullable: false
+              - column:
+                  name: code
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uq_regions_code
+              - column:
+                  name: name_uz
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uq_regions_name_uz
+              - column:
+                  name: name_ru
+                  type: varchar(100)
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: regions
+            indexName: idx_regions_name_uz
+            columns:
+              - column:
+                  name: name_uz
+
+  - changeSet:
+      id: 001-create-districts-table
+      author: vetconnect
+      changes:
+        - createTable:
+            tableName: districts
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_districts
+                    nullable: false
+              - column:
+                  name: region_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_districts_region_id
+                    referencedTableName: regions
+                    referencedColumnNames: id
+              - column:
+                  name: code
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uq_districts_code
+              - column:
+                  name: name_uz
+                  type: varchar(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name_ru
+                  type: varchar(120)
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: districts
+            columnNames: region_id, name_uz
+            constraintName: uq_districts_region_name_uz
+        - createIndex:
+            tableName: districts
+            indexName: idx_districts_region_id
+            columns:
+              - column:
+                  name: region_id
+        - createIndex:
+            tableName: districts
+            indexName: idx_districts_region_name_uz
+            columns:
+              - column:
+                  name: region_id
+              - column:
+                  name: name_uz

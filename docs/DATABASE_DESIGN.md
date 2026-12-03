@@ -1,0 +1,353 @@
+# VetConnect — Database Design
+
+## 1. Schema Principles & Conventions
+
+- **Database Engine:** PostgreSQL 16+, managed strictly via **Liquibase** changelogs.
+- **Primary Keys:**
+  - `UUID` for all user, business, and audit entities (`users`, `refresh_tokens`, `veterinarian_profiles`, `pharmacy_profiles`, `livestock_listings`, `livestock_images`, `moderation_actions`) to prevent sequential ID enumeration and avoid cross-module sequence coupling.
+  - `SMALLINT` / `INTEGER` for static reference lookup tables (`roles`, `regions`, `districts`) for compact storage and fast index joins.
+- **Enum / Status Strategy:** Stored as `VARCHAR(32)` paired with PostgreSQL `CHECK` constraints (and `@Enumerated(EnumType.STRING)` in JPA) instead of native PostgreSQL `ENUM` types, making Liquibase schema evolution straightforward.
+- **Audit Fields:**
+  - Mutable entities carry `created_at TIMESTAMPTZ NOT NULL` and `updated_at TIMESTAMPTZ NOT NULL`.
+  - Soft-deletable business entities (`veterinarian_profiles`, `pharmacy_profiles`, `livestock_listings`) include `deleted_at TIMESTAMPTZ NULL` so moderation audit history (`moderation_actions.target_id`) remains meaningful after user deletion.
+  - `moderation_actions` is append-only (`created_at TIMESTAMPTZ NOT NULL`, no `updated_at`).
+- **Module Data Ownership:** Each module accesses **only** the tables it owns via its own Spring Data JPA repositories. Cross-module references use scalar IDs (`owner_user_id`, `region_id`, `district_id`) backed by PostgreSQL foreign keys for referential integrity (except `moderation_actions.target_id`, which is polymorphic across modules).
+
+---
+
+## 2. Entity Ownership Summary
+
+| Table | Entity | Owning Module | Notes |
+| :--- | :--- | :--- | :--- |
+| `users` | `User` | **Identity** | Accounts, credentials, status (`ACTIVE` / `BLOCKED`). |
+| `roles` | `Role` | **Identity** | Seeded system roles (`USER`, `PROVIDER`, `ADMIN`). |
+| `user_roles` | *(join table)* | **Identity** | Maps users to one or more roles. |
+| `refresh_tokens` | `RefreshToken` | **Identity** | Hashed revocable refresh tokens for rotation & blocking. |
+| `veterinarian_profiles` | `VeterinarianProfile` | **Veterinary** | 1:0..1 profile per provider (`UNIQUE(user_id)` when not deleted). |
+| `pharmacy_profiles` | `PharmacyProfile` | **Pharmacy** | 1:N profiles per provider (supports pharmacy branches). |
+| `livestock_listings` | `LivestockListing` | **Livestock** | Marketplace animal listings with dual moderation/listing status. |
+| `livestock_images` | `LivestockImage` | **Livestock** | Up to 5 ordered images per livestock listing. |
+| `moderation_actions` | `ModerationAction` | **Moderation** | Immutable audit trail of admin approvals, rejections, blocks. |
+| `regions` | `Region` | **Shared Reference Kernel** | Read-only Uzbekistan regions/city (*Viloyatlar*), Liquibase-seeded. |
+| `districts` | `District` | **Shared Reference Kernel** | Read-only Uzbekistan districts (*Tumanlar*), Liquibase-seeded. |
+
+*(Unnecessary tables such as standalone `permissions`, `user_sessions`, `notifications`, or generic `media_assets` are intentionally avoided for MVP.)*
+
+---
+
+## 3. Entity-Relationship Diagram
+
+```mermaid
+erDiagram
+    regions ||--o{ districts : "contains"
+    users }o--o{ roles : "assigned via user_roles"
+    users ||--o{ refresh_tokens : "issues"
+    users ||--o| veterinarian_profiles : "owns (1:0..1)"
+    users ||--o{ pharmacy_profiles : "owns (1:N)"
+    users ||--o{ livestock_listings : "owns (1:N)"
+    livestock_listings ||--o{ livestock_images : "has (0..5)"
+    regions ||--o{ veterinarian_profiles : "locates"
+    districts ||--o{ veterinarian_profiles : "locates"
+    regions ||--o{ pharmacy_profiles : "locates"
+    districts ||--o{ pharmacy_profiles : "locates"
+    regions ||--o{ livestock_listings : "locates"
+    districts ||--o{ livestock_listings : "locates"
+    users ||--o{ moderation_actions : "moderated by (admin)"
+
+    users {
+        uuid id PK
+        varchar phone_number UK
+        varchar email UK
+        varchar password_hash
+        varchar full_name
+        varchar status
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    roles {
+        smallint id PK
+        varchar name UK
+        varchar description
+    }
+
+    refresh_tokens {
+        uuid id PK
+        uuid user_id FK
+        varchar token_hash UK
+        timestamptz expires_at
+        timestamptz revoked_at
+        timestamptz created_at
+    }
+
+    regions {
+        smallint id PK
+        varchar code UK
+        varchar name_uz
+        varchar name_ru
+    }
+
+    districts {
+        integer id PK
+        smallint region_id FK
+        varchar code UK
+        varchar name_uz
+        varchar name_ru
+    }
+
+    veterinarian_profiles {
+        uuid id PK
+        uuid user_id FK
+        varchar display_name
+        varchar specialization
+        text specialization_details
+        smallint experience_years
+        varchar contact_phone
+        varchar telegram_username
+        smallint region_id FK
+        integer district_id FK
+        varchar address_note
+        varchar approval_status
+        text rejection_reason
+        boolean is_owner_blocked
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at
+    }
+
+    pharmacy_profiles {
+        uuid id PK
+        uuid user_id FK
+        varchar name
+        text description
+        varchar contact_phone
+        varchar address
+        varchar working_hours
+        smallint region_id FK
+        integer district_id FK
+        varchar approval_status
+        text rejection_reason
+        boolean is_owner_blocked
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at
+    }
+
+    livestock_listings {
+        uuid id PK
+        uuid user_id FK
+        varchar title
+        varchar category
+        varchar breed
+        integer age_months
+        varchar gender
+        numeric price
+        varchar currency
+        integer quantity
+        text description
+        varchar contact_phone
+        smallint region_id FK
+        integer district_id FK
+        varchar moderation_status
+        varchar listing_status
+        text rejection_reason
+        boolean is_owner_blocked
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at
+    }
+
+    livestock_images {
+        uuid id PK
+        uuid listing_id FK
+        varchar storage_key UK
+        varchar content_type
+        bigint size_bytes
+        smallint display_order
+        boolean is_primary
+        timestamptz created_at
+    }
+
+    moderation_actions {
+        uuid id PK
+        uuid moderator_id FK
+        varchar target_type
+        uuid target_id
+        varchar action_type
+        text reason
+        timestamptz created_at
+    }
+```
+
+---
+
+## 4. Detailed Table Definitions
+
+### 4.1 Identity Module Tables
+
+#### `users`
+- **PK:** `id UUID`
+- **Columns:**
+  - `phone_number VARCHAR(20) NOT NULL` — E.164 format (`+998XXXXXXXXX`), primary login identifier.
+  - `email VARCHAR(255) NULL` — optional contact/account email.
+  - `password_hash VARCHAR(255) NOT NULL` — BCrypt hash.
+  - `full_name VARCHAR(120) NOT NULL`
+  - `status VARCHAR(32) NOT NULL DEFAULT 'ACTIVE'` — `CHECK (status IN ('ACTIVE', 'BLOCKED'))`
+  - `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`
+- **Unique Constraints:** `uq_users_phone_number (phone_number)`, partial unique index `uq_users_email_not_null (LOWER(email)) WHERE email IS NOT NULL`.
+- **Indexes:** `idx_users_status (status)`.
+
+#### `roles` & `user_roles`
+- `roles`: `id SMALLINT PK`, `name VARCHAR(32) NOT NULL UNIQUE` (`CHECK (name IN ('USER', 'PROVIDER', 'ADMIN'))`), `description VARCHAR(255)`.
+- `user_roles`: Composite PK `(user_id, role_id)` with `FK user_id -> users(id) ON DELETE CASCADE`, `FK role_id -> roles(id)`.
+- **Indexes:** `idx_user_roles_role_id (role_id)`.
+
+#### `refresh_tokens`
+- **PK:** `id UUID`
+- **FK:** `user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE`
+- **Columns:**
+  - `token_hash VARCHAR(64) NOT NULL` — SHA-256 hex digest of opaque refresh token.
+  - `expires_at TIMESTAMPTZ NOT NULL`
+  - `revoked_at TIMESTAMPTZ NULL`
+  - `created_at TIMESTAMPTZ NOT NULL`
+- **Unique Constraints:** `uq_refresh_tokens_hash (token_hash)`.
+- **Indexes:** `idx_refresh_tokens_user_active (user_id) WHERE revoked_at IS NULL`.
+
+---
+
+### 4.2 Shared Reference Tables (`regions`, `districts`)
+
+#### `regions`
+- **PK:** `id SMALLINT` (1..14 seeded via Liquibase)
+- **Columns:** `code VARCHAR(32) NOT NULL UNIQUE`, `name_uz VARCHAR(100) NOT NULL`, `name_ru VARCHAR(100) NULL`.
+
+#### `districts`
+- **PK:** `id INTEGER` (seeded via Liquibase)
+- **FK:** `region_id SMALLINT NOT NULL REFERENCES regions(id)`
+- **Columns:** `code VARCHAR(64) NOT NULL UNIQUE`, `name_uz VARCHAR(120) NOT NULL`, `name_ru VARCHAR(120) NULL`.
+- **Indexes:** `idx_districts_region_id (region_id)`.
+
+---
+
+### 4.3 Veterinary Module Tables
+
+#### `veterinarian_profiles`
+- **PK:** `id UUID`
+- **FKs:**
+  - `user_id UUID NOT NULL REFERENCES users(id)`
+  - `region_id SMALLINT NOT NULL REFERENCES regions(id)`
+  - `district_id INTEGER NOT NULL REFERENCES districts(id)`
+- **Columns:**
+  - `display_name VARCHAR(120) NOT NULL`
+  - `specialization VARCHAR(32) NOT NULL` — `CHECK (specialization IN ('GENERAL', 'LARGE_ANIMALS', 'SMALL_RUMINANTS', 'POULTRY', 'EQUINE', 'SURGERY', 'REPRODUCTION'))`
+  - `specialization_details TEXT NULL`
+  - `experience_years SMALLINT NOT NULL` — `CHECK (experience_years >= 0 AND experience_years <= 80)`
+  - `contact_phone VARCHAR(20) NOT NULL`
+  - `telegram_username VARCHAR(64) NULL`
+  - `address_note VARCHAR(255) NULL`
+  - `approval_status VARCHAR(32) NOT NULL DEFAULT 'PENDING'` — `CHECK (approval_status IN ('PENDING', 'APPROVED', 'REJECTED'))`
+  - `rejection_reason TEXT NULL`
+  - `is_owner_blocked BOOLEAN NOT NULL DEFAULT FALSE`
+  - `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`, `deleted_at TIMESTAMPTZ NULL`
+- **Unique Constraints:** Partial unique index `uq_vet_profiles_active_user (user_id) WHERE deleted_at IS NULL` (one active profile per provider).
+- **Indexes:**
+  - `idx_vet_public_search (region_id, district_id, specialization) WHERE approval_status = 'APPROVED' AND is_owner_blocked = FALSE AND deleted_at IS NULL`
+  - `idx_vet_moderation_pending (created_at ASC) WHERE approval_status = 'PENDING' AND deleted_at IS NULL`
+
+---
+
+### 4.4 Pharmacy Module Tables
+
+#### `pharmacy_profiles`
+- **PK:** `id UUID`
+- **FKs:**
+  - `user_id UUID NOT NULL REFERENCES users(id)`
+  - `region_id SMALLINT NOT NULL REFERENCES regions(id)`
+  - `district_id INTEGER NOT NULL REFERENCES districts(id)`
+- **Columns:**
+  - `name VARCHAR(150) NOT NULL`
+  - `description TEXT NULL`
+  - `contact_phone VARCHAR(20) NOT NULL`
+  - `address VARCHAR(255) NOT NULL`
+  - `working_hours VARCHAR(150) NOT NULL`
+  - `approval_status VARCHAR(32) NOT NULL DEFAULT 'PENDING'` — `CHECK (approval_status IN ('PENDING', 'APPROVED', 'REJECTED'))`
+  - `rejection_reason TEXT NULL`
+  - `is_owner_blocked BOOLEAN NOT NULL DEFAULT FALSE`
+  - `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`, `deleted_at TIMESTAMPTZ NULL`
+- **Indexes:**
+  - `idx_pharmacy_public_search (region_id, district_id) WHERE approval_status = 'APPROVED' AND is_owner_blocked = FALSE AND deleted_at IS NULL`
+  - `idx_pharmacy_user_id (user_id) WHERE deleted_at IS NULL`
+  - `idx_pharmacy_moderation_pending (created_at ASC) WHERE approval_status = 'PENDING' AND deleted_at IS NULL`
+
+---
+
+### 4.5 Livestock Module Tables
+
+#### `livestock_listings`
+- **PK:** `id UUID`
+- **FKs:**
+  - `user_id UUID NOT NULL REFERENCES users(id)`
+  - `region_id SMALLINT NOT NULL REFERENCES regions(id)`
+  - `district_id INTEGER NOT NULL REFERENCES districts(id)`
+- **Columns:**
+  - `title VARCHAR(160) NOT NULL`
+  - `category VARCHAR(32) NOT NULL` — `CHECK (category IN ('CATTLE', 'SHEEP', 'GOAT', 'HORSE', 'CAMEL', 'POULTRY', 'OTHER'))`
+  - `breed VARCHAR(100) NULL`
+  - `age_months INTEGER NULL` — `CHECK (age_months IS NULL OR (age_months >= 0 AND age_months <= 600))`
+  - `gender VARCHAR(16) NOT NULL` — `CHECK (gender IN ('MALE', 'FEMALE', 'MIXED'))`
+  - `price NUMERIC(15, 2) NOT NULL` — `CHECK (price >= 0)`
+  - `currency VARCHAR(3) NOT NULL DEFAULT 'UZS'` — `CHECK (currency IN ('UZS', 'USD'))`
+  - `quantity INTEGER NOT NULL DEFAULT 1` — `CHECK (quantity >= 1 AND quantity <= 10000)`
+  - `description TEXT NOT NULL`
+  - `contact_phone VARCHAR(20) NOT NULL`
+  - `moderation_status VARCHAR(32) NOT NULL DEFAULT 'PENDING'` — `CHECK (moderation_status IN ('PENDING', 'APPROVED', 'REJECTED'))`
+  - `listing_status VARCHAR(32) NOT NULL DEFAULT 'ACTIVE'` — `CHECK (listing_status IN ('ACTIVE', 'SOLD', 'ARCHIVED'))`
+  - `rejection_reason TEXT NULL`
+  - `is_owner_blocked BOOLEAN NOT NULL DEFAULT FALSE`
+  - `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`, `deleted_at TIMESTAMPTZ NULL`
+- **Indexes:**
+  - `idx_livestock_public_search (region_id, district_id, category, price, created_at DESC) WHERE moderation_status = 'APPROVED' AND listing_status = 'ACTIVE' AND is_owner_blocked = FALSE AND deleted_at IS NULL`
+  - `idx_livestock_user_id (user_id, created_at DESC) WHERE deleted_at IS NULL`
+  - `idx_livestock_moderation_pending (created_at ASC) WHERE moderation_status = 'PENDING' AND deleted_at IS NULL`
+
+#### `livestock_images`
+- **PK:** `id UUID`
+- **FK:** `listing_id UUID NOT NULL REFERENCES livestock_listings(id) ON DELETE CASCADE`
+- **Columns:**
+  - `storage_key VARCHAR(255) NOT NULL`
+  - `content_type VARCHAR(64) NOT NULL` — `CHECK (content_type IN ('image/jpeg', 'image/png', 'image/webp'))`
+  - `size_bytes BIGINT NOT NULL` — `CHECK (size_bytes > 0 AND size_bytes <= 5242880)` (max 5 MB)
+  - `display_order SMALLINT NOT NULL DEFAULT 0`
+  - `is_primary BOOLEAN NOT NULL DEFAULT FALSE`
+  - `created_at TIMESTAMPTZ NOT NULL`
+- **Unique Constraints:**
+  - `uq_livestock_images_storage_key (storage_key)`
+  - Partial unique index `uq_livestock_images_one_primary (listing_id) WHERE is_primary = TRUE` (guarantees at most one primary thumbnail per listing at DB level).
+- **Indexes:** `idx_livestock_images_listing_order (listing_id, display_order)`.
+
+---
+
+### 4.6 Moderation Module Tables
+
+#### `moderation_actions`
+- **PK:** `id UUID`
+- **FK:** `moderator_id UUID NOT NULL REFERENCES users(id)`
+- **Columns:**
+  - `target_type VARCHAR(32) NOT NULL` — `CHECK (target_type IN ('VETERINARIAN_PROFILE', 'PHARMACY_PROFILE', 'LIVESTOCK_LISTING', 'USER'))`
+  - `target_id UUID NOT NULL` — logical reference to target entity ID (no cross-module polymorphic FK).
+  - `action_type VARCHAR(32) NOT NULL` — `CHECK (action_type IN ('APPROVE', 'REJECT', 'BLOCK_USER', 'UNBLOCK_USER'))`
+  - `reason TEXT NULL` — required by domain validation for `REJECT` and `BLOCK_USER`.
+  - `created_at TIMESTAMPTZ NOT NULL`
+- **Indexes:**
+  - `idx_moderation_actions_target (target_type, target_id, created_at DESC)`
+  - `idx_moderation_actions_moderator (moderator_id, created_at DESC)`
+  - `idx_moderation_actions_created_at (created_at DESC)`
+
+---
+
+## 5. Indexing & Query Performance Strategy
+
+1. **Partial Indexes for Hot Public Queries:** Because public directories and the livestock marketplace only query records that are `APPROVED`, unblocked, non-deleted (and `ACTIVE` for livestock), PostgreSQL partial indexes keep index size tiny and query plans fast without needing Elasticsearch.
+2. **Moderation Queue Partial Indexes:** `WHERE approval_status = 'PENDING' AND deleted_at IS NULL` allows FIFO admin review sorting (`ORDER BY created_at ASC`) with zero table scan overhead.
+3. **Denormalized `is_owner_blocked` Flag:** Maintained transactionally when `Moderation` blocks or unblocks a user (`UserAccount` -> `Veterinary`, `Pharmacy`, `Livestock` ports). This eliminates cross-module joins to `users` on every public search query.
+4. **Search Text Filtering (MVP):** Keyword search on titles/names/breeds uses PostgreSQL `ILIKE` with optional `pg_trgm` GIN indexes if query volume grows in M06/post-MVP; no external search engine is required.

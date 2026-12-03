@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-seed-uzbekistan-geo
+      author: vetconnect
+      changes:
+        - sqlFile:
+            path: db/changelog/changes/002-seed-uzbekistan-geo.sql
+            encoding: UTF-8
+            splitStatements: true
+            stripComments: true
