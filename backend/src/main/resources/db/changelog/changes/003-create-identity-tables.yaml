@@ -1,0 +1,278 @@
+databaseChangeLog:
+  - changeSet:
+      id: 003-create-roles-table
+      author: vetconnect
+      changes:
+        - createTable:
+            tableName: roles
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_roles
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uq_roles_name
+              - column:
+                  name: description
+                  type: varchar(255)
+        - sql:
+            sql: >
+              ALTER TABLE roles ADD CONSTRAINT ck_roles_name
+              CHECK (name IN ('USER', 'PROVIDER', 'ADMIN'));
+
+  - changeSet:
+      id: 003-create-users-table
+      author: vetconnect
+      changes:
+        - createTable:
+            tableName: users
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_users
+                    nullable: false
+              - column:
+                  name: phone_number
+                  type: varchar(20)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uq_users_phone_number
+              - column:
+                  name: email
+                  type: varchar(255)
+              - column:
+                  name: password_hash
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: first_name
+                  type: varchar(60)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_name
+                  type: varchar(60)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: account_status
+                  type: varchar(32)
+                  defaultValue: ACTIVE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: >
+              ALTER TABLE users ADD CONSTRAINT ck_users_account_status
+              CHECK (account_status IN ('ACTIVE', 'BLOCKED'));
+        - createIndex:
+            tableName: users
+            indexName: idx_users_account_status
+            columns:
+              - column:
+                  name: account_status
+        - sql:
+            sql: >
+              CREATE UNIQUE INDEX uq_users_email_lower ON users (LOWER(email)) WHERE email IS NOT NULL;
+
+  - changeSet:
+      id: 003-create-user-roles-table
+      author: vetconnect
+      changes:
+        - createTable:
+            tableName: user_roles
+            columns:
+              - column:
+                  name: user_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: pk_user_roles
+                    foreignKeyName: fk_user_roles_user_id
+                    referencedTableName: users
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: role_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: pk_user_roles
+                    foreignKeyName: fk_user_roles_role_id
+                    referencedTableName: roles
+                    referencedColumnNames: id
+        - createIndex:
+            tableName: user_roles
+            indexName: idx_user_roles_role_id
+            columns:
+              - column:
+                  name: role_id
+
+  - changeSet:
+      id: 003-create-refresh-tokens-table
+      author: vetconnect
+      changes:
+        - createTable:
+            tableName: refresh_tokens
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_refresh_tokens
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_refresh_tokens_user_id
+                    referencedTableName: users
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: token_hash
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uq_refresh_tokens_token_hash
+              - column:
+                  name: family_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: expires_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: revoked_at
+                  type: timestamptz
+              - column:
+                  name: replaced_by_token_id
+                  type: uuid
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: refresh_tokens
+            indexName: idx_refresh_tokens_user_active
+            columns:
+              - column:
+                  name: user_id
+            where: revoked_at IS NULL
+        - createIndex:
+            tableName: refresh_tokens
+            indexName: idx_refresh_tokens_family_id
+            columns:
+              - column:
+                  name: family_id
+
+  - changeSet:
+      id: 003-create-provider-applications-table
+      author: vetconnect
+      changes:
+        - createTable:
+            tableName: provider_applications
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_provider_applications
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_provider_applications_user_id
+                    referencedTableName: users
+                    referencedColumnNames: id
+              - column:
+                  name: status
+                  type: varchar(32)
+                  defaultValue: PENDING
+                  constraints:
+                    nullable: false
+              - column:
+                  name: application_note
+                  type: text
+              - column:
+                  name: reviewed_by
+                  type: uuid
+                  constraints:
+                    foreignKeyName: fk_provider_applications_reviewed_by
+                    referencedTableName: users
+                    referencedColumnNames: id
+              - column:
+                  name: reviewed_at
+                  type: timestamptz
+              - column:
+                  name: rejection_reason
+                  type: text
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: >
+              ALTER TABLE provider_applications ADD CONSTRAINT ck_provider_applications_status
+              CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED'));
+        - sql:
+            sql: >
+              CREATE INDEX idx_provider_applications_user
+              ON provider_applications (user_id, created_at DESC);
+        - createIndex:
+            tableName: provider_applications
+            indexName: idx_provider_applications_status
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: created_at
+        - sql:
+            sql: >
+              CREATE UNIQUE INDEX uq_provider_applications_pending_user
+              ON provider_applications (user_id) WHERE status = 'PENDING';

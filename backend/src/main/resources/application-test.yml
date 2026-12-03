@@ -6,6 +6,21 @@ spring:
   jpa:
     show-sql: false
 
+vetconnect:
+  security:
+    jwt:
+      issuer: vetconnect-test
+      secret: test-only-jwt-signing-secret-with-at-least-32-bytes
+      access-token-ttl: PT15M
+      refresh-token-ttl: P7D
+    refresh-cookie:
+      name: vetconnect_refresh
+      path: /api/v1/auth
+      secure: false
+      same-site: Lax
+    admin-bootstrap:
+      enabled: false
+
 logging:
   level:
     com.vetconnect: INFO

@@ -1,40 +1,86 @@
 package com.vetconnect.shared.config;
 
+import com.vetconnect.shared.security.RestAccessDeniedHandler;
+import com.vetconnect.shared.security.RestAuthenticationEntryPoint;
+import com.vetconnect.shared.security.SecurityFilterContributor;
+import com.vetconnect.shared.security.SecurityHeaders;
 import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
- * Baseline stateless security configuration for M01 foundation.
- * Authentication and JWT filters are deferred to M02.
+ * Single stateless security configuration for VetConnect.
+ *
+ * <p>JWT bearer authentication protects business endpoints. The refresh cookie is
+ * scoped to {@code /api/v1/auth}, {@code SameSite=Lax}, and the refresh/logout
+ * endpoints additionally require the custom CSRF header checked by an
+ * Identity-contributed filter, so Spring CSRF protection is not used for the
+ * stateless bearer API.</p>
  */
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        return http
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            ObjectProvider<SecurityFilterContributor> contributors,
+            RestAuthenticationEntryPoint authenticationEntryPoint,
+            RestAccessDeniedHandler accessDeniedHandler
+    ) throws Exception {
+        http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(authenticationEntryPoint)
+                        .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/api/v1/health").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/locations/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
-                        .anyRequest().authenticated()
-                )
-                .build();
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/auth/register",
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/refresh",
+                                "/api/v1/auth/logout").permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/health",
+                                "/api/v1/locations/**",
+                                "/actuator/health",
+                                "/actuator/health/**").permitAll()
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .anyRequest().authenticated());
+
+        List<SecurityFilterContributor> securityFilters = contributors.orderedStream().toList();
+        for (SecurityFilterContributor contributor : securityFilters) {
+            http.addFilterBefore(contributor.filter(), UsernamePasswordAuthenticationFilter.class);
+        }
+
+        return http.build();
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder(12);
     }
 
     @Bean
@@ -42,7 +88,11 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(appProperties.cors().allowedOrigins());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", CorrelationIdContext.HEADER_NAME));
+        configuration.setAllowedHeaders(List.of(
+                "Authorization",
+                "Content-Type",
+                SecurityHeaders.CSRF_PROTECTION_HEADER,
+                CorrelationIdContext.HEADER_NAME));
         configuration.setExposedHeaders(List.of(CorrelationIdContext.HEADER_NAME));
         configuration.setAllowCredentials(true);
 

@@ -1,0 +1,122 @@
+package com.vetconnect.identity.domain.exception;
+
+import com.vetconnect.shared.exception.BusinessException;
+import org.springframework.http.HttpStatus;
+
+/**
+ * Error factory for Identity failures. Messages never reveal whether a phone number,
+ * email, or account exists unless the caller is already authenticated.
+ */
+public final class IdentityErrors {
+
+    private IdentityErrors() {
+    }
+
+    public static BusinessException invalidPhoneNumber() {
+        return new BusinessException(
+                "VALIDATION_ERROR",
+                HttpStatus.BAD_REQUEST,
+                "Phone number must match the Uzbekistan format +998XXXXXXXXX"
+        );
+    }
+
+    public static BusinessException invalidCredentials() {
+        return new BusinessException(
+                "INVALID_CREDENTIALS",
+                HttpStatus.UNAUTHORIZED,
+                "Invalid phone number or password"
+        );
+    }
+
+    public static BusinessException accountBlocked() {
+        return new BusinessException(
+                "ACCOUNT_BLOCKED",
+                HttpStatus.FORBIDDEN,
+                "Account is blocked"
+        );
+    }
+
+    public static BusinessException invalidRefreshToken() {
+        return new BusinessException(
+                "INVALID_REFRESH_TOKEN",
+                HttpStatus.UNAUTHORIZED,
+                "Refresh token is invalid or expired"
+        );
+    }
+
+    public static BusinessException refreshTokenReuseDetected() {
+        return new BusinessException(
+                "REFRESH_TOKEN_REUSE_DETECTED",
+                HttpStatus.UNAUTHORIZED,
+                "Refresh token reuse detected"
+        );
+    }
+
+    public static BusinessException duplicatePhoneNumber() {
+        return new BusinessException(
+                "PHONE_NUMBER_ALREADY_REGISTERED",
+                HttpStatus.CONFLICT,
+                "Phone number is already registered"
+        );
+    }
+
+    public static BusinessException duplicateEmail() {
+        return new BusinessException(
+                "EMAIL_ALREADY_REGISTERED",
+                HttpStatus.CONFLICT,
+                "Email is already registered"
+        );
+    }
+
+    public static BusinessException providerApplicationPending() {
+        return new BusinessException(
+                "PROVIDER_APPLICATION_ALREADY_PENDING",
+                HttpStatus.CONFLICT,
+                "A pending provider application already exists"
+        );
+    }
+
+    public static BusinessException alreadyProvider() {
+        return new BusinessException(
+                "ALREADY_PROVIDER",
+                HttpStatus.CONFLICT,
+                "Account already has the PROVIDER role"
+        );
+    }
+
+    public static BusinessException invalidProviderApplicationTransition() {
+        return new BusinessException(
+                "INVALID_STATE_TRANSITION",
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                "Provider application has already been reviewed"
+        );
+    }
+
+    public static BusinessException rejectionReasonRequired() {
+        return new BusinessException(
+                "VALIDATION_ERROR",
+                HttpStatus.BAD_REQUEST,
+                "A rejection reason is required"
+        );
+    }
+
+    public static BusinessException userOnlyCapability() {
+        return new BusinessException(
+                "FORBIDDEN",
+                HttpStatus.FORBIDDEN,
+                "Only USER accounts can submit a provider application"
+        );
+    }
+
+    public static BusinessException securityMisconfigured(String detail) {
+        return new BusinessException(
+                "INTERNAL_SERVER_ERROR",
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                detail
+        );
+    }
+
+    public static BusinessException roleConfigurationMissing() {
+        return securityMisconfigured("Required system role is missing");
+    }
+}

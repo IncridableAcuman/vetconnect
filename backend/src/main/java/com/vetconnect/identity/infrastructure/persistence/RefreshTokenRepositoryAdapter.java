@@ -1,0 +1,38 @@
+package com.vetconnect.identity.infrastructure.persistence;
+
+import com.vetconnect.identity.domain.RefreshToken;
+import com.vetconnect.identity.domain.RefreshTokenRepository;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+
+@Component
+class RefreshTokenRepositoryAdapter implements RefreshTokenRepository {
+
+    private final SpringDataRefreshTokenRepository repository;
+
+    RefreshTokenRepositoryAdapter(SpringDataRefreshTokenRepository repository) {
+        this.repository = repository;
+    }
+
+    @Override
+    public RefreshToken save(RefreshToken refreshToken) {
+        return repository.save(refreshToken);
+    }
+
+    @Override
+    public Optional<RefreshToken> findByTokenHash(String tokenHash) {
+        return repository.findByTokenHash(tokenHash);
+    }
+
+    @Override
+    public int revokeFamily(UUID familyId, Instant now) {
+        return repository.revokeFamily(familyId, now);
+    }
+
+    @Override
+    public int revokeAllForUser(UUID userId, Instant now) {
+        return repository.revokeAllForUser(userId, now);
+    }
+}

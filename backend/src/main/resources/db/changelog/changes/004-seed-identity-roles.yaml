@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: 004-seed-identity-roles
+      author: vetconnect
+      changes:
+        - sql:
+            sql: >
+              INSERT INTO roles (id, name, description) VALUES
+                ('00000000-0000-0000-0000-000000000001'::uuid, 'USER',
+                 'Standard authenticated livestock owner, buyer, or seller'),
+                ('00000000-0000-0000-0000-000000000002'::uuid, 'PROVIDER',
+                 'Approved veterinary professional or pharmacy owner'),
+                ('00000000-0000-0000-0000-000000000003'::uuid, 'ADMIN',
+                 'Platform administrator and moderator');
+      rollback:
+        - delete:
+            tableName: roles
+            where: name IN ('USER', 'PROVIDER', 'ADMIN')

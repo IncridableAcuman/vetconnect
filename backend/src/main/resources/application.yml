@@ -40,6 +40,24 @@ management:
 vetconnect:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  security:
+    jwt:
+      issuer: ${JWT_ISSUER:vetconnect}
+      secret: ${JWT_SIGNING_SECRET:}
+      access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT15M}
+      refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:P7D}
+    refresh-cookie:
+      name: ${REFRESH_COOKIE_NAME:vetconnect_refresh}
+      path: ${REFRESH_COOKIE_PATH:/api/v1/auth}
+      secure: ${REFRESH_COOKIE_SECURE:false}
+      same-site: ${REFRESH_COOKIE_SAME_SITE:Lax}
+    admin-bootstrap:
+      enabled: ${ADMIN_BOOTSTRAP_ENABLED:false}
+      phone-number: ${ADMIN_BOOTSTRAP_PHONE_NUMBER:}
+      password: ${ADMIN_BOOTSTRAP_PASSWORD:}
+      first-name: ${ADMIN_BOOTSTRAP_FIRST_NAME:}
+      last-name: ${ADMIN_BOOTSTRAP_LAST_NAME:}
+      email: ${ADMIN_BOOTSTRAP_EMAIL:}
 
 logging:
   pattern:

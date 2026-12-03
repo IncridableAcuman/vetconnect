@@ -2,6 +2,11 @@ spring:
   jpa:
     show-sql: false
 
+vetconnect:
+  security:
+    refresh-cookie:
+      secure: true
+
 management:
   endpoint:
     health:

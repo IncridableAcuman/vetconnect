@@ -3,3 +3,7 @@ databaseChangeLog:
       file: db/changelog/changes/001-create-geo-tables.yaml
   - include:
       file: db/changelog/changes/002-seed-uzbekistan-geo.yaml
+  - include:
+      file: db/changelog/changes/003-create-identity-tables.yaml
+  - include:
+      file: db/changelog/changes/004-seed-identity-roles.yaml
