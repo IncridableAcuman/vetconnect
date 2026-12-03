@@ -11,13 +11,13 @@ describe('App foundation', () => {
     expect(screen.getByRole('navigation', { name: 'Asosiy navigatsiya' })).toBeInTheDocument();
     expect(
       screen.getByRole('heading', {
-        name: /Chorva egalari, veterinarlar va bozor uchun yagona ishonchli platforma/i,
+        name: /VetConnect — chorvachilik uchun bitta platforma/i,
       }),
     ).toBeInTheDocument();
 
     expect(screen.getByRole('heading', { name: 'Veterinarlar' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Veterinariya dorixonalari' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Chorva bozori' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Dorixonalar' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Chorva e’lonlari' })).toBeInTheDocument();
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
   });
 

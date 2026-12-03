@@ -43,6 +43,15 @@ const config: Config = {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
+        mint: {
+          DEFAULT: '#eef6ef',
+          deep: '#e6f1e8',
+        },
+        forest: '#0d2b1d',
+        ink: '#14231b',
+      },
+      fontFamily: {
+        sans: ['Manrope', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
       borderRadius: {
         lg: 'var(--radius)',
