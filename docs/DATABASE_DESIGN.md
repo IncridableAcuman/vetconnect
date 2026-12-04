@@ -4,7 +4,7 @@
 
 - **Database Engine:** PostgreSQL 16+, managed strictly via **Liquibase** changelogs.
 - **Primary Keys:**
-  - `UUID` for all tables, including identity, business, audit, and static reference tables (`users`, `roles`, `user_roles`, `refresh_tokens`, `provider_applications`, `regions`, `districts`, `veterinarian_profiles`, `pharmacy_branches`, `livestock_listings`, `livestock_images`, `moderation_actions`), per ADR-010, to prevent sequential ID enumeration and avoid cross-module sequence coupling. Reference tables keep a unique human-readable `code` column for stable lookup.
+  - `UUID` for all tables, including identity, business, audit, and static reference tables (`users`, `roles`, `user_roles`, `refresh_tokens`, `provider_applications`, `regions`, `districts`, `veterinarian_profiles`, `pharmacy_branches`, `livestock_listings`, `livestock_listing_photos`, `moderation_actions`), per ADR-010, to prevent sequential ID enumeration and avoid cross-module sequence coupling. Reference tables keep a unique human-readable `code` column for stable lookup.
 - **Enum / Status Strategy:** Stored as `VARCHAR(32)` paired with PostgreSQL `CHECK` constraints (and `@Enumerated(EnumType.STRING)` in JPA) instead of native PostgreSQL `ENUM` types, making Liquibase schema evolution straightforward.
 - **Audit Fields:**
   - Mutable entities carry `created_at TIMESTAMPTZ NOT NULL` and `updated_at TIMESTAMPTZ NOT NULL`.
@@ -26,7 +26,7 @@
 | `veterinarian_profiles` | `VeterinaryProfile` | **Veterinary** | 1:0..1 profile per provider (`UNIQUE(user_id)` when not deleted). |
 | `pharmacy_branches` | `PharmacyBranch` | **Pharmacy** | 1:N independent branches per provider (no unique owner constraint). |
 | `livestock_listings` | `LivestockListing` | **Livestock** | Marketplace animal listings with dual moderation/listing status. |
-| `livestock_images` | `LivestockImage` | **Livestock** | Up to 5 ordered images per livestock listing. |
+| `livestock_listing_photos` | `LivestockPhoto` | **Livestock** | Up to 5 ordered images per livestock listing. |
 | `moderation_actions` | `ModerationAction` | **Moderation** | Immutable audit trail of admin approvals, rejections, blocks. |
 | `regions` | `Region` | **Shared Reference Kernel** | Read-only Uzbekistan regions/city (*Viloyatlar*), Liquibase-seeded. |
 | `districts` | `District` | **Shared Reference Kernel** | Read-only Uzbekistan districts (*Tumanlar*), Liquibase-seeded. |
@@ -46,7 +46,7 @@ erDiagram
     users ||--o| veterinarian_profiles : "owns (1:0..1)"
     users ||--o{ pharmacy_branches : "owns (1:N)"
     users ||--o{ livestock_listings : "owns (1:N)"
-    livestock_listings ||--o{ livestock_images : "has (0..5)"
+    livestock_listings ||--o{ livestock_listing_photos : "has (0..5)"
     regions ||--o{ veterinarian_profiles : "locates"
     districts ||--o{ veterinarian_profiles : "locates"
     regions ||--o{ pharmacy_branches : "locates"
@@ -179,7 +179,7 @@ erDiagram
         timestamptz deleted_at
     }
 
-    livestock_images {
+    livestock_listing_photos {
         uuid id PK
         uuid listing_id FK
         varchar storage_key UK
@@ -334,49 +334,18 @@ erDiagram
 
 ### 4.5 Livestock Module Tables
 
-> **Status: M05.1 DESIGNED, NOT IMPLEMENTED.** No `livestock_listings` table exists in code; no migration `007` created. Full M05.1 proposal (incl. `LivestockListing`, `LivestockType`, `LivestockGender`, `LivestockListingStatus`, `livestock_listing_photos`, additive `007` reconciling `livestock_images` naming): `docs/M05_1_LIVESTOCK_FOUNDATION.md`. Below is the preserved M00 baseline. Nothing here is claimed as implemented; do not modify `001`–`006`. (M05.1 names photos `livestock_listing_photos` + `LivestockPhoto`; baseline below says `livestock_images`.)
+> **Status: M05.2 IMPLEMENTED.** `livestock_listings` + `livestock_listing_photos` added additive `007-create-livestock-tables.yaml` (changeSets `007-create-livestock-listings-table`, `007-create-livestock-listing-photos-table`, rollback `DROP TABLE`, appended `007` to `db.changelog-master.yaml`; `001`–`006` unmodified; PostgreSQL 16; verified). `LivestockListing` + `LivestockPhoto`. Nothing in M06. (M05.1 earlier said `livestock_listing_photos`/`category`/`age_months`/`address_or_location`; **M05.2 resolves**: `livestock_listing_photos`, `livestock_type`, `age_in_months`, `address`, UZS-only, `moderation_status`, `contact_phone`.)
 
 #### `livestock_listings`
 - **PK:** `id UUID`
-- **FKs:**
-  - `user_id UUID NOT NULL REFERENCES users(id)`
-  - `region_id UUID NOT NULL REFERENCES regions(id)`
-  - `district_id UUID NOT NULL REFERENCES districts(id)`
-- **Columns:**
-  - `title VARCHAR(160) NOT NULL`
-  - `category VARCHAR(32) NOT NULL` — `CHECK (category IN ('CATTLE', 'SHEEP', 'GOAT', 'HORSE', 'CAMEL', 'POULTRY', 'OTHER'))`
-  - `breed VARCHAR(100) NULL`
-  - `age_months INTEGER NULL` — `CHECK (age_months IS NULL OR (age_months >= 0 AND age_months <= 600))`
-  - `gender VARCHAR(16) NOT NULL` — `CHECK (gender IN ('MALE', 'FEMALE', 'MIXED'))`
-  - `price NUMERIC(15, 2) NOT NULL` — `CHECK (price >= 0)`
-  - `currency VARCHAR(3) NOT NULL DEFAULT 'UZS'` — `CHECK (currency IN ('UZS', 'USD'))`
-  - `quantity INTEGER NOT NULL DEFAULT 1` — `CHECK (quantity >= 1 AND quantity <= 10000)`
-  - `description TEXT NOT NULL`
-  - `contact_phone VARCHAR(20) NOT NULL`
-  - `moderation_status VARCHAR(32) NOT NULL DEFAULT 'PENDING'` — `CHECK (moderation_status IN ('PENDING', 'APPROVED', 'REJECTED'))`
-  - `listing_status VARCHAR(32) NOT NULL DEFAULT 'ACTIVE'` — `CHECK (listing_status IN ('ACTIVE', 'SOLD', 'ARCHIVED'))`
-  - `rejection_reason TEXT NULL`
-  - `is_owner_blocked BOOLEAN NOT NULL DEFAULT FALSE`
-  - `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`, `deleted_at TIMESTAMPTZ NULL`
-- **Indexes:**
-  - `idx_livestock_public_search (region_id, district_id, category, price, created_at DESC) WHERE moderation_status = 'APPROVED' AND listing_status = 'ACTIVE' AND is_owner_blocked = FALSE AND deleted_at IS NULL`
-  - `idx_livestock_user_id (user_id, created_at DESC) WHERE deleted_at IS NULL`
-  - `idx_livestock_moderation_pending (created_at ASC) WHERE moderation_status = 'PENDING' AND deleted_at IS NULL`
+- **FKs:** `owner_user_id UUID NOT NULL → users(id)`; `region_id UUID NOT NULL → regions(id)`; `district_id UUID NOT NULL → districts(id)`; `reviewed_by UUID NULL → users(id)`. Region↔district via `LocationQueryPort` + FKs. No unique owner. No PostGIS.
+- **Columns:** `title VARCHAR(160) NOT NULL`; `description TEXT NOT NULL`; `livestock_type VARCHAR(32) NOT NULL CHECK (livestock_type IN ('CATTLE','SHEEP','GOAT','HORSE','OTHER'))`; `breed VARCHAR(100) NULL`; `gender VARCHAR(16) NOT NULL CHECK (gender IN ('MALE','FEMALE','MIXED'))`; `age_in_months INTEGER NULL CHECK (age_in_months IS NULL OR (age_in_months>=0 AND age_in_months<=600))`; `weight_kg NUMERIC(10,2) NULL CHECK (weight_kg IS NULL OR weight_kg>=0)`; `quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity>=1 AND quantity<=10000)`; `price NUMERIC(15,2) NOT NULL CHECK (price>=0)`; `currency VARCHAR(3) NOT NULL DEFAULT 'UZS' CHECK (currency IN ('UZS'))`; `address VARCHAR(255) NULL`; `contact_phone VARCHAR(32) NOT NULL`; `moderation_status VARCHAR(32) NOT NULL DEFAULT 'PENDING' CHECK (moderation_status IN ('PENDING','APPROVED','REJECTED'))`; `listing_status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE' CHECK (listing_status IN ('ACTIVE','SOLD','INACTIVE'))`; `rejection_reason TEXT NULL`; `reviewed_at TIMESTAMPTZ NULL`; `is_owner_blocked BOOLEAN NOT NULL DEFAULT FALSE`; `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`, `deleted_at TIMESTAMPTZ NULL`. Listing status independent of moderation. Public = `APPROVED+ACTIVE+unblocked+non-deleted`. No experience.
+- **Indexes:** `idx_livestock_public_search (region_id,district_id,livestock_type,created_at DESC) WHERE public...`; `idx_livestock_public_name (LOWER(title)) WHERE public...`; `idx_livestock_public_price (price) WHERE public...`; `idx_livestock_owner_user_id (owner_user_id,created_at DESC) WHERE deleted_at IS NULL` (non-unique); `idx_livestock_moderation_pending (created_at ASC) WHERE moderation_status='PENDING' AND deleted_at IS NULL`; `idx_livestock_moderation_status (moderation_status,created_at ASC) WHERE deleted_at IS NULL`. Stable `id` tiebreaker. No unnecessary uniqueness.
 
-#### `livestock_images`
-- **PK:** `id UUID`
-- **FK:** `listing_id UUID NOT NULL REFERENCES livestock_listings(id) ON DELETE CASCADE`
-- **Columns:**
-  - `storage_key VARCHAR(255) NOT NULL`
-  - `content_type VARCHAR(64) NOT NULL` — `CHECK (content_type IN ('image/jpeg', 'image/png', 'image/webp'))`
-  - `size_bytes BIGINT NOT NULL` — `CHECK (size_bytes > 0 AND size_bytes <= 5242880)` (max 5 MB)
-  - `display_order SMALLINT NOT NULL DEFAULT 0`
-  - `is_primary BOOLEAN NOT NULL DEFAULT FALSE`
-  - `created_at TIMESTAMPTZ NOT NULL`
-- **Unique Constraints:**
-  - `uq_livestock_images_storage_key (storage_key)`
-  - Partial unique index `uq_livestock_images_one_primary (listing_id) WHERE is_primary = TRUE` (guarantees at most one primary thumbnail per listing at DB level).
-- **Indexes:** `idx_livestock_images_listing_order (listing_id, display_order)`.
+#### `livestock_listing_photos`
+- **PK:** `id UUID`. **FK:** `listing_id UUID NOT NULL → livestock_listings(id) ON DELETE CASCADE`.
+- **Columns:** `storage_key VARCHAR(255) NOT NULL UNIQUE`; `content_type VARCHAR(64) NOT NULL CHECK (content_type IN ('image/jpeg','image/png','image/webp'))`; `size_bytes BIGINT NOT NULL CHECK (size_bytes>0 AND size_bytes<=5242880)`; `display_order INTEGER NOT NULL DEFAULT 0 CHECK (display_order>=0)`; `is_primary BOOLEAN NOT NULL DEFAULT FALSE`; `created_at TIMESTAMPTZ NOT NULL`. **Max 5 per listing enforced at domain/application.** Partial unique `uq_livestock_listing_photos_one_primary (listing_id) WHERE is_primary=TRUE`. Index `idx_livestock_listing_photos_listing_order (listing_id,display_order)`. Server-generated key; no client filename; no raw paths. Orphan cleanup documented.
+- **Rollback:** `DROP TABLE livestock_listing_photos;` / `DROP TABLE livestock_listings;`.
 
 ---
 

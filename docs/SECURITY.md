@@ -160,14 +160,14 @@ The first `ADMIN` is created by `AdminBootstrapRunner`, never by an API call:
 
 ---
 
-## 6.1 M05.1 Livestock (Marketplace) Security — *designed, not implemented*
+## 6.1 Livestock (Marketplace) Security — *M05.2 IMPLEMENTED*
 
 - **Roles:** create own listings = authenticated `USER` **or** `PROVIDER` (account not blocked, M02); **no** `ADMIN` self-posting; moderate = `hasRole('ADMIN')`. Public `GET /api/v1/livestock[/{id}]` returns only `APPROVED+ACTIVE`, unblocked, non-deleted. 
 - **Ownership / no IDOR:** `ownerUserId` from `CurrentUserProvider`, never body; every owner op re-verifies `isOwnedBy`; non-owned→`404`. 
 - **No client-controlled moderation:** `approvalStatus`/`moderationStatus`/`rejectionReason`/`reviewedBy`/`reviewedAt`/`isOwnerBlocked`/`deletedAt`/`id`/`ownerUserId` not accepted; transitions only in `@Transactional` ADMIN domain methods. Provider cannot self-approve. Sensitive edit→`PENDING`. Listing-status (`ACTIVE/SOLD/INACTIVE`) separate, no reapproval. Rejection meaningful reason. 
 - **Public DTO hygiene:** no owner id / moderation / audit / internal storage keys; photos only `id/url/displayOrder/isPrimary`. 
 - **Location:** `LocationQueryPort.isDistrictInRegion` + DB FKs. 
-- **Photos:** §7 conventions; ≤5; 5MB; magic bytes; don't trust client filename/MIME; `nosniff`; path-traversal; owner-only upload/remove; no unauthorized private access; orphan cleanup. **Not implemented; `FileStoragePort` not in code** (ADR-007 planned); M05.1 `LivestockPhotoStoragePort`. 
+- **Photos:** §7 conventions; ≤5; 5MB; magic bytes; don't trust client filename/MIME; `nosniff`; path-traversal; owner-only upload/remove; no unauthorized private access; orphan cleanup. **M05.2: `LivestockPhotoStoragePort` + `LocalLivestockPhotoStorageAdapter` (local FS; `nosniff`; no raw paths); no cloud; `FileStoragePort` not in code** (ADR-007 planned shared). 
 - **Owner block (M06):** `LivestockModerationPort.suspendByOwner/restoreByOwner` → `is_owner_blocked`, hides public. 
 - `docs/M05_1_LIVESTOCK_FOUNDATION.md`. **Not implemented in M05.1.**
 

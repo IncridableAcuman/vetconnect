@@ -39,11 +39,11 @@ This document captures key architectural decisions for the VetConnect MVP, inclu
 
 ## ADR-004: Dual Status Model for Livestock Listings (`moderation_status` + `listing_status`)
 - **Status:** Accepted
-- **Context:** Livestock listings must undergo admin approval (`PENDING`, `APPROVED`, `REJECTED`) AND support seller lifecycle transitions (`ACTIVE`, `SOLD`, `ARCHIVED`).
+- **Context:** Livestock listings must undergo admin approval (`PENDING`, `APPROVED`, `REJECTED`) AND support seller lifecycle transitions (`ACTIVE`, `SOLD`, `INACTIVE`).
 - **Decision:** Separate `moderation_status` and `listing_status` into two independent columns/enums rather than a single merged status enum.
 - **Alternatives Considered:**
-  - *Single combined status (`PENDING, APPROVED, REJECTED, SOLD, ARCHIVED`):* Rejected because archiving or un-archiving a listing would overwrite or obscure whether the listing had passed moderation.
-- **Consequences:** Clear invariant separation; public marketplace simply queries `moderation_status = 'APPROVED' AND listing_status = 'ACTIVE'`; sellers can mark listings sold/archived independently of moderation state.
+  - *Single combined status (`PENDING, APPROVED, REJECTED, SOLD, INACTIVE`):* Rejected because archiving or un-archiving a listing would overwrite or obscure whether the listing had passed moderation.
+- **Consequences:** Clear invariant separation; public marketplace simply queries `moderation_status = 'APPROVED' AND listing_status = 'ACTIVE'`; sellers can mark listings sold/inactive independently of moderation state.
 
 ---
 
@@ -155,3 +155,20 @@ This document captures key architectural decisions for the VetConnect MVP, inclu
 - **Decision:** Reuse existing conventions rather than invent parallel ones: `ApprovalStatus{PENDING,APPROVED,REJECTED}` (M03/M04 naming, separate livestock enum); `moderation_status` **separate** from `listing_status` (`ACTIVE`/`SOLD`/`INACTIVE`, ADR-004); `VARCHAR+CHECK`; `TIMESTAMPTZ`; `BaseAuditableEntity`; soft delete; `is_owner_blocked`; scalar `owner_user_id`/`region_id`/`district_id` + DB FKs; `LocationQueryPort.isDistrictInRegion`; `ApiResponse`/`PageResponse`/`ApiErrorResponse`; `@PreAuthorize` + ownership; no client-controlled moderation/owner fields; sensitive-edit reapproval. `LivestockListing` aggregate + `LivestockType`/`LivestockGender`/`LivestockListingStatus`/`LivestockListingDetails`/`LivestockListingRepository`/`LivestockListingFilter`/`LivestockListingPage`/`LivestockSort`/`LivestockErrors`. Additive `007` `livestock_listings` + `livestock_listing_photos` (≤5, ordered, one primary; **no unnecessary uniqueness**; no PostGIS) **documented, not executed**; do not modify `001`–`006`. Photos via `LivestockPhotoStoragePort`; **no cloud provider dependency; no `FileStoragePort` in code** (ADR-007 planned only). `LivestockModerationPort` designed for **M06**, not implemented. Public `APPROVED+ACTIVE`+unblocked+non-deleted. Owner = authenticated `USER`/`PROVIDER`.
 - **Alternatives Considered:** reusing `PharmacyBranch`/`VeterinaryProfile`; a shared `ApprovalStatus` module move; implementing now; executing migration; cloud storage; `livestock_images` name. 
 - **Consequences:** Clean M05.2 implementation path; honest "designed not implemented" status; no coupling to `Moderation`; preserve M01–M04. **Full design + open questions + M05.2 plan: `docs/M05_1_LIVESTOCK_FOUNDATION.md`.** No M05.2/M06 started.
+
+---
+
+## ADR-013: M05.2 Livestock Marketplace Implementation (Resolved M05.1 Questions)
+- **Status:** Accepted *(M05.2 implemented; no M06)*
+- **Context:** M05.1 designed `LivestockListing` + open questions; M05.2 implements.
+- **Decisions (resolve M05.1):**
+  - **Currency UZS only** (`currency='UZS'`, DB `CHECK currency IN ('UZS')`, domain enforces; no USD).
+  - **Photo table `livestock_listing_photos`** + `LivestockPhoto`; supersedes earlier `livestock_images`.
+  - `LivestockType`=CATTLE/SHEEP/GOAT/HORSE/OTHER; `livestock_type`. 
+  - `LivestockGender`=MALE/FEMALE/MIXED. 
+  - `LivestockListingStatus`=ACTIVE/SOLD/INACTIVE, **separate** `moderation_status`=PENDING/APPROVED/REJECTED; non-sensitive status no reapproval.
+  - **age = `ageInMonths`** int (`age_in_months`, optional, 0..600); `weightKg` optional; **address** optional `address` + `contactPhone`.
+  - `price NUMERIC(15,2)`, `weight_kg NUMERIC(10,2)`, `quantity 1..10000`; no extra fields.
+  - `LivestockPhotoStoragePort` + `LocalLivestockPhotoStorageAdapter`; **local filesystem; no cloud/CDN; shared `FileStoragePort` not created** (ADR-007 planned only). ≤5; 5MB; JPEG/PNG/WebP; magic bytes; no client filename/MIME; server keys; path-traversal; `nosniff`; owner-only; orphan compensation + cleanup doc.
+  - `LivestockModerationPort` implemented as livestock contract for **M06**, **M06 module not started**. `approveListing`,`rejectListing`,`suspendByOwner`,`restoreByOwner`,`countPendingReview`.
+- **Consequences:** reuse M03/M04 conventions; no cross-module refactor; `007` additive + rollback; preserve M01–M04. 

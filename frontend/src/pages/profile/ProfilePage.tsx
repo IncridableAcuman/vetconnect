@@ -2,7 +2,6 @@ import { useAuth } from '@/app/providers/AuthProvider';
 import { hasRole } from '@/entities/user/model';
 import {
   ActivityOverview,
-  DashboardLayout,
   ProfileStatusCard,
   QuickServiceCards,
   RecentListings,
@@ -31,7 +30,7 @@ export function ProfilePage() {
   const isAdmin = hasRole(user, 'ADMIN');
 
   return (
-    <DashboardLayout>
+    <>
       <h1 className="sr-only">Profil</h1>
 
       <div className="grid items-start gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_316px]">
@@ -56,6 +55,6 @@ export function ProfilePage() {
           <UsefulInformationCard />
         </aside>
       </div>
-    </DashboardLayout>
+    </>
   );
 }

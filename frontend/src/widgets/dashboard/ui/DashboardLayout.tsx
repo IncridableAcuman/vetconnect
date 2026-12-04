@@ -1,12 +1,23 @@
 import { useState, type ReactNode } from 'react';
+import { Outlet } from 'react-router-dom';
 import { DashboardSidebar } from './DashboardSidebar';
 import { DashboardTopbar } from './DashboardTopbar';
 import { MobileBottomNav } from './MobileBottomNav';
 
 interface DashboardLayoutProps {
-  children: ReactNode;
+  /**
+   * Optional explicit children. When used as a React Router layout route element
+   * (recommended), children are rendered via `<Outlet />`.
+   */
+  children?: ReactNode;
 }
 
+/**
+ * Persistent authenticated dashboard shell. Mounted once as a layout route; the
+ * sidebar, topbar and mobile navigation are NOT recreated when navigating
+ * between child routes — only the `<Outlet />` content changes. No public
+ * navbar/footer inside. Responsive + mobile-safe (no horizontal overflow).
+ */
 export function DashboardLayout({ children }: DashboardLayoutProps) {
   // Wide screens get the full sidebar; laptop widths start as an icon rail so
   // the main column and contextual panel keep a comfortable width.
@@ -23,7 +34,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         Asosiy kontentga o‘tish
       </a>
 
-      <div className="flex min-h-screen">
+      <div className="flex min-h-screen min-w-0">
         <DashboardSidebar
           collapsed={collapsed}
           onToggleCollapsed={() => setCollapsed((value) => !value)}
@@ -33,9 +44,11 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           <DashboardTopbar />
           <main
             id="dashboard-main"
-            className="flex-1 px-4 pb-24 pt-4 sm:px-6 sm:pt-5 lg:px-8 lg:pb-10"
+            className="min-w-0 flex-1 overflow-x-hidden px-4 pb-24 pt-4 sm:px-6 sm:pt-5 lg:px-8 lg:pb-10"
           >
-            <div className="mx-auto w-full max-w-[1560px]">{children}</div>
+            <div className="mx-auto w-full max-w-[1560px]">
+              {children ?? <Outlet />}
+            </div>
           </main>
         </div>
       </div>

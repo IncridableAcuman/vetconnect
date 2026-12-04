@@ -184,11 +184,11 @@ describe('user dashboard', () => {
     const menu = screen.getByRole('group', { name: 'Hisob menyusi' });
     expect(within(menu).getByRole('link', { name: 'Mening profilim' })).toHaveAttribute(
       'href',
-      '/profile/edit',
+      '/profile/me',
     );
     expect(within(menu).getByRole('link', { name: 'Sozlamalar' })).toHaveAttribute(
       'href',
-      '/profile/edit',
+      '/profile/settings',
     );
 
     fireEvent.keyDown(document, { key: 'Escape' });

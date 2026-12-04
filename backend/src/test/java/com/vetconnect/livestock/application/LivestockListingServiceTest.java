@@ -1,0 +1,279 @@
+package com.vetconnect.livestock.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.vetconnect.livestock.api.LivestockPhotoStoragePort;
+import com.vetconnect.livestock.application.dto.LivestockDtos;
+import com.vetconnect.livestock.domain.ApprovalStatus;
+import com.vetconnect.livestock.domain.LivestockGender;
+import com.vetconnect.livestock.domain.LivestockListing;
+import com.vetconnect.livestock.domain.LivestockListingDetails;
+import com.vetconnect.livestock.domain.LivestockListingFilter;
+import com.vetconnect.livestock.domain.LivestockListingPage;
+import com.vetconnect.livestock.domain.LivestockListingRepository;
+import com.vetconnect.livestock.domain.LivestockListingStatus;
+import com.vetconnect.livestock.domain.LivestockPhoto;
+import com.vetconnect.livestock.domain.LivestockPhotoRepository;
+import com.vetconnect.livestock.domain.LivestockSort;
+import com.vetconnect.livestock.domain.LivestockType;
+import com.vetconnect.shared.exception.BusinessException;
+import com.vetconnect.shared.exception.ResourceNotFoundException;
+import com.vetconnect.shared.location.api.DistrictDto;
+import com.vetconnect.shared.location.api.LocationQueryPort;
+import com.vetconnect.shared.location.api.RegionDto;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class LivestockListingServiceTest {
+
+    private static final UUID OWNER = UUID.randomUUID();
+    private static final UUID OTHER = UUID.randomUUID();
+    private static final UUID ADMIN = UUID.randomUUID();
+    private static final UUID REGION = UUID.randomUUID();
+    private static final UUID DISTRICT = UUID.randomUUID();
+
+    private InMemoryListingRepo listingRepo;
+    private InMemoryPhotoRepo photoRepo;
+    private FakeStorage storage;
+    private FakeLocation location;
+    private LivestockListingService service;
+
+    @BeforeEach
+    void setUp() {
+        listingRepo = new InMemoryListingRepo();
+        photoRepo = new InMemoryPhotoRepo();
+        storage = new FakeStorage();
+        location = new FakeLocation();
+        service = new LivestockListingService(listingRepo, photoRepo, storage, location);
+    }
+
+    @Test
+    void createStartsPendingOwnerFromServer() {
+        LivestockDtos.LivestockOwnerDto created = service.createListing(OWNER, createCmd("Qoramol"));
+        assertThat(created.moderationStatus()).isEqualTo(ApprovalStatus.PENDING);
+        assertThat(created.listingStatus()).isEqualTo(LivestockListingStatus.ACTIVE);
+        assertThat(created.ownerUserId()).isEqualTo(OWNER);
+        assertThat(created.currency()).isEqualTo("UZS");
+    }
+
+    @Test
+    void ownershipEnforcedAndNoIdor() {
+        LivestockDtos.LivestockOwnerDto c = service.createListing(OWNER, createCmd("Qoramol"));
+        assertThatThrownBy(() -> service.getMyListing(OTHER, c.id())).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.updateMyListing(OTHER, c.id(), updateCmd("x"))).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.updateMyListingStatus(OTHER, c.id(), LivestockListingStatus.SOLD)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.resubmitMyListing(OTHER, c.id())).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.addPhoto(OTHER, c.id(), "image/png", png())).isInstanceOf(ResourceNotFoundException.class);
+        assertThat(service.listMyListings(OTHER, 0, 20).totalElements()).isZero();
+    }
+
+    @Test
+    void regionDistrictConsistencyValidated() {
+        LivestockDtos.CreateLivestockCommand bad = createCmd("x", UUID.randomUUID(), DISTRICT);
+        assertThatThrownBy(() -> service.createListing(OWNER, bad)).isInstanceOf(BusinessException.class);
+        location.districts.clear();
+        assertThatThrownBy(() -> service.createListing(OWNER, createCmd("x"))).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void sensitiveEditReapprovalAndNonSensitiveStatusNoReapproval() {
+        LivestockDtos.LivestockOwnerDto c = service.createListing(OWNER, createCmd("Qoramol"));
+        service.approve(c.id(), ADMIN);
+        assertThat(service.getPublicById(c.id())).isNotNull();
+
+        // non-sensitive listing status change keeps approval + public
+        service.updateMyListingStatus(OWNER, c.id(), LivestockListingStatus.SOLD);
+        assertThat(service.listMyListings(OWNER, 0, 20).items().get(0).moderationStatus()).isEqualTo(ApprovalStatus.APPROVED);
+
+        // sensitive edit -> PENDING + hidden
+        service.updateMyListing(OWNER, c.id(), updateCmd("Qoramol yangi"));
+        assertThat(service.listMyListings(OWNER, 0, 20).items().get(0).moderationStatus()).isEqualTo(ApprovalStatus.PENDING);
+        assertThatThrownBy(() -> service.getPublicById(c.id())).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void publicVisibilityRules() {
+        LivestockDtos.LivestockOwnerDto c = service.createListing(OWNER, createCmd("Qoramol"));
+        assertThat(service.listPublic(LivestockListingFilter.none(), 0, 20, LivestockSort.DEFAULT).totalElements()).isZero();
+        service.approve(c.id(), ADMIN);
+        assertThat(service.listPublic(LivestockListingFilter.none(), 0, 20, LivestockSort.DEFAULT).totalElements()).isEqualTo(1);
+
+        service.updateMyListingStatus(OWNER, c.id(), LivestockListingStatus.INACTIVE);
+        assertThatThrownBy(() -> service.getPublicById(c.id())).isInstanceOf(ResourceNotFoundException.class);
+        service.updateMyListingStatus(OWNER, c.id(), LivestockListingStatus.ACTIVE);
+        assertThat(service.getPublicById(c.id())).isNotNull();
+
+        service.suspendByOwner(OWNER); // blocked owner hidden
+        assertThatThrownBy(() -> service.getPublicById(c.id())).isInstanceOf(ResourceNotFoundException.class);
+        service.restoreByOwner(OWNER);
+        assertThat(service.getPublicById(c.id())).isNotNull();
+    }
+
+    @Test
+    void publicDtoHasNoInternalFields() {
+        LivestockDtos.LivestockOwnerDto c = service.createListing(OWNER, createCmd("Qoramol"));
+        service.approve(c.id(), ADMIN);
+        LivestockDtos.LivestockPublicDto dto = service.getPublicById(c.id());
+        String s = dto.toString();
+        assertThat(s).doesNotContain("ownerUserId", "moderationStatus", "rejectionReason", "reviewedBy",
+                "reviewedAt", "isOwnerBlocked", "deletedAt", "storageKey");
+    }
+
+    @Test
+    void adminModerationAndPort() {
+        LivestockDtos.LivestockOwnerDto c = service.createListing(OWNER, createCmd("Qoramol"));
+        // owner cannot moderate self
+        assertThatThrownBy(() -> service.approve(c.id(), OWNER)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.reject(c.id(), OWNER, "reason ok")).isInstanceOf(BusinessException.class);
+
+        service.reject(c.id(), ADMIN, "not a real listing");
+        assertThat(service.listForModeration(ApprovalStatus.REJECTED, 0, 20).totalElements()).isEqualTo(1);
+        // resubmit
+        service.resubmitMyListing(OWNER, c.id());
+        assertThat(service.countPendingReview()).isEqualTo(1);
+
+        // port
+        service.approveListing(c.id(), ADMIN);
+        assertThat(listingRepo.findActiveById(c.id()).orElseThrow().getModerationStatus()).isEqualTo(ApprovalStatus.APPROVED);
+        service.rejectListing(c.id(), ADMIN, "license issue");
+        assertThat(listingRepo.findActiveById(c.id()).orElseThrow().getModerationStatus()).isEqualTo(ApprovalStatus.REJECTED);
+    }
+
+    @Test
+    void rejectRequiresMeaningfulReason() {
+        LivestockDtos.LivestockOwnerDto c = service.createListing(OWNER, createCmd("Qoramol"));
+        assertThatThrownBy(() -> service.reject(c.id(), ADMIN, "  ")).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.reject(c.id(), ADMIN, "no")).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void maxFivePhotosOrderingPrimaryAndAuthorization() {
+        LivestockDtos.LivestockOwnerDto c = service.createListing(OWNER, createCmd("Qoramol"));
+        UUID listingId = c.id();
+        List<UUID> ids = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            ids.add(service.addPhoto(OWNER, listingId, "image/png", png()).id());
+        }
+        assertThatThrownBy(() -> service.addPhoto(OWNER, listingId, "image/png", png()))
+                .isInstanceOf(BusinessException.class);
+        // first photo primary
+        assertThat(service.listMyListings(OWNER, 0, 20).items().get(0).photos().get(0).primary()).isTrue();
+
+        // reorder
+        List<UUID> reversed = new ArrayList<>(ids);
+        java.util.Collections.reverse(reversed);
+        List<LivestockDtos.LivestockPhotoDto> ordered = service.reorderPhotos(OWNER, listingId, reversed);
+        assertThat(ordered.get(0).id()).isEqualTo(ids.get(4));
+
+        // set primary
+        service.setPrimaryPhoto(OWNER, listingId, ids.get(0));
+        assertThat(service.listMyListings(OWNER, 0, 20).items().get(0).photos().stream()
+                .filter(LivestockDtos.LivestockPhotoDto::primary).map(LivestockDtos.LivestockPhotoDto::id).toList())
+                .containsExactly(ids.get(0));
+
+        // remove + authorization
+        service.removePhoto(OWNER, listingId, ids.get(0));
+        assertThat(service.listMyListings(OWNER, 0, 20).items().get(0).photos()).hasSize(4);
+        assertThatThrownBy(() -> service.removePhoto(OTHER, listingId, ids.get(1))).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void invalidPhotoRejected() {
+        LivestockDtos.LivestockOwnerDto c = service.createListing(OWNER, createCmd("Qoramol"));
+        assertThatThrownBy(() -> service.addPhoto(OWNER, c.id(), "image/png", new byte[] {1, 2, 3}))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    // ---- helpers ----
+
+    private static byte[] png() {
+        return new byte[] { (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0, 1, 2, 3 };
+    }
+
+    private static LivestockDtos.CreateLivestockCommand createCmd(String title) {
+        return createCmd(title, REGION, DISTRICT);
+    }
+
+    private static LivestockDtos.CreateLivestockCommand createCmd(String title, UUID region, UUID district) {
+        return new LivestockDtos.CreateLivestockCommand(
+                title, "Tavsif", LivestockType.CATTLE, "Holstein", LivestockGender.FEMALE, 24, null,
+                1, new BigDecimal("1000000"), "UZS", region, district, "12 Navoi", "+998901234567");
+    }
+
+    private static LivestockDtos.UpdateLivestockCommand updateCmd(String title) {
+        return new LivestockDtos.UpdateLivestockCommand(
+                title, "Tavsif", LivestockType.CATTLE, "Holstein", LivestockGender.FEMALE, 24, null,
+                1, new BigDecimal("1000000"), "UZS", REGION, DISTRICT, "12 Navoi", "+998901234567");
+    }
+
+    // ---- fakes ----
+
+    static final class FakeStorage implements LivestockPhotoStoragePort {
+        final Map<String, byte[]> store = new HashMap<>();
+        final Set<String> deleted = new HashSet<>();
+        @Override public String store(UUID listingId, String contentType, byte[] content) {
+            String key = "k-" + UUID.randomUUID(); store.put(key, content); return key;
+        }
+        @Override public Optional<StoredPhoto> load(String storageKey) {
+            return Optional.ofNullable(store.get(storageKey)).map(c -> new StoredPhoto("image/png", c));
+        }
+        @Override public void delete(String storageKey) { store.remove(storageKey); deleted.add(storageKey); }
+    }
+
+    static final class FakeLocation implements LocationQueryPort {
+        final List<RegionDto> regions = new ArrayList<>(List.of(new RegionDto(REGION, "UZ-TK", "Toshkent", "Toshkent")));
+        final Set<UUID> districts = new HashSet<>(List.of(DISTRICT));
+        @Override public List<RegionDto> findAllRegions() { return regions; }
+        @Override public List<DistrictDto> findDistrictsByRegionId(UUID regionId) { return List.of(); }
+        @Override public Optional<RegionDto> findRegionById(UUID regionId) { return regions.stream().filter(r -> r.id().equals(regionId)).findFirst(); }
+        @Override public Optional<DistrictDto> findDistrictById(UUID districtId) {
+            return districts.contains(districtId) ? Optional.of(new DistrictDto(DISTRICT, REGION, "TK", "Toshkent shahri", null)) : Optional.empty();
+        }
+        @Override public boolean isDistrictInRegion(UUID districtId, UUID regionId) { return REGION.equals(regionId) && districts.contains(districtId); }
+    }
+
+    static final class InMemoryListingRepo implements LivestockListingRepository {
+        final List<LivestockListing> store = new ArrayList<>();
+        @Override public LivestockListing save(LivestockListing l) { store.removeIf(x -> x.getId().equals(l.getId())); store.add(l); return l; }
+        @Override public Optional<LivestockListing> findById(UUID id) { return store.stream().filter(l -> l.getId().equals(id)).findFirst(); }
+        @Override public Optional<LivestockListing> findActiveById(UUID id) { return findById(id).filter(l -> l.getDeletedAt() == null); }
+        @Override public LivestockListingPage findActiveByOwner(UUID owner, int page, int size) {
+            List<LivestockListing> items = store.stream().filter(l -> l.getOwnerUserId().equals(owner)).filter(l -> l.getDeletedAt() == null).toList();
+            return slice(items, page, size);
+        }
+        @Override public List<LivestockListing> findAllActiveByOwner(UUID owner) { return store.stream().filter(l -> l.getOwnerUserId().equals(owner)).filter(l -> l.getDeletedAt() == null).toList(); }
+        @Override public long countActiveByOwner(UUID owner) { return findAllActiveByOwner(owner).size(); }
+        @Override public LivestockListingPage findPublic(LivestockListingFilter f, int page, int size, LivestockSort sort) {
+            return slice(store.stream().filter(LivestockListing::isPubliclyVisible).toList(), page, size);
+        }
+        @Override public LivestockListingPage findForModeration(ApprovalStatus status, int page, int size) {
+            return slice(store.stream().filter(l -> l.getDeletedAt() == null).filter(l -> status == null || l.getModerationStatus() == status).toList(), page, size);
+        }
+        @Override public long countPendingReview() { return store.stream().filter(l -> l.getDeletedAt() == null).filter(l -> l.getModerationStatus() == ApprovalStatus.PENDING).count(); }
+        private static LivestockListingPage slice(List<LivestockListing> items, int page, int size) {
+            int from = Math.min(page * size, items.size()); int to = Math.min(from + size, items.size());
+            return new LivestockListingPage(items.subList(from, to), items.size());
+        }
+    }
+
+    static final class InMemoryPhotoRepo implements LivestockPhotoRepository {
+        final List<LivestockPhoto> store = new ArrayList<>();
+        @Override public LivestockPhoto save(LivestockPhoto p) { store.removeIf(x -> x.getId().equals(p.getId())); store.add(p); return p; }
+        @Override public Optional<LivestockPhoto> findById(UUID id) { return store.stream().filter(p -> p.getId().equals(id)).findFirst(); }
+        @Override public List<LivestockPhoto> findByListingId(UUID listingId) { return store.stream().filter(p -> p.getListingId().equals(listingId)).sorted((a,b)->a.getDisplayOrder()-b.getDisplayOrder()).toList(); }
+        @Override public long countByListingId(UUID listingId) { return store.stream().filter(p -> p.getListingId().equals(listingId)).count(); }
+        @Override public void delete(LivestockPhoto p) { store.removeIf(x -> x.getId().equals(p.getId())); }
+        @Override public void deleteByListingId(UUID listingId) { store.removeIf(p -> p.getListingId().equals(listingId)); }
+    }
+}

@@ -33,8 +33,8 @@ The MVP focuses strictly on solving three high-priority discovery and connection
 
 ### Problem 3: Buying and Selling Livestock Safely & Efficiently
 - **Market Pain:** Livestock trading is fragmented across informal messaging channels without structured search by category, breed, age, gender, price, or district, and is prone to low-quality or spam listings.
-- **MVP Solution:** A moderated **Livestock Marketplace** supporting structured listings (`livestockType`, `breed`, `age`, `gender`, `price`, `currency`, `quantity`, `description`, `weight?`, `images`, `region/district`, `contact phone`), owner lifecycle management (`ACTIVE`, `SOLD`, `INACTIVE`, separate from moderation), and admin pre-publication moderation (`PENDING`, `APPROVED`, `REJECTED`). 
-  - **Status:** **M05.1 DESIGNED, NOT IMPLEMENTED** — foundation + contracts in `docs/M05_1_LIVESTOCK_FOUNDATION.md`; `com.vetconnect.livestock` skeleton; implementation = **M05.2**. Cattle/Sheep/Goat/Horse/Other. No payments/delivery/chat/auctions/GPS/health.
+- **MVP Solution:** A moderated **Livestock Marketplace** supporting structured listings (`livestockType`, `breed`, `ageInMonths`, `gender`, `price`, `currency` UZS, `quantity`, `description`, `weightKg?`, `photos≤5`, `region/district`, `address`, `contactPhone`), owner lifecycle (`ACTIVE`,`SOLD`,`INACTIVE`, separate from moderation), admin pre-publication moderation (`PENDING`,`APPROVED`,`REJECTED`). 
+  - **Status:** **M05.2 IMPLEMENTED** — `com.vetconnect.livestock`, `007`, APIs, `LivestockPhotoStoragePort`, frontend. Foundation `docs/M05_1_LIVESTOCK_FOUNDATION.md`. Cattle/Sheep/Goat/Horse/Other. No payments/delivery/chat/auctions/GPS/health. No M06.
 
 ---
 

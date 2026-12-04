@@ -253,23 +253,42 @@ Reviewing an application twice returns `422 INVALID_STATE_TRANSITION`.
 
 ---
 
-### 4.5 Livestock Marketplace (`/api/v1/livestock`) — *Livestock Module*
+### 4.5 Livestock Marketplace (`/api/v1/livestock`, `/api/v1/my/livestock`, `/api/v1/admin/livestock`) — *Livestock Module (M05.2 IMPLEMENTED)*
 
-> **Status: M05.1 DESIGNED, NOT IMPLEMENTED.** No livestock endpoints exist in code. **M05.1 contract** (supersedes the preserved baseline below): public `GET /api/v1/livestock[/{id}]`; **owner** `POST/GET/PUT /api/v1/my/livestock[/{id}]` + `PATCH .../{id}/status` + `POST .../{id}/resubmit` + photo `POST/DELETE/...`; admin `GET /api/v1/admin/livestock[/{id}]` + `POST .../{id}/approve|reject`. Owner `USER`/`PROVIDER`; no client moderation/owner fields; `LivestockPublicDto` vs `LivestockOwnerDto` vs `LivestockModerationDto`; `LivestockType`; `moderationStatus`≠`listingStatus`. Full detail: `docs/M05_1_LIVESTOCK_FOUNDATION.md`. **Baseline (M00, not implemented) preserved:**
+**Naming:** aggregate `LivestockListing`; table `livestock_listings`; photos `livestock_listing_photos`. `ApiResponse`/`PageResponse`/`ApiErrorResponse`. `LivestockType`=`CATTLE/SHEEP/GOAT/HORSE/OTHER`; `LivestockGender`=`MALE/FEMALE/MIXED`; `listingStatus`=`ACTIVE/SOLD/INACTIVE` (separate from `moderationStatus`); `moderationStatus`=`PENDING/APPROVED/REJECTED`. **UZS only.** `ageInMonths`. `page`0-based/`size`1..50; stable `sort`(`createdAt`,`title`,`price`,`ageInMonths`,`id`-tiebreaker; unknown→`createdAt,desc`). Public = `APPROVED+ACTIVE`+unblocked+non-deleted. Owner=`USER`/`PROVIDER`. No client owner/moderation. (M05.1→M05.2 implemented; no M06.)
 
-
+#### Public
 | Method | Path | Auth | Responsibility | Success |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/livestock` | Public | Filter `APPROVED + ACTIVE`, unblocked listings (`category`, `breed`, `gender`, `minAgeMonths`, `maxAgeMonths`, `minPrice`, `maxPrice`, `regionId`, `districtId`, `q`, `sort`) | `200` PageResponse |
-| `GET` | `/livestock/{id}` | Public / Owner / Admin | Detail view including ordered image URLs | `200` LivestockDetailResponse |
-| `GET` | `/livestock/my` | `USER` / `PROVIDER` | Authenticated user's own listings across all statuses (`moderationStatus`, `listingStatus`) | `200` PageResponse |
-| `POST` | `/livestock` | `USER` / `PROVIDER` | Create listing (`title`, `category`, `breed`, `ageMonths`, `gender`, `price`, `currency`, `quantity`, `description`, `contactPhone`, `regionId`, `districtId`) | `201` LivestockDetailResponse |
-| `PUT` | `/livestock/{id}` | Owner | Update own listing (resets `moderationStatus` to `PENDING` if sensitive fields modified) | `200` LivestockDetailResponse |
-| `PATCH` | `/livestock/{id}/status` | Owner | Update `listingStatus` (`ACTIVE`, `SOLD`, `ARCHIVED`) | `200` LivestockDetailResponse |
-| `DELETE` | `/livestock/{id}` | Owner | Soft-delete own listing | `204` |
-| `POST` | `/livestock/{id}/images` | Owner | `multipart/form-data` upload (`files`, max 5 total per listing, 5 MB each) | `201` List of LivestockImageResponse |
-| `DELETE` | `/livestock/{id}/images/{imageId}` | Owner | Delete image from listing and file storage | `204` |
-| `PATCH` | `/livestock/{id}/images/{imageId}/primary` | Owner | Set primary thumbnail image | `200` LivestockImageResponse |
+| `GET` | `/api/v1/livestock` | Public | `APPROVED+ACTIVE`; filters `q`/`name`,`livestockType`,`breed`,`gender`,`minAgeMonths`,`maxAgeMonths`,`minPrice`,`maxPrice`,`regionId`,`districtId`,`sort`,`page`,`size` | `PageResponse<LivestockPublicDto>` |
+| `GET` | `/api/v1/livestock/{id}` | Public | Detail + ordered `photos`; non-public→`404` | `LivestockPublicDto` |
+| `GET` | `/api/v1/livestock/{id}/photos/{photoId}` | Public/Owner/Admin | Controlled photo serving `nosniff`, `inline`; no raw fs path | `image/*` |
+
+#### Owner (`hasAnyRole('USER','PROVIDER')`, own only)
+| Method | Path | Responsibility | Success |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/my/livestock` | Create; always `PENDING+ACTIVE`. `CreateLivestockCommand` | `201 LivestockOwnerDto` |
+| `GET` | `/api/v1/my/livestock` | All own statuses; pagination | `PageResponse<LivestockOwnerDto>` |
+| `GET` | `/api/v1/my/livestock/{id}` | Own; `moderationStatus`,`listingStatus`,`rejectionReason` | `LivestockOwnerDto` |
+| `PUT` | `/api/v1/my/livestock/{id}` | Update own; sensitive→`PENDING`; rejected stays→resubmit | `LivestockOwnerDto` |
+| `PATCH` | `/api/v1/my/livestock/{id}/status` | `{listingStatus}` `ACTIVE/SOLD/INACTIVE`; non-sensitive; no reapproval | `LivestockOwnerDto` |
+| `POST` | `/api/v1/my/livestock/{id}/resubmit` | `REJECTED→PENDING`; clears reason | `LivestockOwnerDto` |
+| `POST` | `/api/v1/my/livestock/{id}/photos` | `multipart/form-data` `file`, ≤5,5MB,JPEG/PNG/WebP magic-byte; owner-only; `413`/`415` | `201 LivestockPhotoDto` |
+| `DELETE` | `/api/v1/my/livestock/{id}/photos/{photoId}` | Remove photo + storage; owner-only | `204` |
+| `PUT` | `/api/v1/my/livestock/{id}/photos/reorder` | `{orderedPhotoIds}` full set; owner-only | `LivestockPhotoDto[]` |
+| `POST` | `/api/v1/my/livestock/{id}/photos/{photoId}/primary` | Set primary; owner-only | `LivestockPhotoDto` |
+
+#### Admin (`hasRole('ADMIN')`)
+| Method | Path | Responsibility | Success |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/admin/livestock` | `status` default `PENDING`,`APPROVED`,`REJECTED`,`ALL`; pagination; FIFO `createdAt,id` | `PageResponse<LivestockModerationDto>` |
+| `GET` | `/api/v1/admin/livestock/{id}` | Complete + owner + photos + moderation | `LivestockModerationDto` |
+| `POST` | `/api/v1/admin/livestock/{id}/approve` | `PENDING→APPROVED`; `reviewedBy`(≠owner)+`reviewedAt`; `422` if not `PENDING`; tx | `LivestockModerationDto` |
+| `POST` | `/api/v1/admin/livestock/{id}/reject` | `PENDING\|APPROVED→REJECTED`; `{reason}` meaningful ≥3≤2000; `400`; tx | `LivestockModerationDto` |
+
+**`CreateLivestockCommand`/`UpdateLivestockCommand`:** `title`,`description`,`livestockType`,`breed?`,`gender`,`ageInMonths?`,`weightKg?`,`quantity`,`price`,`currency?`(UZS),`regionId`,`districtId`,`address?`,`contactPhone`. Unknown/moderation/owner fields ignored. `LivestockPublicDto` excludes `ownerUserId`,`moderationStatus`,`rejectionReason`,`reviewedBy`,`reviewedAt`,`isOwnerBlocked`,`deletedAt`,storage keys. 
+
+**`LivestockModerationPort` (M06; implemented as livestock contract, NOT M06 module):** `approveListing`,`rejectListing`,`suspendByOwner`,`restoreByOwner`,`countPendingReview`. 
 
 ---
 

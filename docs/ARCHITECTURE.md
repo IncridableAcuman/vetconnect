@@ -57,12 +57,12 @@ Infrastructure components are strictly limited to **Docker**, **Docker Compose**
    - **Exposed Contracts:**
      - `PharmacyModerationPort`: `approveBranch(branchId, reviewerId)`, `rejectBranch(branchId, reviewerId, reason)`, `suspendByOwner(userId)`, `restoreByOwner(userId)`, `countPendingReview()` for `Moderation`.
 
-4. **Livestock (`com.vetconnect.livestock`)** *(M05.1 designed; M05.2 implementation pending; **not implemented in code** — package skeleton only. See `docs/M05_1_LIVESTOCK_FOUNDATION.md`.)*
+4. **Livestock (`com.vetconnect.livestock`)** *(M05.1 designed; **M05.2 IMPLEMENTED**. See `docs/M05_1_LIVESTOCK_FOUNDATION.md`. No M06.)*
    - **Responsibilities (M05.1 target):** `LivestockListing` aggregate; `LivestockType` (`CATTLE`,`SHEEP`,`GOAT`,`HORSE`,`OTHER`); `LivestockGender`; `LivestockListingStatus` (`ACTIVE`,`SOLD`,`INACTIVE`, separate from moderation); `ApprovalStatus` (`PENDING`,`APPROVED`,`REJECTED`, reuse M03/M04 naming); `LivestockListingDetails`; `LivestockListingRepository`; `LivestockListingFilter`; `LivestockListingPage`; `LivestockSort`; `LivestockErrors`; ≤5 photos (`LivestockPhoto`, separate `livestock_listing_photos`); ownership from authenticated `USER`/`PROVIDER`; sensitive-edit reapproval; soft delete; owner block; region/district via `LocationQueryPort`; public `APPROVED+ACTIVE`+unblocked+non-deleted. **No** payments/delivery/chat/auctions/GPS/health.
-   - **Persistence (M05.1 design):** additive `livestock_listings` + `livestock_listing_photos`; scalar `owner_user_id`/`region_id`/`district_id` + DB FKs; `VARCHAR+CHECK`; partial public/owner/moderation indexes; stable sort. **No unique owner.** Not executed in M05.1. 
-   - **Exposed Contracts (M06; designed, not implemented):**
+   - **Persistence (M05.2):** additive `007-create-livestock-tables.yaml` `livestock_listings` + `livestock_listing_photos`; scalar `owner_user_id`/`region_id`/`district_id` + DB FKs; `VARCHAR+CHECK`; partial public/owner/moderation indexes; stable `id`; rollback; PG16; **no unique owner**. UZS-only; `moderation_status`≠`listing_status`; `age_in_months`; `address`.
+   - **Exposed Contracts (M06; contract implemented in Livestock, M06 module not started):**
      - `LivestockModerationPort`: `approveListing`, `rejectListing`, `suspendByOwner`, `restoreByOwner`, `countPendingReview` for `Moderation`.
-   - **Photo storage:** **no `FileStoragePort` in code yet** (ADR-007 *plans* one; unverified). M05.1 designs `LivestockPhotoStoragePort` (local MVP, no cloud); not implemented.
+   - **Photo storage (M05.2):** `LivestockPhotoStoragePort` + `LocalLivestockPhotoStorageAdapter` (local FS, server keys, `nosniff`, no raw paths, no cloud). `FileStoragePort` in shared not present.
 
 5. **Moderation (`com.vetconnect.moderation`)**
    - **Responsibilities:** Admin moderation workflow orchestration (approve/reject veterinarian profiles, pharmacy profiles, livestock listings; block/unblock users) and immutable audit logging via `ModerationAction`.

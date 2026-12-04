@@ -1,0 +1,1 @@
+export { LivestockDetailPage } from './LivestockDetailPage';

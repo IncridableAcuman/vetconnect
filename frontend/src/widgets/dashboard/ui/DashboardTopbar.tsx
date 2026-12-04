@@ -17,7 +17,7 @@ import { BrandMark } from '@/shared/ui/brand-mark';
 const SUPPORT_PHONE_HREF = 'tel:+998711234567';
 
 function initials(firstName: string, lastName: string): string {
-  return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+  return `${(firstName ?? '').charAt(0)}${(lastName ?? '').charAt(0)}`.toUpperCase();
 }
 
 export function DashboardTopbar() {
@@ -156,7 +156,7 @@ export function DashboardTopbar() {
 
                 <Link
                   ref={firstItemRef}
-                  to="/profile/edit"
+                  to="/profile/me"
                   onClick={() => setMenuOpen(false)}
                   className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#3d4b43] transition-colors hover:bg-subtle hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
@@ -164,7 +164,7 @@ export function DashboardTopbar() {
                   Mening profilim
                 </Link>
                 <Link
-                  to="/profile/edit"
+                  to="/profile/settings"
                   onClick={() => setMenuOpen(false)}
                   className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#3d4b43] transition-colors hover:bg-subtle hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >

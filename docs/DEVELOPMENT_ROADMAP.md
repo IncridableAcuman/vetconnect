@@ -85,7 +85,7 @@ flowchart LR
 
 ---
 
-## M05.2 — Livestock Marketplace Implementation *(future; NOT started in M05.1)*
+## M05.2 — Livestock Marketplace Implementation *(IMPLEMENTED)*
 - **Responsibilities:** `com.vetconnect.livestock` domain; `ApprovalStatus`; persistence + `007` additive Liquibase (`livestock_listings`+`livestock_listing_photos`, PG16, rollback); `@Transactional` service; `LocationQueryPort`; public+owner+admin endpoints; public/owner/admin DTOs; `@PreAuthorize`; ownership; no-client-moderation; `LivestockPhotoStoragePort` + local adapter + upload validation + orphan cleanup; FSD `entities/livestock`,`features/manage-livestock`,`features/livestock-moderation`,`widgets/livestock-card`,`widgets/livestock-filters`,`pages/{livestock,livestock-detail,my-livestock,admin-livestock}`; tests; docs sync.
 - **Dependencies:** M05.1.
 - **Acceptance Criteria:** public approved+active marketplace; owner CRUD + status + resubmit; ≤5 validated photos; only `ADMIN` moderates; sensitive reapproval; no IDOR; no public moderation leakage; no unnecessary uniqueness.

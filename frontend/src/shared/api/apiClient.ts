@@ -236,6 +236,23 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   return request<T>(path, { method: 'POST', body });
 }
 
+/** Multipart form upload (no Content-Type set; browser adds boundary). */
+export async function apiPostForm<T>(path: string, formData: FormData): Promise<T> {
+  const headers = new Headers(baseHeaders());
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  const response = await fetch(`${env.apiBaseUrl}${path}`, {
+    method: 'POST',
+    headers,
+    credentials: 'include',
+    body: formData,
+  });
+  const payload = await readPayload(response);
+  if (!response.ok || !(payload as ApiResponse<T> | null)?.success) {
+    throw toError(response, payload);
+  }
+  return (payload as ApiResponse<T>).data;
+}
+
 export async function apiPut<T>(path: string, body?: unknown): Promise<T> {
   return request<T>(path, { method: 'PUT', body });
 }

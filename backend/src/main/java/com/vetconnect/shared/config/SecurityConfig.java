@@ -87,6 +87,17 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * No second authentication system. An empty in-memory source suppresses
+     * Spring Boot's generated-password fallback; JWT bearer authentication via
+     * the contributed filter is the only auth path, and form/basic login are
+     * disabled. No users are ever provisioned here.
+     */
+    @Bean
+    public org.springframework.security.core.userdetails.UserDetailsService userDetailsService() {
+        return new org.springframework.security.provisioning.InMemoryUserDetailsManager();
+    }
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder(12);

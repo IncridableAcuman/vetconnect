@@ -64,10 +64,64 @@ export interface ServicesMessages {
 
 export interface StatsMessages {
   ariaLabel: string;
-  users: string;
+  title: string;
+  description: string;
   veterinarians: string;
   pharmacies: string;
   livestock: string;
+}
+
+export interface FeaturedCopy {
+  title: string;
+  description: string;
+  cta: string;
+  emptyTitle: string;
+  emptyText: string;
+  emptyCta: string;
+  errorText: string;
+  retry: string;
+  loading: string;
+}
+
+export interface FeaturedMessages {
+  veterinarians: FeaturedCopy;
+  pharmacies: FeaturedCopy;
+  livestock: FeaturedCopy;
+}
+
+export interface HowItWorksMessages {
+  title: string;
+  description: string;
+  ownerTitle: string;
+  ownerSteps: readonly string[];
+  providerTitle: string;
+  providerSteps: readonly string[];
+  providerCta: string;
+}
+
+export interface ContactMessages {
+  title: string;
+  description: string;
+  unavailableTitle: string;
+  unavailableText: string;
+  registerCta: string;
+  providerCta: string;
+}
+
+export interface LandingAboutMessages {
+  title: string;
+  paragraphs: readonly string[];
+  audienceTitle: string;
+  audience: readonly string[];
+}
+
+export interface LandingMessages {
+  servicesTitle: string;
+  servicesDescription: string;
+  about: LandingAboutMessages;
+  featured: FeaturedMessages;
+  howItWorks: HowItWorksMessages;
+  contact: ContactMessages;
 }
 
 export interface AboutMessages {
@@ -101,6 +155,7 @@ export interface Messages {
   services: ServicesMessages;
   stats: StatsMessages;
   about: AboutMessages;
+  landing: LandingMessages;
   footer: FooterMessages;
 }
 
@@ -160,7 +215,9 @@ const uz: Messages = {
   },
   stats: {
     ariaLabel: 'Platforma statistikasi',
-    users: 'Foydalanuvchilar',
+    title: 'Platforma bugungi holati',
+    description:
+      'Tasdiqlangan va ochiq yozuvlar soni — hech qanday sun’iy ko‘rsatkichsiz.',
     veterinarians: 'Veterinarlar',
     pharmacies: 'Dorixonalar',
     livestock: 'Chorva e’lonlari',
@@ -176,6 +233,96 @@ const uz: Messages = {
     ],
     banner: 'Birgalikda chorvachilikni rivojlantiramiz!',
     imageAlt: 'Fermer xo‘jaligi tasviri',
+  },
+  landing: {
+    servicesTitle: 'Platforma xizmatlari',
+    servicesDescription:
+      'VetConnect chorvadorlar, veterinar mutaxassislar va veterinariya dorixonalarini bir joyda bog‘laydi.',
+    about: {
+      title: 'VetConnect haqida',
+      paragraphs: [
+        'VetConnect — O‘zbekistondagi chorvadorlar, veterinar mutaxassislar va veterinariya dorixonalarini bir platformada birlashtiruvchi raqamli xizmat. Platforma orqali kerakli mutaxassisni topish, dorixona manzilini aniqlash va chorva e’lonlarini ko‘rib chiqish mumkin.',
+        'Chorvachilik bilan shug‘ullanuvchilar uchun asosiy muammo — ishonchli veterinar va dorixonani tez topish hamda chorva mollarini sotish yoki sotib olish uchun qulay joy. VetConnect bu jarayonlarni bitta joyga yig‘adi va har bir e’lon administrator tomonidan tekshirilishini ta’minlaydi.',
+        'Veterinarlar va dorixonalar ro‘yxatdan o‘tib provayder arizasini yuboradi, tasdiqlangach o‘z profili yoki filialini yaratadi. Administrator ma’lumotlarni tasdiqlagach, ular barcha foydalanuvchilarga ochiq bo‘ladi.',
+      ],
+      audienceTitle: 'Kimlar uchun?',
+      audience: [
+        'Chorvadorlar va fermerlar — veterinar, dorixona va e’lonlarni topish uchun.',
+        'Veterinar mutaxassislar — tasdiqlangan profil orqali mijozlarga ko‘rinish uchun.',
+        'Veterinariya dorixonalari — filiallarini ochiq katalogda ko‘rsatish uchun.',
+      ],
+    },
+    featured: {
+      veterinarians: {
+        title: 'Tasdiqlangan veterinar mutaxassislari',
+        description:
+          'Hududingizdagi administrator tomonidan tasdiqlangan veterinar profillari.',
+        cta: 'Barcha veterinarlar',
+        emptyTitle: 'Hozircha tasdiqlangan veterinar yo‘q',
+        emptyText:
+          'Yangi mutaxassislar tasdiqlangach, ular shu bo‘limda paydo bo‘ladi.',
+        emptyCta: 'Veterinarlar katalogi',
+        errorText: 'Veterinarlar ma’lumotlarini yuklab bo‘lmadi.',
+        retry: 'Qayta urinish',
+        loading: 'Veterinarlar yuklanmoqda',
+      },
+      pharmacies: {
+        title: 'Veterinariya dorixonalari',
+        description:
+          'Tasdiqlangan dorixona filiallari — manzil, telefon va ish vaqti bilan.',
+        cta: 'Barcha dorixonalar',
+        emptyTitle: 'Hozircha tasdiqlangan dorixona yo‘q',
+        emptyText:
+          'Filiallar tasdiqlangach, ularning manzili va ish vaqti shu yerda ko‘rinadi.',
+        emptyCta: 'Dorixonalar katalogi',
+        errorText: 'Dorixonalar ma’lumotlarini yuklab bo‘lmadi.',
+        retry: 'Qayta urinish',
+        loading: 'Dorixonalar yuklanmoqda',
+      },
+      livestock: {
+        title: 'So‘nggi chorva e’lonlari',
+        description:
+          'Tasdiqlangan va faol chorva e’lonlari: narxi, zoti va hududi bilan.',
+        cta: 'Chorva bozori',
+        emptyTitle: 'Hozircha faol e’lon yo‘q',
+        emptyText:
+          'Tasdiqlangan e’lonlar paydo bo‘lishi bilan shu bo‘limda ko‘rsatiladi.',
+        emptyCta: 'Chorva e’lonlari',
+        errorText: 'Chorva e’lonlarini yuklab bo‘lmadi.',
+        retry: 'Qayta urinish',
+        loading: 'Chorva e’lonlari yuklanmoqda',
+      },
+    },
+    howItWorks: {
+      title: 'VetConnect qanday ishlaydi?',
+      description: 'Platformadan foydalanish oddiy va tushunarli.',
+      ownerTitle: 'Chorvadorlar uchun',
+      ownerSteps: [
+        'VetConnect saytini oching va kerakli bo‘limni tanlang.',
+        'Hududingizdagi veterinar yoki veterinariya dorixonasini toping.',
+        'Chorva e’lonlarini ko‘rib chiqing va sotuvchi bilan bog‘laning.',
+        'Ro‘yxatdan o‘tib, chorva e’loningizni joylashtiring — administrator tasdiqlagach e’lon chop etiladi.',
+      ],
+      providerTitle: 'Veterinar va dorixonalar uchun',
+      providerSteps: [
+        'Telefon raqamingiz bilan ro‘yxatdan o‘ting.',
+        'Provayder uchun ariza yuboring.',
+        'Ariza tasdiqlangach veterinar profili yoki dorixona filialini yarating.',
+        'Ma’lumotlaringizni administrator ko‘rib chiqishini kuting.',
+        'Tasdiqlangandan so‘ng profilingiz barchaga ochiq bo‘ladi.',
+      ],
+      providerCta: 'Provayder bo‘lish',
+    },
+    contact: {
+      title: 'Bog‘lanish',
+      description:
+        'VetConnect bo‘yicha savollaringiz bormi? Rasmiy aloqa kanallari tayyorlangach shu yerda e’lon qilinadi.',
+      unavailableTitle: 'Aloqa ma’lumotlari hali e’lon qilinmagan',
+      unavailableText:
+        'Tasdiqlangan telefon raqami, elektron pochta va ijtimoiy tarmoq manzillari hozircha mavjud emas. Ular rasmiy tasdiqlangach, shu bo‘limda paydo bo‘ladi.',
+      registerCta: 'Ro‘yxatdan o‘tish',
+      providerCta: 'Provayder bo‘lish',
+    },
   },
   footer: {
     navLabel: 'Footer navigatsiyasi',
@@ -244,7 +391,9 @@ const ru: Messages = {
   },
   stats: {
     ariaLabel: 'Статистика платформы',
-    users: 'Пользователи',
+    title: 'Платформа сегодня',
+    description:
+      'Количество подтверждённых и открытых записей — без искусственных показателей.',
     veterinarians: 'Ветеринары',
     pharmacies: 'Аптеки',
     livestock: 'Объявления скота',
@@ -260,6 +409,92 @@ const ru: Messages = {
     ],
     banner: 'Вместе развиваем животноводство!',
     imageAlt: 'Изображение фермерского хозяйства',
+  },
+  landing: {
+    servicesTitle: 'Услуги платформы',
+    servicesDescription:
+      'VetConnect объединяет животноводов, ветеринаров и ветеринарные аптеки в одном месте.',
+    about: {
+      title: 'О VetConnect',
+      paragraphs: [
+        'VetConnect — цифровая платформа, объединяющая животноводов Узбекистана, ветеринаров и ветеринарные аптеки. Здесь можно найти специалиста, узнать адрес аптеки и просмотреть объявления о скоте.',
+        'Главная сложность для животноводов — быстро найти надёжного ветеринара и аптеку, а также удобно продать или купить скот. VetConnect собирает эти процессы в одном месте, а каждое объявление проверяется администратором.',
+        'Ветеринары и аптеки регистрируются, отправляют заявку провайдера и после одобрения создают профиль или филиал. После проверки администратором данные становятся публичными.',
+      ],
+      audienceTitle: 'Для кого?',
+      audience: [
+        'Животноводы и фермеры — чтобы найти ветеринара, аптеку и объявления.',
+        'Ветеринары — чтобы быть видимыми для клиентов через проверенный профиль.',
+        'Ветеринарные аптеки — чтобы показать свои филиалы в открытом каталоге.',
+      ],
+    },
+    featured: {
+      veterinarians: {
+        title: 'Проверенные ветеринары',
+        description: 'Профили ветеринаров, одобренные администратором.',
+        cta: 'Все ветеринары',
+        emptyTitle: 'Пока нет одобренных ветеринаров',
+        emptyText: 'Новые специалисты появятся здесь после одобрения.',
+        emptyCta: 'Каталог ветеринаров',
+        errorText: 'Не удалось загрузить данные о ветеринарах.',
+        retry: 'Повторить',
+        loading: 'Загрузка ветеринаров',
+      },
+      pharmacies: {
+        title: 'Ветеринарные аптеки',
+        description:
+          'Одобренные филиалы аптек — с адресом, телефоном и часами работы.',
+        cta: 'Все аптеки',
+        emptyTitle: 'Пока нет одобренных аптек',
+        emptyText: 'Филиалы появятся здесь после одобрения.',
+        emptyCta: 'Каталог аптек',
+        errorText: 'Не удалось загрузить данные об аптеках.',
+        retry: 'Повторить',
+        loading: 'Загрузка аптек',
+      },
+      livestock: {
+        title: 'Последние объявления скота',
+        description:
+          'Одобренные и активные объявления — с ценой, породой и регионом.',
+        cta: 'Рынок скота',
+        emptyTitle: 'Пока нет активных объявлений',
+        emptyText: 'Одобренные объявления появятся здесь.',
+        emptyCta: 'Объявления скота',
+        errorText: 'Не удалось загрузить объявления скота.',
+        retry: 'Повторить',
+        loading: 'Загрузка объявлений скота',
+      },
+    },
+    howItWorks: {
+      title: 'Как работает VetConnect?',
+      description: 'Пользоваться платформой просто и понятно.',
+      ownerTitle: 'Для животноводов',
+      ownerSteps: [
+        'Откройте VetConnect и выберите нужный раздел.',
+        'Найдите ветеринара или ветеринарную аптеку рядом с вами.',
+        'Просмотрите объявления скота и свяжитесь с продавцом.',
+        'Зарегистрируйтесь и разместите объявление — оно публикуется после одобрения администратором.',
+      ],
+      providerTitle: 'Для ветеринаров и аптек',
+      providerSteps: [
+        'Зарегистрируйтесь по номеру телефона.',
+        'Отправьте заявку провайдера.',
+        'После одобрения заявки создайте профиль ветеринара или филиал аптеки.',
+        'Дождитесь проверки данных администратором.',
+        'После одобрения ваш профиль станет публичным.',
+      ],
+      providerCta: 'Стать провайдером',
+    },
+    contact: {
+      title: 'Контакты',
+      description:
+        'Есть вопросы о VetConnect? Официальные каналы связи будут опубликованы здесь.',
+      unavailableTitle: 'Контакты пока не опубликованы',
+      unavailableText:
+        'Подтверждённых номера телефона, электронной почты и адресов в социальных сетях пока нет. Они появятся в этом разделе после официального подтверждения.',
+      registerCta: 'Регистрация',
+      providerCta: 'Стать провайдером',
+    },
   },
   footer: {
     navLabel: 'Навигация в подвале',
@@ -328,7 +563,9 @@ const en: Messages = {
   },
   stats: {
     ariaLabel: 'Platform statistics',
-    users: 'Users',
+    title: 'The platform today',
+    description:
+      'Counts of approved and public records — no fabricated figures.',
     veterinarians: 'Veterinarians',
     pharmacies: 'Pharmacies',
     livestock: 'Livestock listings',
@@ -344,6 +581,93 @@ const en: Messages = {
     ],
     banner: 'Let’s grow livestock farming together!',
     imageAlt: 'A farm landscape',
+  },
+  landing: {
+    servicesTitle: 'Platform services',
+    servicesDescription:
+      'VetConnect connects livestock owners, veterinarians and veterinary pharmacies in one place.',
+    about: {
+      title: 'About VetConnect',
+      paragraphs: [
+        'VetConnect is a digital service that brings livestock owners, veterinarians and veterinary pharmacies in Uzbekistan together on one platform. You can find a specialist, look up a pharmacy address and browse livestock listings.',
+        'For livestock owners the main challenge is quickly finding a trusted veterinarian and pharmacy, plus a convenient place to buy or sell animals. VetConnect brings these processes together and ensures every listing is reviewed by an administrator.',
+        'Veterinarians and pharmacies register, submit a provider application and, once approved, create a profile or branch. After administrator approval their details become publicly visible.',
+      ],
+      audienceTitle: 'Who is it for?',
+      audience: [
+        'Livestock owners and farmers — to find veterinarians, pharmacies and listings.',
+        'Veterinarians — to be discovered by clients through an approved profile.',
+        'Veterinary pharmacies — to show their branches in the public directory.',
+      ],
+    },
+    featured: {
+      veterinarians: {
+        title: 'Approved veterinarians',
+        description:
+          'Veterinarian profiles approved by an administrator.',
+        cta: 'All veterinarians',
+        emptyTitle: 'No approved veterinarians yet',
+        emptyText: 'New specialists will appear here once they are approved.',
+        emptyCta: 'Veterinarian directory',
+        errorText: 'Could not load veterinarian data.',
+        retry: 'Try again',
+        loading: 'Loading veterinarians',
+      },
+      pharmacies: {
+        title: 'Veterinary pharmacies',
+        description:
+          'Approved pharmacy branches with address, phone and opening hours.',
+        cta: 'All pharmacies',
+        emptyTitle: 'No approved pharmacies yet',
+        emptyText: 'Branches will appear here once they are approved.',
+        emptyCta: 'Pharmacy directory',
+        errorText: 'Could not load pharmacy data.',
+        retry: 'Try again',
+        loading: 'Loading pharmacies',
+      },
+      livestock: {
+        title: 'Latest livestock listings',
+        description:
+          'Approved and active listings with price, breed and location.',
+        cta: 'Livestock marketplace',
+        emptyTitle: 'No active listings yet',
+        emptyText: 'Approved listings will appear here.',
+        emptyCta: 'Livestock listings',
+        errorText: 'Could not load livestock listings.',
+        retry: 'Try again',
+        loading: 'Loading livestock listings',
+      },
+    },
+    howItWorks: {
+      title: 'How does VetConnect work?',
+      description: 'Using the platform is simple and clear.',
+      ownerTitle: 'For livestock owners',
+      ownerSteps: [
+        'Open VetConnect and choose the section you need.',
+        'Find a veterinarian or veterinary pharmacy near you.',
+        'Browse livestock listings and contact the seller.',
+        'Sign up and publish your listing — it goes live after administrator approval.',
+      ],
+      providerTitle: 'For veterinarians and pharmacies',
+      providerSteps: [
+        'Sign up with your phone number.',
+        'Submit a provider application.',
+        'Once approved, create a veterinary profile or pharmacy branch.',
+        'Wait for an administrator to review your details.',
+        'After approval your profile becomes publicly visible.',
+      ],
+      providerCta: 'Become a provider',
+    },
+    contact: {
+      title: 'Contact',
+      description:
+        'Have questions about VetConnect? Official contact channels will be published here.',
+      unavailableTitle: 'Contact details are not published yet',
+      unavailableText:
+        'A verified phone number, email address and social media accounts are not available yet. They will appear in this section once officially confirmed.',
+      registerCta: 'Sign up',
+      providerCta: 'Become a provider',
+    },
   },
   footer: {
     navLabel: 'Footer navigation',

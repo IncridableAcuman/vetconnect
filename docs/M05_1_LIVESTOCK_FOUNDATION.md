@@ -1,6 +1,6 @@
 # VetConnect — M05.1 Livestock Marketplace Foundation
 
-> **Milestone status: M05.1 — DESIGN ONLY.** This document is the architecture, domain-model, database-design and API-contract foundation for the **Livestock Marketplace**. **Nothing in M05.1 is implemented.** No production Java class, no Liquibase migration is added or executed in M05.1. The `com.vetconnect.livestock` module remains a package skeleton until **M05.2**. Nothing here is claimed as implemented.
+> **M05.1 (design) + M05.2 (implemented).** M05.1 produced this foundation design-only. **M05.2 has now implemented** `com.vetconnect.livestock` + `livestock_listings` + `livestock_listing_photos` + `007` + APIs + `LivestockPhotoStoragePort` + frontend (see `docs/DATABASE_DESIGN.md`, `docs/API_DESIGN.md`, `docs/SECURITY.md`, `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT_ROADMAP.md`). **No M06.** The **M05.1 DESIGNED** marks below are historical; current state is tracked as IMPLEMENTED.
 >
 > **Preserve M01–M04.** Identity, Veterinary, Pharmacy, shared kernel, existing `PENDING→APPROVED/REJECTED` conventions, `ApprovalStatus` usage, `LocationQueryPort`, `ApiResponse`/`PageResponse`/`ApiErrorResponse`, security, and existing migrations `001`–`006` are unchanged.
 >
@@ -156,16 +156,16 @@ Online payments; delivery; buyer/seller chat; auctions; veterinary consultations
 
 ## 11. Unresolved questions / risks (need product-owner confirmation; NOT blocking M05.1)
 
-1. **Currency:** UZS-only vs UZS+USD. 
-2. **Photos table name:** `livestock_listing_photos` (requirement) vs earlier `livestock_images` (baseline docs, not implemented). 
-3. **Type enum:** `LivestockType` values (CATTLE/SHEEP/GOAT/HORSE/OTHER) vs baseline `category`+`POULTRY/CAMEL`. 
-4. **`LivestockListingStatus`:** `ACTIVE/SOLD/INACTIVE` (requirement) vs baseline `ARCHIVED`. 
-5. **Listing-status change** non-sensitive (no reapproval) vs making `SOLD` trigger... (recommend non-sensitive). 
+1. **Currency: RESOLVED UZS-only (M05.2).** 
+2. **Photos table name: RESOLVED `livestock_listing_photos` (M05.2).** (earlier `livestock_images` baseline replaced.) 
+3. **Type enum: RESOLVED `LivestockType`=CATTLE/SHEEP/GOAT/HORSE/OTHER (M05.2).** `livestock_type`; baseline `category`/`POULTRY`/`CAMEL` replaced. 
+4. **`LivestockListingStatus`: RESOLVED `ACTIVE/SOLD/INACTIVE` (M05.2).** (`ARCHIVED` replaced.) 
+5. **Listing-status change: RESOLVED non-sensitive, no reapproval (M05.2).** 
 6. **Sensitive-field list** for reapproval exact set; `weight`/`age` reapproval. 
-7. **`addressOrLocation`** exact naming vs `address`. 
-8. **`age`** as `ageMonths` int vs years + unit. 
+7. **address: RESOLVED `address` (optional), `contactPhone` (M05.2).** (`addressOrLocation` not used.) 
+8. **age: RESOLVED `ageInMonths` int (`age_in_months`, optional) (M05.2).** 
 9. **Region/district composite FK** `(district_id,region_id)→districts(id,region_id)` requiring new `UNIQUE` in `007` vs app-only. 
-10. **File storage port** name `LivestockPhotoStoragePort` vs shared `FileStoragePort` (nothing exists; M05.2 decide). 
-11. **Owner role:** `USER`+`PROVIDER` (requirement) + account-not-blocked. 
+10. **File storage port: RESOLVED `LivestockPhotoStoragePort` + `LocalLivestockPhotoStorageAdapter` (M05.2); shared `FileStoragePort` not created.** 
+11. **Owner role: RESOLVED `USER`+`PROVIDER`, account-not-blocked (M05.2).** 
 12. **`isOwnerBlocked`** propagation = M06 `LivestockModerationPort`. 
 13. **`PENDING→APPROVED` only** vs `REJECTED→...`; `PENDING|APPROVED→REJECTED`. 
