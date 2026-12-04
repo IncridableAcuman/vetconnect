@@ -1,4 +1,4 @@
 /**
- * Application use cases for the Veterinary module (implemented in M03).
+ * Application use cases for the Veterinary module.
  */
 package com.vetconnect.veterinary.application;

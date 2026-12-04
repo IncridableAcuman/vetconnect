@@ -23,7 +23,7 @@
 | `user_roles` | *(join table)* | **Identity** | Maps users to one or more roles. |
 | `refresh_tokens` | `RefreshToken` | **Identity** | Hashed revocable refresh tokens for rotation, family reuse detection & blocking. |
 | `provider_applications` | `ProviderApplication` | **Identity** | USER requests for the PROVIDER role with PENDING/APPROVED/REJECTED review state. |
-| `veterinarian_profiles` | `VeterinarianProfile` | **Veterinary** | 1:0..1 profile per provider (`UNIQUE(user_id)` when not deleted). |
+| `veterinarian_profiles` | `VeterinaryProfile` | **Veterinary** | 1:0..1 profile per provider (`UNIQUE(user_id)` when not deleted). |
 | `pharmacy_profiles` | `PharmacyProfile` | **Pharmacy** | 1:N profiles per provider (supports pharmacy branches). |
 | `livestock_listings` | `LivestockListing` | **Livestock** | Marketplace animal listings with dual moderation/listing status. |
 | `livestock_images` | `LivestockImage` | **Livestock** | Up to 5 ordered images per livestock listing. |
@@ -114,17 +114,21 @@ erDiagram
     veterinarian_profiles {
         uuid id PK
         uuid user_id FK
-        varchar display_name
+        varchar first_name
+        varchar last_name
+        varchar professional_title
         varchar specialization
-        text specialization_details
-        smallint experience_years
-        varchar contact_phone
-        varchar telegram_username
+        integer experience_years
+        text education
+        text description
+        varchar phone
         uuid region_id FK
         uuid district_id FK
-        varchar address_note
+        varchar address
         varchar approval_status
         text rejection_reason
+        uuid reviewed_by FK
+        timestamptz reviewed_at
         boolean is_owner_blocked
         timestamptz created_at
         timestamptz updated_at
@@ -264,28 +268,35 @@ erDiagram
 
 ### 4.3 Veterinary Module Tables
 
-#### `veterinarian_profiles`
+#### `veterinarian_profiles` *(implemented in M03 — Liquibase changeSet `005-create-veterinarian-profiles-table`, additive migration `005-create-veterinary-tables.yaml`, with rollback)*
 - **PK:** `id UUID`
 - **FKs:**
-  - `user_id UUID NOT NULL REFERENCES users(id)`
+  - `user_id UUID NOT NULL REFERENCES users(id)` — owning PROVIDER (scalar, no cross-module JPA join; Java field `providerUserId`). Never accepted from request payloads.
   - `region_id UUID NOT NULL REFERENCES regions(id)`
-  - `district_id UUID NOT NULL REFERENCES districts(id)`
+  - `district_id UUID NOT NULL REFERENCES districts(id)` — district must belong to `region_id` (validated via `LocationQueryPort.isDistrictInRegion`, 400 on mismatch)
+  - `reviewed_by UUID NULL REFERENCES users(id)` — reviewing ADMIN recorded on every review action
 - **Columns:**
-  - `display_name VARCHAR(120) NOT NULL`
-  - `specialization VARCHAR(32) NOT NULL` — `CHECK (specialization IN ('GENERAL', 'LARGE_ANIMALS', 'SMALL_RUMINANTS', 'POULTRY', 'EQUINE', 'SURGERY', 'REPRODUCTION'))`
-  - `specialization_details TEXT NULL`
-  - `experience_years SMALLINT NOT NULL` — `CHECK (experience_years >= 0 AND experience_years <= 80)`
-  - `contact_phone VARCHAR(20) NOT NULL`
-  - `telegram_username VARCHAR(64) NULL`
-  - `address_note VARCHAR(255) NULL`
+  - `first_name VARCHAR(100) NOT NULL`, `last_name VARCHAR(100) NOT NULL`
+  - `professional_title VARCHAR(150) NOT NULL`
+  - `specialization VARCHAR(100) NOT NULL` — MVP free-text professional specialization; matched case-insensitively for filtering (no restrictive CHECK so new specializations need no schema change)
+  - `experience_years INTEGER NOT NULL` — `CHECK (experience_years >= 0 AND experience_years <= 80)`
+  - `education TEXT NULL`
+  - `description TEXT NULL`
+  - `phone VARCHAR(32) NOT NULL` — public contact phone
+  - `address VARCHAR(255) NOT NULL`
   - `approval_status VARCHAR(32) NOT NULL DEFAULT 'PENDING'` — `CHECK (approval_status IN ('PENDING', 'APPROVED', 'REJECTED'))`
-  - `rejection_reason TEXT NULL`
-  - `is_owner_blocked BOOLEAN NOT NULL DEFAULT FALSE`
-  - `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`, `deleted_at TIMESTAMPTZ NULL`
-- **Unique Constraints:** Partial unique index `uq_vet_profiles_active_user (user_id) WHERE deleted_at IS NULL` (one active profile per provider).
+  - `rejection_reason TEXT NULL` — required (meaningful, trimmed, ≥3 chars) for `REJECTED`; cleared on approve/resubmit
+  - `reviewed_at TIMESTAMPTZ NULL` — timestamp of the last review action
+  - `is_owner_blocked BOOLEAN NOT NULL DEFAULT FALSE` — denormalized flag set transactionally via `VeterinaryModerationPort.suspendByOwner/restoreByOwner` when an ADMIN blocks/unblocks a user (M05); hides public visibility without deleting
+  - `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`, `deleted_at TIMESTAMPTZ NULL` (soft delete)
+- **Unique Constraints:** Partial unique index `uq_veterinarian_profiles_active_user (user_id) WHERE deleted_at IS NULL` (one active profile per provider; soft-deleting frees the constraint).
 - **Indexes:**
   - `idx_vet_public_search (region_id, district_id, specialization) WHERE approval_status = 'APPROVED' AND is_owner_blocked = FALSE AND deleted_at IS NULL`
+  - `idx_vet_public_experience (experience_years) WHERE approval_status = 'APPROVED' AND is_owner_blocked = FALSE AND deleted_at IS NULL`
+  - `idx_vet_public_name (LOWER(first_name), LOWER(last_name)) WHERE approval_status = 'APPROVED' AND is_owner_blocked = FALSE AND deleted_at IS NULL`
   - `idx_vet_moderation_pending (created_at ASC) WHERE approval_status = 'PENDING' AND deleted_at IS NULL`
+  - `idx_vet_moderation_status (approval_status, created_at ASC) WHERE deleted_at IS NULL`
+  - `idx_vet_user_id (user_id) WHERE deleted_at IS NULL`
 
 ---
 

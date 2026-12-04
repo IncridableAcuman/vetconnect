@@ -1,0 +1,170 @@
+databaseChangeLog:
+  # M03 — Veterinary module. Additive changeSet; never modifies M01/M02 changeSets.
+  - changeSet:
+      id: 005-create-veterinarian-profiles-table
+      author: vetconnect
+      changes:
+        - createTable:
+            tableName: veterinarian_profiles
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_veterinarian_profiles
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_veterinarian_profiles_user_id
+                    referencedTableName: users
+                    referencedColumnNames: id
+              - column:
+                  name: first_name
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_name
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: professional_title
+                  type: varchar(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: specialization
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: experience_years
+                  type: integer
+                  constraints:
+                    nullable: false
+              - column:
+                  name: education
+                  type: text
+              - column:
+                  name: description
+                  type: text
+              - column:
+                  name: phone
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: region_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_veterinarian_profiles_region_id
+                    referencedTableName: regions
+                    referencedColumnNames: id
+              - column:
+                  name: district_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_veterinarian_profiles_district_id
+                    referencedTableName: districts
+                    referencedColumnNames: id
+              - column:
+                  name: address
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: approval_status
+                  type: varchar(32)
+                  defaultValue: PENDING
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rejection_reason
+                  type: text
+              - column:
+                  name: reviewed_by
+                  type: uuid
+                  constraints:
+                    foreignKeyName: fk_veterinarian_profiles_reviewed_by
+                    referencedTableName: users
+                    referencedColumnNames: id
+              - column:
+                  name: reviewed_at
+                  type: timestamptz
+              - column:
+                  name: is_owner_blocked
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deleted_at
+                  type: timestamptz
+        # Experience validation
+        - sql:
+            sql: >
+              ALTER TABLE veterinarian_profiles ADD CONSTRAINT ck_veterinarian_profiles_experience_years
+              CHECK (experience_years >= 0 AND experience_years <= 80);
+        # Approval status constraint
+        - sql:
+            sql: >
+              ALTER TABLE veterinarian_profiles ADD CONSTRAINT ck_veterinarian_profiles_approval_status
+              CHECK (approval_status IN ('PENDING', 'APPROVED', 'REJECTED'));
+        # Unique active provider: at most one non-deleted profile per provider user.
+        - sql:
+            sql: >
+              CREATE UNIQUE INDEX uq_veterinarian_profiles_active_user
+              ON veterinarian_profiles (user_id) WHERE deleted_at IS NULL;
+        # Indexes for public directory filters (approved, unblocked, non-deleted).
+        - sql:
+            sql: >
+              CREATE INDEX idx_vet_public_search
+              ON veterinarian_profiles (region_id, district_id, specialization)
+              WHERE approval_status = 'APPROVED' AND is_owner_blocked = FALSE AND deleted_at IS NULL;
+        - sql:
+            sql: >
+              CREATE INDEX idx_vet_public_experience
+              ON veterinarian_profiles (experience_years)
+              WHERE approval_status = 'APPROVED' AND is_owner_blocked = FALSE AND deleted_at IS NULL;
+        - sql:
+            sql: >
+              CREATE INDEX idx_vet_public_name
+              ON veterinarian_profiles (LOWER(first_name), LOWER(last_name))
+              WHERE approval_status = 'APPROVED' AND is_owner_blocked = FALSE AND deleted_at IS NULL;
+        # Moderation queue index.
+        - sql:
+            sql: >
+              CREATE INDEX idx_vet_moderation_pending
+              ON veterinarian_profiles (created_at ASC)
+              WHERE approval_status = 'PENDING' AND deleted_at IS NULL;
+        - sql:
+            sql: >
+              CREATE INDEX idx_vet_moderation_status
+              ON veterinarian_profiles (approval_status, created_at ASC)
+              WHERE deleted_at IS NULL;
+        # Owner lookup for provider self-service.
+        - sql:
+            sql: >
+              CREATE INDEX idx_vet_user_id ON veterinarian_profiles (user_id) WHERE deleted_at IS NULL;
+      rollback:
+        - sql:
+            sql: DROP TABLE veterinarian_profiles;

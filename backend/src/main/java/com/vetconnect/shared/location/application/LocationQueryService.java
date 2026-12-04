@@ -9,6 +9,7 @@ import com.vetconnect.shared.location.domain.DistrictRepository;
 import com.vetconnect.shared.location.domain.Region;
 import com.vetconnect.shared.location.domain.RegionRepository;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +41,16 @@ public class LocationQueryService implements LocationQueryPort {
         return districtRepository.findAllByRegionIdOrderByNameUzAsc(regionId).stream()
                 .map(this::toDistrictDto)
                 .toList();
+    }
+
+    @Override
+    public Optional<RegionDto> findRegionById(UUID regionId) {
+        return regionRepository.findById(regionId).map(this::toRegionDto);
+    }
+
+    @Override
+    public Optional<DistrictDto> findDistrictById(UUID districtId) {
+        return districtRepository.findById(districtId).map(this::toDistrictDto);
     }
 
     @Override

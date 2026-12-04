@@ -49,14 +49,14 @@ flowchart LR
 
 ---
 
-## M03 — Veterinary & Pharmacy Directories
+## M03 — Veterinary Module *(Veterinary implemented; Pharmacy deferred per M03 scope)*
 - **Responsibilities:**
-  - Implement `Veterinary` module (`VeterinarianProfile`, Liquibase table/indexes, `VeterinaryModerationPort`, owner CRUD, public filtered search).
-  - Implement `Pharmacy` module (`PharmacyProfile`, Liquibase table/indexes, `PharmacyModerationPort`, owner CRUD, public filtered search).
-  - Implement frontend directories (filterable Vet & Pharmacy lists, detail pages, provider profile creation/edit pages, status badges showing `PENDING`/`REJECTED` reasons).
-- **Dependencies:** M02 (auth, roles, `IdentityQueryPort`), M01 (`LocationQueryPort`).
-- **Acceptance Criteria:** Providers can create/update/delete their own profiles; non-approved profiles are hidden from `GUEST` and other users; editing an approved profile resets status to `PENDING`; region/district/specialization filters return paginated results.
-- **Testing Requirements:** Domain state-transition unit tests; Testcontainers repository/query & ownership-authorization integration tests (`403` when non-owner edits).
+  - Implement `Veterinary` module (`VeterinaryProfile` aggregate, `ApprovalStatus` `PENDING`/`APPROVED`/`REJECTED`, additive Liquibase `005-create-veterinary-tables.yaml` `veterinarian_profiles` table/indexes with rollback, `VeterinaryModerationPort`, PROVIDER-owned create/update/resubmit, ADMIN approve/reject transactional review recording `reviewedBy`/`reviewedAt`/`rejectionReason`, public filtered search, sensitive-edit reapproval, one-active-profile-per-provider, soft delete, region/district validation via `LocationQueryPort`).
+  - Implement public directory `GET /api/v1/veterinarians[/**]`, provider `/api/v1/provider/veterinary-profile[/me|.../resubmit]`, admin `/api/v1/admin/veterinarians[/**]`, public vs provider vs admin DTOs, and frontend pages `/veterinarians`, `/veterinarians/:id`, `/provider/veterinary-profile`, `/provider/veterinary-profile/status`, `/admin/veterinarians` + dashboard integration. React Hook Form + Zod + TanStack Query; existing auth/role guards; no second auth system.
+  - *Pharmacy module is NOT part of this task's scope and remains unimplemented.*
+- **Dependencies:** M02 (auth, roles, `IdentityQueryPort`, PROVIDER role), M01 (`LocationQueryPort`).
+- **Acceptance Criteria:** Providers can create/update/resubmit their own profile; non-approved profiles are hidden from `GUEST`/`USER`; editing an approved profile resets status to `PENDING`; rejected profiles require meaningful reason + can be edited/resubmitted; only ADMIN approves/rejects and cannot self-approve; no client-controlled moderation fields; region/district + specialization filters return stable paginated results; no internal moderation data in public DTOs.
+- **Testing Requirements:** Domain state-transition unit tests; application-service tests; Testcontainers Liquibase + API integration tests (public visibility, duplicate active profile, ownership/IDOR, ADMIN authorization, reapproval, resubmission, region/district); frontend directory/filter/form/status/moderation/protected-route tests; typecheck + build.
 
 ---
 

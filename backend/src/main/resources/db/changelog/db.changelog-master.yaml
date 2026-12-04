@@ -7,3 +7,5 @@ databaseChangeLog:
       file: db/changelog/changes/003-create-identity-tables.yaml
   - include:
       file: db/changelog/changes/004-seed-identity-roles.yaml
+  - include:
+      file: db/changelog/changes/005-create-veterinary-tables.yaml

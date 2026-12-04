@@ -1,0 +1,367 @@
+package com.vetconnect.veterinary.application;
+
+import com.vetconnect.shared.api.PageResponse;
+import com.vetconnect.shared.location.api.DistrictDto;
+import com.vetconnect.shared.location.api.LocationQueryPort;
+import com.vetconnect.shared.location.api.RegionDto;
+import com.vetconnect.veterinary.api.VeterinaryModerationPort;
+import com.vetconnect.veterinary.application.dto.VeterinaryDtos;
+import com.vetconnect.veterinary.domain.ApprovalStatus;
+import com.vetconnect.veterinary.domain.VeterinaryErrors;
+import com.vetconnect.veterinary.domain.VeterinaryProfile;
+import com.vetconnect.veterinary.domain.VeterinaryProfileDetails;
+import com.vetconnect.veterinary.domain.VeterinaryProfileFilter;
+import com.vetconnect.veterinary.domain.VeterinaryProfilePage;
+import com.vetconnect.veterinary.domain.VeterinaryProfileRepository;
+import com.vetconnect.veterinary.domain.VeterinarySort;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Veterinary profile use cases.
+ *
+ * <p>Ownership is always derived from the server-side authenticated principal;
+ * `providerUserId` is never accepted from request payloads. Provider cannot change
+ * moderation state. ADMIN-only review actions record reviewer + timestamp in the
+ * same transaction as the status change.</p>
+ */
+@Service
+public class VeterinaryProfileService implements VeterinaryModerationPort {
+
+    private static final int MAX_PAGE_SIZE = 50;
+
+    private final VeterinaryProfileRepository profileRepository;
+    private final LocationQueryPort locationQueryPort;
+
+    public VeterinaryProfileService(
+            VeterinaryProfileRepository profileRepository,
+            LocationQueryPort locationQueryPort
+    ) {
+        this.profileRepository = profileRepository;
+        this.locationQueryPort = locationQueryPort;
+    }
+
+    // ------------------------------------------------------------------
+    // Provider (owner) use cases
+    // ------------------------------------------------------------------
+
+    @Transactional
+    public VeterinaryDtos.VeterinaryProfileDto createMyProfile(
+            UUID providerUserId,
+            VeterinaryDtos.UpsertVeterinaryProfileCommand command
+    ) {
+        requireProvider(providerUserId);
+        if (profileRepository.existsActiveByProviderUserId(providerUserId)) {
+            throw VeterinaryErrors.duplicateActiveProfile();
+        }
+        VeterinaryProfileDetails details = toDetails(command);
+        validateLocation(details.regionId(), details.districtId());
+        VeterinaryProfile profile = VeterinaryProfile.create(providerUserId, details);
+        return toOwnerDto(profileRepository.save(profile));
+    }
+
+    @Transactional(readOnly = true)
+    public VeterinaryDtos.VeterinaryProfileDto getMyProfile(UUID providerUserId) {
+        requireProvider(providerUserId);
+        return toOwnerDto(findActiveOwnedProfile(providerUserId));
+    }
+
+    @Transactional
+    public VeterinaryDtos.VeterinaryProfileDto updateMyProfile(
+            UUID providerUserId,
+            VeterinaryDtos.UpsertVeterinaryProfileCommand command
+    ) {
+        requireProvider(providerUserId);
+        VeterinaryProfile profile = findActiveOwnedProfile(providerUserId);
+        // Defensive ownership re-check: profile must belong to the authenticated principal.
+        if (!profile.isOwnedBy(providerUserId)) {
+            throw VeterinaryErrors.notProfileOwner();
+        }
+        VeterinaryProfileDetails details = toDetails(command);
+        validateLocation(details.regionId(), details.districtId());
+        profile.updateDetails(details);
+        return toOwnerDto(profileRepository.save(profile));
+    }
+
+    @Transactional
+    public VeterinaryDtos.VeterinaryProfileDto resubmitMyProfile(UUID providerUserId) {
+        requireProvider(providerUserId);
+        VeterinaryProfile profile = findActiveOwnedProfile(providerUserId);
+        profile.resubmit();
+        return toOwnerDto(profileRepository.save(profile));
+    }
+
+    // ------------------------------------------------------------------
+    // Public directory use cases (approved, unblocked, non-deleted only)
+    // ------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public PageResponse<VeterinaryDtos.VeterinarianPublicDto> listPublic(
+            VeterinaryProfileFilter filter,
+            int page,
+            int size,
+            VeterinarySort sort
+    ) {
+        int safePage = Math.max(page, 0);
+        int safeSize = clampSize(size);
+        VeterinaryProfilePage result = profileRepository.findPublic(
+                filter == null ? VeterinaryProfileFilter.none() : filter,
+                safePage,
+                safeSize,
+                sort == null ? VeterinarySort.DEFAULT : sort
+        );
+        List<VeterinaryDtos.VeterinarianPublicDto> items = result.items().stream()
+                .map(this::toPublicDto)
+                .toList();
+        return pageResponse(items, safePage, safeSize, result.totalElements());
+    }
+
+    @Transactional(readOnly = true)
+    public VeterinaryDtos.VeterinarianPublicDto getPublicById(UUID id) {
+        VeterinaryProfile profile = profileRepository.findActiveById(id)
+                .filter(VeterinaryProfile::isPubliclyVisible)
+                // Do not reveal PENDING/REJECTED or hidden profiles to public callers.
+                .orElseThrow(VeterinaryErrors::profileNotFound);
+        return toPublicDto(profile);
+    }
+
+    // ------------------------------------------------------------------
+    // ADMIN moderation use cases (transactional)
+    // ------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public PageResponse<VeterinaryDtos.VeterinaryModerationDto> listForModeration(
+            ApprovalStatus status,
+            int page,
+            int size
+    ) {
+        int safePage = Math.max(page, 0);
+        int safeSize = clampSize(size);
+        VeterinaryProfilePage result = profileRepository.findForModeration(status, safePage, safeSize);
+        List<VeterinaryDtos.VeterinaryModerationDto> items = result.items().stream()
+                .map(this::toModerationDto)
+                .toList();
+        return pageResponse(items, safePage, safeSize, result.totalElements());
+    }
+
+    @Transactional(readOnly = true)
+    public VeterinaryDtos.VeterinaryModerationDto getForModeration(UUID id) {
+        return toModerationDto(loadActive(id));
+    }
+
+    @Transactional
+    public VeterinaryDtos.VeterinaryModerationDto approve(UUID profileId, UUID reviewerId) {
+        VeterinaryProfile profile = loadActive(profileId);
+        profile.approve(reviewerId, Instant.now());
+        return toModerationDto(profileRepository.save(profile));
+    }
+
+    @Transactional
+    public VeterinaryDtos.VeterinaryModerationDto reject(UUID profileId, UUID reviewerId, String reason) {
+        VeterinaryProfile profile = loadActive(profileId);
+        profile.reject(reviewerId, reason, Instant.now());
+        return toModerationDto(profileRepository.save(profile));
+    }
+
+    // ------------------------------------------------------------------
+    // VeterinaryModerationPort (cross-module, for Moderation in M05)
+    // ------------------------------------------------------------------
+
+    @Override
+    @Transactional
+    public void approveProfile(UUID profileId, UUID reviewerId) {
+        approve(profileId, reviewerId);
+    }
+
+    @Override
+    @Transactional
+    public void rejectProfile(UUID profileId, UUID reviewerId, String reason) {
+        reject(profileId, reviewerId, reason);
+    }
+
+    @Override
+    @Transactional
+    public void suspendByOwner(UUID userId) {
+        profileRepository.findActiveByProviderUserId(userId).ifPresent(profile -> {
+            profile.markOwnerBlocked();
+            profileRepository.save(profile);
+        });
+    }
+
+    @Override
+    @Transactional
+    public void restoreByOwner(UUID userId) {
+        profileRepository.findActiveByProviderUserId(userId).ifPresent(profile -> {
+            profile.markOwnerUnblocked();
+            profileRepository.save(profile);
+        });
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countPendingReview() {
+        return profileRepository.findForModeration(ApprovalStatus.PENDING, 0, 1).totalElements();
+    }
+
+    // ------------------------------------------------------------------
+    // Helpers
+    // ------------------------------------------------------------------
+
+    private VeterinaryProfile findActiveOwnedProfile(UUID providerUserId) {
+        return profileRepository.findActiveByProviderUserId(providerUserId)
+                .filter(p -> p.isOwnedBy(providerUserId))
+                .orElseThrow(VeterinaryErrors::profileNotFound);
+    }
+
+    private VeterinaryProfile loadActive(UUID id) {
+        return profileRepository.findActiveById(id)
+                .orElseThrow(VeterinaryErrors::profileNotFound);
+    }
+
+    private static void requireProvider(UUID providerUserId) {
+        if (providerUserId == null) {
+            throw new com.vetconnect.shared.exception.BusinessException(
+                    "UNAUTHORIZED",
+                    org.springframework.http.HttpStatus.UNAUTHORIZED,
+                    "Authentication is required"
+            );
+        }
+    }
+
+    private VeterinaryProfileDetails toDetails(VeterinaryDtos.UpsertVeterinaryProfileCommand command) {
+        return new VeterinaryProfileDetails(
+                command.firstName(),
+                command.lastName(),
+                command.professionalTitle(),
+                command.specialization(),
+                command.experienceYears(),
+                command.education(),
+                command.description(),
+                command.phone(),
+                command.regionId(),
+                command.districtId(),
+                command.address()
+        );
+    }
+
+    private void validateLocation(UUID regionId, UUID districtId) {
+        Optional<RegionDto> region = locationQueryPort.findRegionById(regionId);
+        if (region.isEmpty()) {
+            throw VeterinaryErrors.invalidLocation("Region not found: " + regionId);
+        }
+        Optional<DistrictDto> district = locationQueryPort.findDistrictById(districtId);
+        if (district.isEmpty()) {
+            throw VeterinaryErrors.invalidLocation("District not found: " + districtId);
+        }
+        if (!locationQueryPort.isDistrictInRegion(districtId, regionId)) {
+            throw VeterinaryErrors.invalidLocation(
+                    "District does not belong to the selected region");
+        }
+    }
+
+    private static int clampSize(int size) {
+        if (size < 1) {
+            return 1;
+        }
+        return Math.min(size, MAX_PAGE_SIZE);
+    }
+
+    private static <T> PageResponse<T> pageResponse(List<T> items, int page, int size, long total) {
+        int totalPages = size == 0 ? 0 : (int) Math.ceil((double) total / size);
+        return new PageResponse<>(
+                items,
+                page,
+                size,
+                total,
+                totalPages,
+                page + 1 < totalPages,
+                page > 0
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // Mapping
+    // ------------------------------------------------------------------
+
+    private VeterinaryDtos.VeterinarianPublicDto toPublicDto(VeterinaryProfile p) {
+        return new VeterinaryDtos.VeterinarianPublicDto(
+                p.getId(),
+                p.getFirstName(),
+                p.getLastName(),
+                p.getProfessionalTitle(),
+                p.getSpecialization(),
+                p.getExperienceYears(),
+                p.getEducation(),
+                p.getDescription(),
+                p.getPhone(),
+                p.getRegionId(),
+                regionName(p.getRegionId()),
+                p.getDistrictId(),
+                districtName(p.getDistrictId()),
+                p.getAddress()
+        );
+    }
+
+    private String regionName(UUID regionId) {
+        return locationQueryPort.findRegionById(regionId)
+                .map(RegionDto::nameUz)
+                .orElse(null);
+    }
+
+    private String districtName(UUID districtId) {
+        return locationQueryPort.findDistrictById(districtId)
+                .map(DistrictDto::nameUz)
+                .orElse(null);
+    }
+
+    private VeterinaryDtos.VeterinaryProfileDto toOwnerDto(VeterinaryProfile p) {
+        return new VeterinaryDtos.VeterinaryProfileDto(
+                p.getId(),
+                p.getProviderUserId(),
+                p.getFirstName(),
+                p.getLastName(),
+                p.getProfessionalTitle(),
+                p.getSpecialization(),
+                p.getExperienceYears(),
+                p.getEducation(),
+                p.getDescription(),
+                p.getPhone(),
+                p.getRegionId(),
+                p.getDistrictId(),
+                p.getAddress(),
+                p.getApprovalStatus(),
+                p.getRejectionReason(),
+                p.getCreatedAt(),
+                p.getUpdatedAt()
+        );
+    }
+
+    private VeterinaryDtos.VeterinaryModerationDto toModerationDto(VeterinaryProfile p) {
+        return new VeterinaryDtos.VeterinaryModerationDto(
+                p.getId(),
+                p.getProviderUserId(),
+                p.getFirstName(),
+                p.getLastName(),
+                p.getProfessionalTitle(),
+                p.getSpecialization(),
+                p.getExperienceYears(),
+                p.getEducation(),
+                p.getDescription(),
+                p.getPhone(),
+                p.getRegionId(),
+                p.getDistrictId(),
+                p.getAddress(),
+                p.getApprovalStatus(),
+                p.getRejectionReason(),
+                p.getReviewedBy(),
+                p.getReviewedAt(),
+                p.isOwnerBlocked(),
+                p.getCreatedAt(),
+                p.getUpdatedAt()
+        );
+    }
+}

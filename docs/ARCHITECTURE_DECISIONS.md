@@ -128,3 +128,21 @@ This document captures key architectural decisions for the VetConnect MVP, inclu
   - *Spring session-based CSRF tokens:* Rejected because the API is stateless and has no server session store.
   - *Cookie with `SameSite=Strict`:* Rejected because the SPA and API may be on different origins in development, breaking the refresh flow.
 - **Consequences:** Refresh tokens are protected from XSS reads, cross-site POSTs lack credentials, and forged refresh/logout requests fail before reaching controllers. Concurrent frontend refreshes share one request, preventing refresh storms and infinite loops.
+
+---
+
+## ADR-013: Veterinary Profile Modeling & Approval Workflow (M03)
+- **Status:** Accepted
+- **Context:** M03 implements the Veterinary module. Providers need a single trusted professional profile; content must pass admin review before public listing; edits after approval must not silently bypass review; the existing schema docs (M00) differ from the M03 field set.
+- **Decision:**
+  1. **`VeterinaryProfile` aggregate** in `com.vetconnect.veterinary`, table `veterinarian_profiles`, `UUID` PK, scalar `user_id`/`region_id`/`district_id` + DB FKs (no cross-module JPA joins; no duplicated `Region`/`District`; validation via shared `LocationQueryPort`, extended additively with `findRegionById`/`findDistrictById`).
+  2. **One active profile per provider:** partial unique index `uq_veterinarian_profiles_active_user (user_id) WHERE deleted_at IS NULL` + service check → `409 DUPLICATE_VETERINARY_PROFILE`; **soft delete** (`deleted_at`) frees the constraint; deleted profiles never public.
+  3. **Approval workflow:** `ApprovalStatus` `PENDING`/`APPROVED`/`REJECTED`, `VARCHAR(32)` + `CHECK`. New = `PENDING`. Only `ADMIN` approves/rejects (security + domain), transactionally, recording `reviewedBy` + `reviewedAt`; rejection requires a **meaningful** `rejectionReason` (trimmed ≥3); reviewer ≠ owner. Only `APPROVED`, unblocked, non-deleted profiles are public. `REJECTED` can be edited + `POST .../me/resubmit`. **Sensitive edits** to `APPROVED` return to `PENDING` (cleared `rejectionReason`); no-op edits keep approval; `PENDING` stays pending.
+  4. **No client-controlled state:** owner DTO has only content fields; `providerUserId` comes from the authenticated principal; moderation fields server-set; `/me` provider endpoints + `@PreAuthorize`. Provider cannot self-approve; no IDOR.
+  5. **DTO separation:** `VeterinarianPublicDto` (no moderation/provider/internal fields) vs provider `VeterinaryProfileDto` vs admin `VeterinaryModerationDto`.
+  6. **Specialization** is a validated free-text `VARCHAR(100)` (not a restrictive enum CHECK) with case-insensitive filtering; curated suggestions are frontend-only. **Stable sorting:** whitelisted `sort` + `id` tiebreaker; moderation queue FIFO `createdAt,id`.
+  7. **`VeterinaryModerationPort`** for M05 (`approveProfile`, `rejectProfile`, `suspendByOwner`, `restoreByOwner`, `countPendingReview`); denormalized `is_owner_blocked` (default false, filtered on public, not exposed publicly); blocking itself is M05.
+  8. **Additive Liquibase** `005-create-veterinary-tables.yaml`, never modifying M01/M02 changeSets; rollback `DROP TABLE`.
+  9. **M03 scope:** only the Veterinary module; **Pharmacy** remains unimplemented; no Moderation-orchestration module, no extra features.
+- **Alternatives Considered:** combined status with listing lifecycle; client-supplied provider id; single DTO; separate `veterinarian_specializations` table; restrictive specialization enum; non-transactional review; hard delete.
+- **Consequences:** consistent with ADR-001/002/005/006/009/010/011; M05 can wire `VeterinaryModerationPort` + `ModerationAction` without reworking the domain; public queries are index-backed.

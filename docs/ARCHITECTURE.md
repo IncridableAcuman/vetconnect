@@ -43,10 +43,12 @@ Infrastructure components are strictly limited to **Docker**, **Docker Compose**
      - `UserModerationPort`: `blockUser(userId)`, `unblockUser(userId)` invoked solely by `Moderation`; blocking also revokes the user's refresh tokens.
    - **Security Filters:** `JwtAuthenticationFilter` authenticates bearer tokens and re-reads account state/roles from PostgreSQL on every request; `CookieAuthCsrfFilter` guards the cookie-authenticated refresh/logout endpoints. Both plug into `SecurityConfig` through `SecurityFilterContributor`, so the shared kernel never imports Identity internals.
 
-2. **Veterinary (`com.vetconnect.veterinary`)**
-   - **Responsibilities:** Veterinarian profile creation/updates/deletion by owners, specialization and experience management, approval status lifecycle (`PENDING`, `APPROVED`, `REJECTED`), and public/admin search & filtering by specialization, region, and district.
+2. **Veterinary (`com.vetconnect.veterinary`)** *(implemented in M03)*
+   - **Responsibilities:** `VeterinaryProfile` aggregate creation/update/resubmission by PROVIDER owners (one active profile per provider, soft delete), professional title, specialization, experience, education, description, contact, shared `regionId`/`districtId` + address, approval lifecycle (`PENDING`, `APPROVED`, `REJECTED`), sensitive-edit reapproval, transactional ADMIN review recording `reviewedBy`/`reviewedAt`/`rejectionReason`, provider-owned vs public vs admin DTO separation, and public/admin search & filtering by name, specialization, region, district, minimum experience with stable sorting + pagination.
+   - **REST:** public `GET /api/v1/veterinarians[/**]`; provider `POST/GET/PUT /api/v1/provider/veterinary-profile[/me]` + `POST .../me/resubmit`; admin `GET /api/v1/admin/veterinarians[/**]` + `POST .../{id}/approve|reject`.
+   - **Persistence:** `veterinarian_profiles` (Liquibase `005-create-veterinary-tables.yaml`, additive, rollback); scalar `user_id`/`region_id`/`district_id` + DB FKs; partial unique active-provider index; partial public/moderation indexes; no Region/District duplication.
    - **Exposed Contracts:**
-     - `VeterinaryModerationPort`: `approveProfile(profileId)`, `rejectProfile(profileId, reason)`, `suspendByOwner(userId)`, `restoreByOwner(userId)`, and pending queue queries for `Moderation`.
+     - `VeterinaryModerationPort`: `approveProfile(profileId, reviewerId)`, `rejectProfile(profileId, reviewerId, reason)`, `suspendByOwner(userId)`, `restoreByOwner(userId)`, `countPendingReview()` for `Moderation`.
 
 3. **Pharmacy (`com.vetconnect.pharmacy`)**
    - **Responsibilities:** Veterinary pharmacy profile creation/updates/deletion by owners, address and working hours management, approval status lifecycle (`PENDING`, `APPROVED`, `REJECTED`), and public/admin search & filtering by region, district, and keyword.

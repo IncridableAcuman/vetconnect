@@ -1,4 +1,4 @@
 /**
- * Persistence and web adapters for the Veterinary module (implemented in M03).
+ * Persistence and web adapters for the Veterinary module.
  */
 package com.vetconnect.veterinary.infrastructure;

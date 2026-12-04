@@ -1,7 +1,6 @@
 package com.vetconnect.identity.application;
 
 import com.vetconnect.shared.config.AppProperties;
-import com.vetconnect.identity.domain.exception.IdentityErrors;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -78,7 +77,8 @@ public class JwtService {
         try {
             userId = UUID.fromString(claims.getSubject());
         } catch (IllegalArgumentException | NullPointerException ex) {
-            throw IdentityErrors.invalidRefreshToken();
+            throw new io.jsonwebtoken.MalformedJwtException(
+                    "Access token subject is not a valid user id", ex);
         }
 
         Set<String> roles = new LinkedHashSet<>();

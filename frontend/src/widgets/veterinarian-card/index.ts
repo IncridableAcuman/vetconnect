@@ -1,0 +1,1 @@
+export { VeterinarianCard } from './VeterinarianCard';

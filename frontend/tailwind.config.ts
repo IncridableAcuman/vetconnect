@@ -49,6 +49,26 @@ const config: Config = {
         },
         forest: '#0d2b1d',
         ink: '#14231b',
+        /* Dashboard surfaces and semantic accents. */
+        surface: '#f4f8f5',
+        subtle: '#f8fbf9',
+        line: '#e4ece6',
+        success: {
+          DEFAULT: '#15803d',
+          soft: '#e7f4ec',
+        },
+        warning: {
+          DEFAULT: '#b45309',
+          soft: '#fdf3e2',
+        },
+        info: {
+          DEFAULT: '#1d4ed8',
+          soft: '#e9f0fd',
+        },
+        danger: {
+          DEFAULT: '#b91c1c',
+          soft: '#fdecec',
+        },
       },
       fontFamily: {
         sans: ['Manrope', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],

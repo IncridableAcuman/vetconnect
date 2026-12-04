@@ -1,0 +1,169 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import {
+  fetchModerationVeterinarian,
+  fetchModerationVeterinarians,
+  veterinarianQueryKeys,
+  APPROVAL_STATUS_LABELS,
+  type ApprovalStatus,
+  type VeterinaryModerationProfile,
+} from '@/entities/veterinarian';
+import { VeterinarianModerationActions } from '@/features/veterinarian-moderation';
+import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
+import { Card, CardContent } from '@/shared/ui/card';
+import { Label } from '@/shared/ui/label';
+
+const PAGE_SIZE = 10;
+
+type StatusFilter = ApprovalStatus | 'ALL';
+
+export function AdminVeterinariansPage() {
+  const [status, setStatus] = useState<StatusFilter>('PENDING');
+  const [page, setPage] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const listQuery = useQuery({
+    queryKey: veterinarianQueryKeys.moderation(status, page, PAGE_SIZE),
+    queryFn: () => fetchModerationVeterinarians(status, page, PAGE_SIZE),
+  });
+
+  return (
+    <div className="container mx-auto max-w-6xl px-4 py-8">
+      <header className="mb-6">
+        <h1 className="text-2xl font-bold">Veterinar profillarini moderatsiya qilish</h1>
+        <p className="text-sm text-muted-foreground">
+          Ko'rib chiqilmagan profillarni tasdiqlang yoki sabab bilan rad eting.
+        </p>
+      </header>
+
+      <div className="mb-4 space-y-1.5 max-w-xs">
+        <Label htmlFor="status-filter">Holat</Label>
+        <select
+          id="status-filter"
+          className={selectClassName}
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value as StatusFilter);
+            setPage(0);
+            setSelectedId(null);
+          }}
+        >
+          <option value="PENDING">Kutilmoqda</option>
+          <option value="APPROVED">Tasdiqlangan</option>
+          <option value="REJECTED">Rad etilgan</option>
+          <option value="ALL">Barchasi</option>
+        </select>
+      </div>
+
+      {listQuery.isLoading ? (
+        <p role="status" className="py-12 text-center text-muted-foreground">Yuklanmoqda…</p>
+      ) : listQuery.isError ? (
+        <div role="alert" className="py-12 text-center">
+          <p className="text-destructive">Navbatni yuklashda xatolik yuz berdi.</p>
+          <Button variant="outline" className="mt-4" onClick={() => listQuery.refetch()}>Qayta urinish</Button>
+        </div>
+      ) : (listQuery.data?.items.length ?? 0) === 0 ? (
+        <p className="py-12 text-center text-muted-foreground">Ko'rib chiqiladigan profillar yo'q.</p>
+      ) : (
+        <div className="grid gap-4">
+          {listQuery.data!.items.map((profile) => (
+            <ModerationRow
+              key={profile.id}
+              profile={profile}
+              expanded={selectedId === profile.id}
+              onToggle={() => setSelectedId((id) => (id === profile.id ? null : profile.id))}
+            />
+          ))}
+
+          <nav aria-label="Sahifalash" className="flex items-center justify-between pt-2">
+            <Button variant="outline" disabled={!listQuery.data?.hasPrevious} onClick={() => setPage((p) => p - 1)}>
+              Oldingi
+            </Button>
+            <span className="text-sm text-muted-foreground">
+              {page + 1} / {Math.max(listQuery.data?.totalPages ?? 1, 1)}
+            </span>
+            <Button variant="outline" disabled={!listQuery.data?.hasNext} onClick={() => setPage((p) => p + 1)}>
+              Keyingi
+            </Button>
+          </nav>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ModerationRow({
+  profile,
+  expanded,
+  onToggle,
+}: {
+  profile: VeterinaryModerationProfile;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const detailQuery = useQuery({
+    queryKey: veterinarianQueryKeys.moderationDetail(profile.id),
+    queryFn: () => fetchModerationVeterinarian(profile.id),
+    enabled: expanded,
+  });
+
+  const data = detailQuery.data ?? profile;
+
+  return (
+    <Card>
+      <CardContent className="space-y-3 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="font-semibold">
+              {data.firstName} {data.lastName}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {data.professionalTitle} · {data.specialization} · {data.experienceYears} yil
+            </p>
+          </div>
+          <Badge>{APPROVAL_STATUS_LABELS[data.approvalStatus]}</Badge>
+        </div>
+
+        <Button variant="outline" size="sm" onClick={onToggle}>
+          {expanded ? 'Batafsilni yopish' : 'Batafsil'}
+        </Button>
+
+        {expanded ? (
+          <div className="space-y-3 rounded-md border p-3 text-sm">
+            {detailQuery.isLoading ? (
+              <p role="status" className="text-muted-foreground">Yuklanmoqda…</p>
+            ) : (
+              <dl className="grid gap-2 sm:grid-cols-2">
+                <Detail label="Ta'lim" value={data.education ?? '—'} />
+                <Detail label="Tavsif" value={data.description ?? '—'} />
+                <Detail label="Telefon" value={data.phone} />
+                <Detail label="Manzil" value={data.address} />
+                <Detail label="Provayder ID" value={data.providerUserId} />
+                <Detail label="Rad etish sababi" value={data.rejectionReason ?? '—'} />
+                <Detail label="Ko'rib chiqqan admin" value={data.reviewedBy ?? '—'} />
+                <Detail label="Ko'rib chiqilgan vaqt" value={data.reviewedAt ?? '—'} />
+              </dl>
+            )}
+
+            {data.approvalStatus === 'PENDING' || data.approvalStatus === 'APPROVED' ? (
+              <VeterinarianModerationActions profileId={data.id} />
+            ) : null}
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="font-medium">{label}</dt>
+      <dd className="text-muted-foreground break-all">{value}</dd>
+    </div>
+  );
+}
+
+const selectClassName =
+  'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';

@@ -150,7 +150,7 @@ The HTTP status accompanies the envelope; the body never leaks stack traces or i
 | `POST` | `/users/me/provider-applications` | `USER` | Submit `applicationNote`; rejected if a `PENDING` application exists (`409`) or the account is already `PROVIDER` | `201` ProviderApplicationResponse |
 | `GET` | `/users/me/provider-applications` | Authenticated | List the authenticated user's applications, newest first | `200` ProviderApplicationResponse[] |
 
-**Provider application statuses:** `PENDING` → `APPROVED` (grants `PROVIDER` transactionally) or `PENDING` → `REJECTED` (requires `rejectionReason`). Reapplication is allowed after rejection.
+**Provider application statuses:** `PENDING` → `APPROVED` (grants `PROVIDER` transactionally) or `PENDING` → `REJECTED` (requires a non-blank `reason` in the request body, returned as `rejectionReason`). Reapplication is allowed after rejection.
 
 ### 4.2.1 Admin Identity (`/api/v1/admin/identity`) — *Identity Module*
 
@@ -166,32 +166,46 @@ Reviewing an application twice returns `422 INVALID_STATE_TRANSITION`.
 
 ---
 
-### 4.3 Veterinarians (`/api/v1/veterinarians`) — *Veterinary Module*
+### 4.3 Veterinarians — *Veterinary Module (implemented in M03)*
+
+**Naming:** aggregate `VeterinaryProfile`; table `veterinarian_profiles`; public resource `veterinarian`. All success responses use `ApiResponse<T>`, pagination uses `PageResponse<T>`, errors use `ApiErrorResponse`. Provider identity is **never** accepted from request payloads; moderation fields cannot be client-controlled.
+
+#### Public directory (`/api/v1/veterinarians`) — `GUEST`, `USER`, `PROVIDER`, `ADMIN`
 
 | Method | Path | Auth | Responsibility | Success |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/veterinarians` | Public | Filter `APPROVED`, unblocked vets (`regionId`, `districtId`, `specialization`, `minExperience`, `q`, pagination) | `200` PageResponse |
-| `GET` | `/veterinarians/{id}` | Public / Owner / Admin | Detail view (`APPROVED` for public; any status for owner/admin) | `200` VeterinarianDetailResponse |
-| `GET` | `/veterinarians/me` | `PROVIDER` | Fetch authenticated provider's own vet profile (including `PENDING`/`REJECTED` & `rejectionReason`) | `200` VeterinarianDetailResponse |
-| `POST` | `/veterinarians` | `PROVIDER` | Create own vet profile (`displayName`, `specialization`, `specializationDetails`, `experienceYears`, `contactPhone`, `telegramUsername`, `regionId`, `districtId`, `addressNote`) | `201` VeterinarianDetailResponse |
-| `PUT` | `/veterinarians/{id}` | Owner (`PROVIDER`) | Update own vet profile (resets `approvalStatus` to `PENDING` if approved) | `200` VeterinarianDetailResponse |
-| `DELETE` | `/veterinarians/{id}` | Owner (`PROVIDER`) | Soft-delete own vet profile | `204` |
+| `GET` | `/veterinarians` | Public | Paginated directory of `APPROVED`, unblocked, non-deleted profiles. Filters: `name` (alias `q`, name search), `specialization`, `regionId`, `districtId`, `minExperience` (alias `minExperienceYears`, min years); pagination `page`/`size` (0-based, default 20, max 50); stable `sort` (`createdAt`, `firstName`, `lastName`, `experienceYears` + `,asc|,desc`, unique `id` tiebreaker; unknown fields → default `createdAt,desc`) | `200` PageResponse<VeterinarianPublicDto> |
+| `GET` | `/veterinarians/{id}` | Public | Approved public profile only; `PENDING`/`REJECTED`/deleted/unknown return `404` | `200` VeterinarianPublicDto |
 
-**Example `GET /api/v1/veterinarians?regionId=<uuid>&specialization=LARGE_ANIMALS&page=0&size=20` Item:**
-```json
-{
-  "id": "b2f1c6b0-4f7c-4b3a-9c5d-81b2a6c4e111",
-  "displayName": "Dr. Sardor Rahimov",
-  "specialization": "LARGE_ANIMALS",
-  "experienceYears": 8,
-  "contactPhone": "+998912345678",
-  "regionId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-  "regionNameUz": "Samarqand viloyati",
-  "districtId": "9e107d9d-372b-4d52-8c6b-4b7a5f2c1d3e",
-  "districtNameUz": "Urgut tumani",
-  "approvalStatus": "APPROVED"
-}
-```
+**Public `VeterinarianPublicDto`:** `id`, `firstName`, `lastName`, `professionalTitle`, `specialization`, `experienceYears`, `education`, `description`, `phone`, `regionId`, `regionNameUz`, `districtId`, `districtNameUz`, `address`. **No** `providerUserId`, `approvalStatus`, `rejectionReason`, `reviewedBy`, `reviewedAt`, `isOwnerBlocked`, `deletedAt`, or any internal moderation field.
+
+#### Provider self-service (`/api/v1/provider/veterinary-profile`) — `PROVIDER` only
+
+| Method | Path | Responsibility | Success |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/provider/veterinary-profile` | Create own profile. New profiles always `PENDING`. Body `UpsertVeterinaryProfileCommand`. `409 DUPLICATE_VETERINARY_PROFILE` if an active profile already exists. | `201` VeterinaryProfileDto |
+| `GET` | `/provider/veterinary-profile/me` | Current provider's own profile + approval status + `rejectionReason`. | `200` VeterinaryProfileDto |
+| `PUT` | `/provider/veterinary-profile/me` | Update own profile. Sensitive edits to an `APPROVED` profile return it to `PENDING`. Editing a `REJECTED` profile keeps it rejected until resubmitted. | `200` VeterinaryProfileDto |
+| `POST` | `/provider/veterinary-profile/me/resubmit` | Resubmit a `REJECTED` profile: `REJECTED → PENDING`, clears `rejectionReason`. `422 INVALID_STATE_TRANSITION` otherwise. | `200` VeterinaryProfileDto |
+
+**Rules:** ownership derived from authenticated principal; `providerUserId`, `approvalStatus`, `rejectionReason`, `reviewedBy`, `reviewedAt`, `isOwnerBlocked`, `deletedAt`, `id` are ignored/rejected; provider cannot approve/reject own profile; `regionId` must exist and `districtId` must belong to `regionId` (`400 VALIDATION_ERROR`); `experienceYears` `0..80`.
+
+**`UpsertVeterinaryProfileCommand`:** `firstName`, `lastName`, `professionalTitle`, `specialization`, `experienceYears`, `education?`, `description?`, `phone`, `regionId`, `districtId`, `address`. Unknown/moderation fields are ignored.
+
+**Provider `VeterinaryProfileDto`:** public fields + `providerUserId`, `approvalStatus`, `rejectionReason`, `createdAt`, `updatedAt` (owner-only view).
+
+#### Admin moderation (`/api/v1/admin/veterinarians`) — `ADMIN` only
+
+| Method | Path | Responsibility | Success |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/admin/veterinarians` | Moderation queue; `status` filter (`PENDING` default, `APPROVED`, `REJECTED`, omit for all); pagination; stable FIFO (`createdAt`,`id`) | `200` PageResponse<VeterinaryModerationDto> |
+| `GET` | `/admin/veterinarians/{id}` | Complete moderation details | `200` VeterinaryModerationDto |
+| `POST` | `/admin/veterinarians/{id}/approve` | `PENDING → APPROVED`; records `reviewedBy` (reviewer ≠ owner) + `reviewedAt`; clears `rejectionReason`; `422 INVALID_STATE_TRANSITION` if not `PENDING`. Transactional. | `200` VeterinaryModerationDto |
+| `POST` | `/admin/veterinarians/{id}/reject` | `PENDING\|APPROVED → REJECTED`; body `{ "reason": "..." }` **required, meaningful** (`400 VALIDATION_ERROR`, trimmed ≥3, ≤2000); records `reviewedBy` + `reviewedAt`. Transactional. | `200` VeterinaryModerationDto |
+
+**Admin `VeterinaryModerationDto`:** provider + public fields + `approvalStatus`, `rejectionReason`, `reviewedBy`, `reviewedAt`, `isOwnerBlocked`, `createdAt`, `updatedAt`. ADMIN-only; never exposed publicly.
+
+**Approval workflow:** new profiles `PENDING`; only `ADMIN` approves/rejects; only `APPROVED` profiles are public; rejected profiles can be edited and resubmitted; sensitive edits to approved profiles return to `PENDING`; provider cannot self-approve; every review records reviewer + timestamp. (Unified `/api/v1/admin/moderation/**` orchestration + `ModerationAction` audit logging is M05.)
 
 ---
 

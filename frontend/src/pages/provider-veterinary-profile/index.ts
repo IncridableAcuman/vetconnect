@@ -1,0 +1,1 @@
+export { ProviderVeterinaryProfilePage } from './ProviderVeterinaryProfilePage';

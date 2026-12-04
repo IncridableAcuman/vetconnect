@@ -67,6 +67,10 @@ public class SecurityConfig {
                                 "/api/v1/locations/**",
                                 "/actuator/health",
                                 "/actuator/health/**").permitAll()
+                        // Public veterinary directory: approved profiles readable by GUEST.
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/veterinarians",
+                                "/api/v1/veterinarians/*").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated());
 
