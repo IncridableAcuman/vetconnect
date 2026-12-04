@@ -177,7 +177,7 @@ Reviewing an application twice returns `422 INVALID_STATE_TRANSITION`.
 | `PUT` | `/veterinarians/{id}` | Owner (`PROVIDER`) | Update own vet profile (resets `approvalStatus` to `PENDING` if approved) | `200` VeterinarianDetailResponse |
 | `DELETE` | `/veterinarians/{id}` | Owner (`PROVIDER`) | Soft-delete own vet profile | `204` |
 
-**Example `GET /api/v1/veterinarians?regionId=10&specialization=LARGE_ANIMALS&page=0&size=20` Item:**
+**Example `GET /api/v1/veterinarians?regionId=<uuid>&specialization=LARGE_ANIMALS&page=0&size=20` Item:**
 ```json
 {
   "id": "b2f1c6b0-4f7c-4b3a-9c5d-81b2a6c4e111",
@@ -185,9 +185,9 @@ Reviewing an application twice returns `422 INVALID_STATE_TRANSITION`.
   "specialization": "LARGE_ANIMALS",
   "experienceYears": 8,
   "contactPhone": "+998912345678",
-  "regionId": 10,
+  "regionId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "regionNameUz": "Samarqand viloyati",
-  "districtId": 105,
+  "districtId": "9e107d9d-372b-4d52-8c6b-4b7a5f2c1d3e",
   "districtNameUz": "Urgut tumani",
   "approvalStatus": "APPROVED"
 }

@@ -39,7 +39,7 @@ Infrastructure components are strictly limited to **Docker**, **Docker Compose**
 1. **Identity (`com.vetconnect.identity`)**
    - **Responsibilities:** User registration, authentication, JWT access token issuance, refresh token rotation/revocation with family reuse detection, user profile management, role assignment (`USER`, `PROVIDER`, `ADMIN`), provider application review, secure ADMIN bootstrap, and account status enforcement (`ACTIVE`, `BLOCKED`).
    - **Exposed Contracts:**
-     - `IdentityQueryPort`: Read user summary (`userId`, `firstName`, `lastName`, `phoneNumber`, `status`, `roles`) and `isUserActive(userId)` for the JWT filter and internal validation/display.
+     - `IdentityQueryPort`: `findUserSummary(userId)` returning `IdentityUserSummary` (`id`, `phoneNumber`, `email`, `firstName`, `lastName`, `status`, `roles`) and `isUserActive(userId)` for the JWT filter and internal validation/display.
      - `UserModerationPort`: `blockUser(userId)`, `unblockUser(userId)` invoked solely by `Moderation`; blocking also revokes the user's refresh tokens.
    - **Security Filters:** `JwtAuthenticationFilter` authenticates bearer tokens and re-reads account state/roles from PostgreSQL on every request; `CookieAuthCsrfFilter` guards the cookie-authenticated refresh/logout endpoints. Both plug into `SecurityConfig` through `SecurityFilterContributor`, so the shared kernel never imports Identity internals.
 
@@ -121,7 +121,7 @@ flowchart TD
 ### Non-Negotiable Dependency Constraints
 1. **No Circular Dependencies:** `Identity`, `Veterinary`, `Pharmacy`, and `Livestock` MUST NOT depend on `Moderation`. `Veterinary`, `Pharmacy`, and `Livestock` MUST NOT depend on one another.
 2. **Contract-Only Imports:** A module may only import types from another module's `<module>.api` package (interfaces and immutable DTO records). Importing `<module>.domain`, `<module>.application`, or `<module>.infrastructure` across module boundaries is forbidden.
-3. **No Cross-Module JPA Joins or Foreign Keys to Unowned Entities:** Business modules store scalar `UUID ownerUserId` (not `@ManyToOne User`) and `Short regionId` / `Integer districtId` (verified via `LocationQueryPort`). Database-level FKs to `users`, `regions`, and `districts` enforce relational integrity at PostgreSQL level while keeping JPA domain models decoupled.
+3. **No Cross-Module JPA Joins or Foreign Keys to Unowned Entities:** Business modules store scalar `UUID ownerUserId` (not `@ManyToOne User`) and `UUID regionId` / `UUID districtId` (verified via `LocationQueryPort`). Database-level FKs to `users`, `regions`, and `districts` enforce relational integrity at PostgreSQL level while keeping JPA domain models decoupled.
 4. **Enforceable via Tests:** ArchUnit tests (added in M01/M02) will automatically fail the build if any module violates package visibility or introduces a dependency cycle.
 
 ---

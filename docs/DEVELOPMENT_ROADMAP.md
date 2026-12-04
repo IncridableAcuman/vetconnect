@@ -18,7 +18,7 @@ flowchart LR
 
 ---
 
-## M00 — Architecture & Planning *(Current Milestone)*
+## M00 — Architecture & Planning *(Completed)*
 - **Responsibilities:** Inspect repository, define modular monolith boundaries, design database schema, REST API contracts, security model, FSD frontend structure, roadmap, and ADRs.
 - **Dependencies:** None.
 - **Acceptance Criteria:** All 7 architectural docs in `docs/` created, cross-checked for consistency, zero application code written, explicit PO approval received before M01.
