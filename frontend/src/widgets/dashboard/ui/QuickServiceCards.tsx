@@ -21,8 +21,8 @@ const QUICK_SERVICES: readonly QuickService[] = [
   {
     key: 'pharmacies',
     title: 'Dorixonalar',
-    description: 'Veterinariya dorixonalari va dori vositalari.',
-    href: '/#dorixonalar',
+    description: 'Veterinariya dorixonalarini topib, bog‘laning.',
+    href: '/pharmacies',
     icon: Pill,
   },
   {

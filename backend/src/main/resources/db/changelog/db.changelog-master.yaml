@@ -9,3 +9,7 @@ databaseChangeLog:
       file: db/changelog/changes/004-seed-identity-roles.yaml
   - include:
       file: db/changelog/changes/005-create-veterinary-tables.yaml
+  - include:
+      file: db/changelog/changes/006-create-pharmacy-branches.yaml
+  - include:
+      file: db/changelog/changes/007-create-livestock-tables.yaml

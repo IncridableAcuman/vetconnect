@@ -4,11 +4,11 @@
 
 - **Database Engine:** PostgreSQL 16+, managed strictly via **Liquibase** changelogs.
 - **Primary Keys:**
-  - `UUID` for all tables, including identity, business, audit, and static reference tables (`users`, `roles`, `user_roles`, `refresh_tokens`, `provider_applications`, `regions`, `districts`, `veterinarian_profiles`, `pharmacy_profiles`, `livestock_listings`, `livestock_images`, `moderation_actions`), per ADR-010, to prevent sequential ID enumeration and avoid cross-module sequence coupling. Reference tables keep a unique human-readable `code` column for stable lookup.
+  - `UUID` for all tables, including identity, business, audit, and static reference tables (`users`, `roles`, `user_roles`, `refresh_tokens`, `provider_applications`, `regions`, `districts`, `veterinarian_profiles`, `pharmacy_branches`, `livestock_listings`, `livestock_images`, `moderation_actions`), per ADR-010, to prevent sequential ID enumeration and avoid cross-module sequence coupling. Reference tables keep a unique human-readable `code` column for stable lookup.
 - **Enum / Status Strategy:** Stored as `VARCHAR(32)` paired with PostgreSQL `CHECK` constraints (and `@Enumerated(EnumType.STRING)` in JPA) instead of native PostgreSQL `ENUM` types, making Liquibase schema evolution straightforward.
 - **Audit Fields:**
   - Mutable entities carry `created_at TIMESTAMPTZ NOT NULL` and `updated_at TIMESTAMPTZ NOT NULL`.
-  - Soft-deletable business entities (`veterinarian_profiles`, `pharmacy_profiles`, `livestock_listings`) include `deleted_at TIMESTAMPTZ NULL` so moderation audit history (`moderation_actions.target_id`) remains meaningful after user deletion.
+  - Soft-deletable business entities (`veterinarian_profiles`, `pharmacy_branches`, `livestock_listings`) include `deleted_at TIMESTAMPTZ NULL` so moderation audit history (`moderation_actions.target_id`) remains meaningful after user deletion.
   - `moderation_actions` is append-only (`created_at TIMESTAMPTZ NOT NULL`, no `updated_at`).
 - **Module Data Ownership:** Each module accesses **only** the tables it owns via its own Spring Data JPA repositories. Cross-module references use scalar IDs (`owner_user_id`, `region_id`, `district_id`) backed by PostgreSQL foreign keys for referential integrity (except `moderation_actions.target_id`, which is polymorphic across modules).
 
@@ -24,7 +24,7 @@
 | `refresh_tokens` | `RefreshToken` | **Identity** | Hashed revocable refresh tokens for rotation, family reuse detection & blocking. |
 | `provider_applications` | `ProviderApplication` | **Identity** | USER requests for the PROVIDER role with PENDING/APPROVED/REJECTED review state. |
 | `veterinarian_profiles` | `VeterinaryProfile` | **Veterinary** | 1:0..1 profile per provider (`UNIQUE(user_id)` when not deleted). |
-| `pharmacy_profiles` | `PharmacyProfile` | **Pharmacy** | 1:N profiles per provider (supports pharmacy branches). |
+| `pharmacy_branches` | `PharmacyBranch` | **Pharmacy** | 1:N independent branches per provider (no unique owner constraint). |
 | `livestock_listings` | `LivestockListing` | **Livestock** | Marketplace animal listings with dual moderation/listing status. |
 | `livestock_images` | `LivestockImage` | **Livestock** | Up to 5 ordered images per livestock listing. |
 | `moderation_actions` | `ModerationAction` | **Moderation** | Immutable audit trail of admin approvals, rejections, blocks. |
@@ -44,13 +44,13 @@ erDiagram
     users ||--o{ refresh_tokens : "issues"
     users ||--o{ provider_applications : "submits / reviews"
     users ||--o| veterinarian_profiles : "owns (1:0..1)"
-    users ||--o{ pharmacy_profiles : "owns (1:N)"
+    users ||--o{ pharmacy_branches : "owns (1:N)"
     users ||--o{ livestock_listings : "owns (1:N)"
     livestock_listings ||--o{ livestock_images : "has (0..5)"
     regions ||--o{ veterinarian_profiles : "locates"
     districts ||--o{ veterinarian_profiles : "locates"
-    regions ||--o{ pharmacy_profiles : "locates"
-    districts ||--o{ pharmacy_profiles : "locates"
+    regions ||--o{ pharmacy_branches : "locates"
+    districts ||--o{ pharmacy_branches : "locates"
     regions ||--o{ livestock_listings : "locates"
     districts ||--o{ livestock_listings : "locates"
     users ||--o{ moderation_actions : "moderated by (admin)"
@@ -135,18 +135,20 @@ erDiagram
         timestamptz deleted_at
     }
 
-    pharmacy_profiles {
+    pharmacy_branches {
         uuid id PK
-        uuid user_id FK
+        uuid provider_user_id FK
         varchar name
         text description
-        varchar contact_phone
-        varchar address
-        varchar working_hours
+        varchar phone
         uuid region_id FK
         uuid district_id FK
+        varchar address
+        varchar working_hours
         varchar approval_status
         text rejection_reason
+        uuid reviewed_by FK
+        timestamptz reviewed_at
         boolean is_owner_blocked
         timestamptz created_at
         timestamptz updated_at
@@ -302,30 +304,37 @@ erDiagram
 
 ### 4.4 Pharmacy Module Tables
 
-#### `pharmacy_profiles`
+#### `pharmacy_branches` *(implemented in M04 — Liquibase changeSet `006-create-pharmacy-branches-table`, additive migration `006-create-pharmacy-branches.yaml`, with rollback)*
 - **PK:** `id UUID`
 - **FKs:**
-  - `user_id UUID NOT NULL REFERENCES users(id)`
+  - `provider_user_id UUID NOT NULL REFERENCES users(id)` — owning PROVIDER (scalar, no cross-module JPA join; Java field `providerUserId`). Never accepted from request payloads.
   - `region_id UUID NOT NULL REFERENCES regions(id)`
-  - `district_id UUID NOT NULL REFERENCES districts(id)`
+  - `district_id UUID NOT NULL REFERENCES districts(id)` — district must belong to `region_id` (validated via `LocationQueryPort.isDistrictInRegion`, 400 on mismatch)
+  - `reviewed_by UUID NULL REFERENCES users(id)` — reviewing ADMIN recorded on every review action
 - **Columns:**
   - `name VARCHAR(150) NOT NULL`
   - `description TEXT NULL`
-  - `contact_phone VARCHAR(20) NOT NULL`
+  - `phone VARCHAR(32) NOT NULL` — public contact phone
   - `address VARCHAR(255) NOT NULL`
   - `working_hours VARCHAR(150) NOT NULL`
   - `approval_status VARCHAR(32) NOT NULL DEFAULT 'PENDING'` — `CHECK (approval_status IN ('PENDING', 'APPROVED', 'REJECTED'))`
-  - `rejection_reason TEXT NULL`
-  - `is_owner_blocked BOOLEAN NOT NULL DEFAULT FALSE`
-  - `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`, `deleted_at TIMESTAMPTZ NULL`
+  - `rejection_reason TEXT NULL` — required (meaningful, trimmed, ≥3 chars) for `REJECTED`; cleared on approve/resubmit
+  - `reviewed_at TIMESTAMPTZ NULL` — timestamp of the last review action
+  - `is_owner_blocked BOOLEAN NOT NULL DEFAULT FALSE` — denormalized flag set transactionally via `PharmacyModerationPort.suspendByOwner/restoreByOwner` when an ADMIN blocks/unblocks a user (M05); hides public visibility without deleting
+  - `created_at TIMESTAMPTZ NOT NULL`, `updated_at TIMESTAMPTZ NOT NULL`, `deleted_at TIMESTAMPTZ NULL` (soft delete)
+- **Constraints:** **No unique constraint on `provider_user_id`** — a provider may own multiple active branches. Soft-deleting one branch never affects the others.
 - **Indexes:**
   - `idx_pharmacy_public_search (region_id, district_id) WHERE approval_status = 'APPROVED' AND is_owner_blocked = FALSE AND deleted_at IS NULL`
-  - `idx_pharmacy_user_id (user_id) WHERE deleted_at IS NULL`
+  - `idx_pharmacy_public_name (LOWER(name)) WHERE approval_status = 'APPROVED' AND is_owner_blocked = FALSE AND deleted_at IS NULL`
   - `idx_pharmacy_moderation_pending (created_at ASC) WHERE approval_status = 'PENDING' AND deleted_at IS NULL`
+  - `idx_pharmacy_moderation_status (approval_status, created_at ASC) WHERE deleted_at IS NULL`
+  - `idx_pharmacy_provider_user_id (provider_user_id) WHERE deleted_at IS NULL` (non-unique)
 
 ---
 
 ### 4.5 Livestock Module Tables
+
+> **Status: M05.1 DESIGNED, NOT IMPLEMENTED.** No `livestock_listings` table exists in code; no migration `007` created. Full M05.1 proposal (incl. `LivestockListing`, `LivestockType`, `LivestockGender`, `LivestockListingStatus`, `livestock_listing_photos`, additive `007` reconciling `livestock_images` naming): `docs/M05_1_LIVESTOCK_FOUNDATION.md`. Below is the preserved M00 baseline. Nothing here is claimed as implemented; do not modify `001`–`006`. (M05.1 names photos `livestock_listing_photos` + `LivestockPhoto`; baseline below says `livestock_images`.)
 
 #### `livestock_listings`
 - **PK:** `id UUID`

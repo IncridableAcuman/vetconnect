@@ -10,6 +10,11 @@ import {
   WelcomeHero,
 } from '@/widgets/dashboard';
 import {
+  AdminPharmacyModeration,
+  ProviderPharmacyDashboard,
+  UserPharmaciesLink,
+} from '@/widgets/pharmacy-dashboard';
+import {
   AdminVeterinaryModeration,
   ProviderVeterinaryDashboard,
   UserVeterinariansLink,
@@ -42,8 +47,11 @@ export function ProfilePage() {
           className="min-w-0 space-y-4 sm:space-y-5"
         >
           {isProviderRole ? <ProviderVeterinaryDashboard /> : null}
+          {isProviderRole ? <ProviderPharmacyDashboard /> : null}
           {isAdmin ? <AdminVeterinaryModeration /> : null}
+          {isAdmin ? <AdminPharmacyModeration /> : null}
           {!isProviderRole && !isAdmin ? <UserVeterinariansLink /> : null}
+          {!isProviderRole && !isAdmin ? <UserPharmaciesLink /> : null}
           <ProfileStatusCard user={user} />
           <UsefulInformationCard />
         </aside>

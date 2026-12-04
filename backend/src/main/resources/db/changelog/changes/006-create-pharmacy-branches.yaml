@@ -1,0 +1,139 @@
+databaseChangeLog:
+  # M04 — Pharmacy module. Additive changeSet; never modifies earlier changeSets.
+  - changeSet:
+      id: 006-create-pharmacy-branches-table
+      author: vetconnect
+      changes:
+        - createTable:
+            tableName: pharmacy_branches
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_pharmacy_branches
+                    nullable: false
+              - column:
+                  name: provider_user_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_pharmacy_branches_provider_user_id
+                    referencedTableName: users
+                    referencedColumnNames: id
+              - column:
+                  name: name
+                  type: varchar(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: description
+                  type: text
+              - column:
+                  name: phone
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: region_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_pharmacy_branches_region_id
+                    referencedTableName: regions
+                    referencedColumnNames: id
+              - column:
+                  name: district_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_pharmacy_branches_district_id
+                    referencedTableName: districts
+                    referencedColumnNames: id
+              - column:
+                  name: address
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: working_hours
+                  type: varchar(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: approval_status
+                  type: varchar(32)
+                  defaultValue: PENDING
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rejection_reason
+                  type: text
+              - column:
+                  name: reviewed_by
+                  type: uuid
+                  constraints:
+                    foreignKeyName: fk_pharmacy_branches_reviewed_by
+                    referencedTableName: users
+                    referencedColumnNames: id
+              - column:
+                  name: reviewed_at
+                  type: timestamptz
+              - column:
+                  name: is_owner_blocked
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deleted_at
+                  type: timestamptz
+        # Approval status constraint
+        - sql:
+            sql: >
+              ALTER TABLE pharmacy_branches ADD CONSTRAINT ck_pharmacy_branches_approval_status
+              CHECK (approval_status IN ('PENDING', 'APPROVED', 'REJECTED'));
+        # Indexes for public directory filters (approved, unblocked, non-deleted).
+        - sql:
+            sql: >
+              CREATE INDEX idx_pharmacy_public_search
+              ON pharmacy_branches (region_id, district_id)
+              WHERE approval_status = 'APPROVED' AND is_owner_blocked = FALSE AND deleted_at IS NULL;
+        - sql:
+            sql: >
+              CREATE INDEX idx_pharmacy_public_name
+              ON pharmacy_branches (LOWER(name))
+              WHERE approval_status = 'APPROVED' AND is_owner_blocked = FALSE AND deleted_at IS NULL;
+        # Moderation queue index.
+        - sql:
+            sql: >
+              CREATE INDEX idx_pharmacy_moderation_pending
+              ON pharmacy_branches (created_at ASC)
+              WHERE approval_status = 'PENDING' AND deleted_at IS NULL;
+        - sql:
+            sql: >
+              CREATE INDEX idx_pharmacy_moderation_status
+              ON pharmacy_branches (approval_status, created_at ASC)
+              WHERE deleted_at IS NULL;
+        # Owner lookup for provider self-service. Deliberately NOT unique: one
+        # provider may own multiple active pharmacy branches.
+        - sql:
+            sql: >
+              CREATE INDEX idx_pharmacy_provider_user_id
+              ON pharmacy_branches (provider_user_id) WHERE deleted_at IS NULL;
+      rollback:
+        - sql:
+            sql: DROP TABLE pharmacy_branches;

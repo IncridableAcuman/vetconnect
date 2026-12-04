@@ -62,7 +62,7 @@ This document captures key architectural decisions for the VetConnect MVP, inclu
 - **Context:** Redis is excluded from the MVP stack, yet blocking a user by an Admin must revoke sessions promptly and hide the blocked user's public listings/profiles without cross-module SQL joins.
 - **Decision:**
   1. Store SHA-256 hashed opaque refresh tokens in `refresh_tokens` (`Identity` module) with rotation and reuse detection, paired with 15-minute JWT access tokens and an active-user check.
-  2. Maintain `is_owner_blocked` flag on `veterinarian_profiles`, `pharmacy_profiles`, and `livestock_listings` updated transactionally via module ports when `Moderation` blocks/unblocks a user.
+  2. Maintain `is_owner_blocked` flag on `veterinarian_profiles`, `pharmacy_branches`, and `livestock_listings` updated transactionally via module ports when `Moderation` blocks/unblocks a user.
 - **Alternatives Considered:**
   - *Stateless refresh JWTs with no DB table:* Rejected because blocked users or logged-out sessions could not be revoked.
   - *Cross-module SQL joins to `users` in every directory search:* Rejected because it breaks module data encapsulation and slows public queries.
@@ -71,9 +71,9 @@ This document captures key architectural decisions for the VetConnect MVP, inclu
 ---
 
 ## ADR-007: Local Volume File Storage Behind `FileStoragePort`
-- **Status:** Accepted
+- **Status:** Accepted *(planned; **`FileStoragePort`/`LocalFileStorageAdapter` not yet present in code** — verified; nothing claimed as implemented)*
 - **Context:** Livestock listings require image uploads, while external object storage (S3/MinIO) is not part of the MVP infrastructure stack.
-- **Decision:** Define a `FileStoragePort` abstraction in `shared` and implement `LocalFileStorageAdapter` backed by a persistent Docker volume, paired with strict magic-byte validation and `ImageIO` re-encoding.
+- **Decision:** Define a `FileStoragePort` abstraction in `shared` and implement `LocalFileStorageAdapter` backed by a persistent Docker volume, paired with strict magic-byte validation and `ImageIO` re-encoding. **M05.1 (Livestock) verifies no such class exists and does NOT assume it; it designs `LivestockPhotoStoragePort` instead.**
 - **Alternatives Considered:**
   - *Storing image binaries in PostgreSQL `BYTEA`:* Rejected due to database bloat, backup overhead, and poor HTTP caching/streaming.
   - *Adding MinIO/S3 immediately:* Deferred to post-MVP multi-node scaling to keep Docker Compose minimal.
@@ -102,7 +102,7 @@ This document captures key architectural decisions for the VetConnect MVP, inclu
 ## ADR-010: UUID Primary Keys for `regions` and `districts` Reference Tables (M01 Refinement)
 - **Status:** Accepted
 - **Context:** M00 `DATABASE_DESIGN.md` initially proposed `SMALLINT`/`INTEGER` PKs for `regions` and `districts`. M01 mandates UUID primary keys across PostgreSQL tables (`regions.id` and `districts.id` as `UUID`).
-- **Decision:** Use deterministic v4/name-based UUIDs for seeded `regions` and `districts` rows in Liquibase (`id UUID PRIMARY KEY`), keeping unique `code` columns (`VARCHAR(32)`/`VARCHAR(64)`) and `region_id UUID` foreign key on `districts`. Future business tables (`veterinarian_profiles`, `pharmacy_profiles`, `livestock_listings`) will reference `regions(id)` and `districts(id)` as `UUID`.
+- **Decision:** Use deterministic v4/name-based UUIDs for seeded `regions` and `districts` rows in Liquibase (`id UUID PRIMARY KEY`), keeping unique `code` columns (`VARCHAR(32)`/`VARCHAR(64)`) and `region_id UUID` foreign key on `districts`. Future business tables (`veterinarian_profiles`, `pharmacy_branches`, `livestock_listings`) will reference `regions(id)` and `districts(id)` as `UUID`.
 - **Consequences:** Uniform `UUID` identifier type across the entire schema and frontend/API DTOs without mixed `Short`/`Integer`/`UUID` ID handling.
 
 
@@ -146,3 +146,12 @@ This document captures key architectural decisions for the VetConnect MVP, inclu
   9. **M03 scope:** only the Veterinary module; **Pharmacy** remains unimplemented; no Moderation-orchestration module, no extra features.
 - **Alternatives Considered:** combined status with listing lifecycle; client-supplied provider id; single DTO; separate `veterinarian_specializations` table; restrictive specialization enum; non-transactional review; hard delete.
 - **Consequences:** consistent with ADR-001/002/005/006/009/010/011; M05 can wire `VeterinaryModerationPort` + `ModerationAction` without reworking the domain; public queries are index-backed.
+
+---
+
+## ADR-012: M05.1 Livestock Marketplace Foundation (Design, Not Implemented)
+- **Status:** Accepted *(M05.1 designed; **not implemented** in code; no migration executed)*
+- **Context:** M05.1 is a planning/foundation milestone for the `com.vetconnect.livestock` module, which is currently a package skeleton. M01–M04 (Identity, Veterinary, Pharmacy, shared kernel) are implemented and must be preserved.
+- **Decision:** Reuse existing conventions rather than invent parallel ones: `ApprovalStatus{PENDING,APPROVED,REJECTED}` (M03/M04 naming, separate livestock enum); `moderation_status` **separate** from `listing_status` (`ACTIVE`/`SOLD`/`INACTIVE`, ADR-004); `VARCHAR+CHECK`; `TIMESTAMPTZ`; `BaseAuditableEntity`; soft delete; `is_owner_blocked`; scalar `owner_user_id`/`region_id`/`district_id` + DB FKs; `LocationQueryPort.isDistrictInRegion`; `ApiResponse`/`PageResponse`/`ApiErrorResponse`; `@PreAuthorize` + ownership; no client-controlled moderation/owner fields; sensitive-edit reapproval. `LivestockListing` aggregate + `LivestockType`/`LivestockGender`/`LivestockListingStatus`/`LivestockListingDetails`/`LivestockListingRepository`/`LivestockListingFilter`/`LivestockListingPage`/`LivestockSort`/`LivestockErrors`. Additive `007` `livestock_listings` + `livestock_listing_photos` (≤5, ordered, one primary; **no unnecessary uniqueness**; no PostGIS) **documented, not executed**; do not modify `001`–`006`. Photos via `LivestockPhotoStoragePort`; **no cloud provider dependency; no `FileStoragePort` in code** (ADR-007 planned only). `LivestockModerationPort` designed for **M06**, not implemented. Public `APPROVED+ACTIVE`+unblocked+non-deleted. Owner = authenticated `USER`/`PROVIDER`.
+- **Alternatives Considered:** reusing `PharmacyBranch`/`VeterinaryProfile`; a shared `ApprovalStatus` module move; implementing now; executing migration; cloud storage; `livestock_images` name. 
+- **Consequences:** Clean M05.2 implementation path; honest "designed not implemented" status; no coupling to `Moderation`; preserve M01–M04. **Full design + open questions + M05.2 plan: `docs/M05_1_LIVESTOCK_FOUNDATION.md`.** No M05.2/M06 started.

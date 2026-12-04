@@ -108,8 +108,9 @@ The first `ADMIN` is created by `AdminBootstrapRunner`, never by an API call:
 | `POST /api/v1/provider/veterinary-profile`, `PUT /api/v1/provider/veterinary-profile/me`, `POST /api/v1/provider/veterinary-profile/me/resubmit` | Deny | Deny | Own | Deny | `hasRole('PROVIDER')`; `providerUserId == auth.userId`; no client-controlled moderation fields; provider cannot approve/reject own profile |
 | `GET /api/v1/provider/veterinary-profile/me` | Deny | Deny | Own | Deny | `hasRole('PROVIDER')`; only `auth.userId` profile; no IDOR |
 | `GET /api/v1/admin/veterinarians`, `GET /api/v1/admin/veterinarians/{id}`, `POST .../approve`, `POST .../reject` | Deny | Deny | Deny | Allow | Strict `hasRole('ADMIN')` at URL + method layer; reviewer recorded as `reviewedBy=auth.userId`; `POST .../reject` requires meaningful `reason`; reviewer ≠ profile owner |
-| `GET /pharmacies`, `GET /pharmacies/{id}` | `APPROVED` only | `APPROVED` only | `APPROVED` or Own | All | Non-approved visible only to owner/admin |
-| `POST/PUT/DELETE /pharmacies/**` | Deny | Deny | Own | Deny* | `profile.userId == auth.userId` |
+| `GET /pharmacies`, `GET /pharmacies/{id}` | `APPROVED` only | `APPROVED` only | `APPROVED` only (own any-status via `/provider/pharmacies`) | `APPROVED` only | Public readable; non-approved/deleted/blocked hidden from everyone public; provider self-service uses `/provider/pharmacies/**`, admin uses `/admin/pharmacies/**` |
+| `POST/GET /api/v1/provider/pharmacies`, `GET/PUT /api/v1/provider/pharmacies/{id}`, `POST .../{id}/resubmit` | Deny | Deny | Own | Deny* | `hasRole('PROVIDER')`; every operation verifies `branch.providerUserId == auth.userId`; multiple branches per provider; no client-controlled moderation fields; provider cannot approve/reject own branch |
+| `GET /api/v1/admin/pharmacies`, `GET .../{id}`, `POST .../{id}/approve`, `POST .../{id}/reject` | Deny | Deny | Deny | Allow | Strict `hasRole('ADMIN')` at URL + method layer; reviewer recorded as `reviewedBy=auth.userId`; `POST .../reject` requires meaningful `reason`; reviewer ≠ branch owner |
 | `GET /livestock`, `GET /livestock/{id}` | `APPROVED+ACTIVE` | `APPROVED+ACTIVE` or Own | `APPROVED+ACTIVE` or Own | All | Non-public visible only to owner/admin |
 | `POST/PUT/PATCH/DELETE /livestock/**` | Deny | Own | Own | Deny* | `listing.userId == auth.userId` |
 | `POST/DELETE/PATCH /livestock/{id}/images/**` | Deny | Own | Own | Deny* | `listing.userId == auth.userId` |
@@ -132,6 +133,19 @@ The first `ADMIN` is created by `AdminBootstrapRunner`, never by an API call:
 - **Public DTO hygiene:** `VeterinarianPublicDto` exposes no `providerUserId`, moderation fields, `isOwnerBlocked`, `deletedAt`, or internal IDs; admin-only `VeterinaryModerationDto` is returned exclusively on ADMIN endpoints.
 - **One active profile:** DB partial unique index `uq_veterinarian_profiles_active_user (user_id) WHERE deleted_at IS NULL` + service check → `409 DUPLICATE_VETERINARY_PROFILE`; soft-deleted profiles are inactive. (User blocking interplay `is_owner_blocked` via `VeterinaryModerationPort.suspendByOwner/restoreByOwner` is wired for M05.)
 
+### M04 Pharmacy Branch Security (Pharmacy module)
+
+- **Role boundaries:** Public directory `GET /api/v1/pharmacies[/{id}]` is `permitAll` (GUEST + any role) but returns **only `APPROVED`, unblocked, non-deleted** branches; `PENDING`/`REJECTED` are hidden with `404`. Provider endpoints require `hasRole('PROVIDER')`. Admin endpoints require `hasRole('ADMIN')` at both URL (`/api/v1/admin/pharmacies/**`) and method level. No second authentication system; roles re-read from DB per request.
+- **Multiple branches, strict ownership:** a PROVIDER may own many branches. Every provider read/update/resubmit loads the branch by id and verifies `branch.isOwnedBy(auth.userId)`; non-owned and unknown branches both return `404` so existence is not leaked. `providerUserId` is always taken from the verified security context, never from the body.
+- **No client-controlled moderation:** `UpsertPharmacyBranchCommand` contains only owner-editable content; `approvalStatus`, `rejectionReason`, `reviewedBy`, `reviewedAt`, `providerUserId`, `isOwnerBlocked`, `deletedAt`, `id` are not accepted; unknown fields are ignored. Moderation transitions happen only inside ADMIN-only, transactional domain methods.
+- **Provider cannot self-approve:** `PharmacyBranch.approve/reject` throws `403 FORBIDDEN` if `reviewerId == providerUserId`, independent of role checks.
+- **Rejection:** `POST /admin/pharmacies/{id}/reject` requires a **meaningful** `reason` (non-blank, trimmed length ≥3, ≤2000) → else `400 VALIDATION_ERROR`; rejection reason shown only to the owner + admin.
+- **Reapproval on sensitive edit:** any sensitive owner edit to an `APPROVED` branch returns it to `PENDING` (removed from public) until re-approved; editing `REJECTED` keeps it hidden until resubmission; `REJECTED → PENDING` only via `POST .../{id}/resubmit`.
+- **Reviewer audit:** every approve/reject records `reviewedBy` (ADMIN `auth.userId`) + `reviewedAt` in the same transaction as the status change.
+- **Location integrity:** `regionId` must exist, `districtId` must exist and belong to `regionId` (`LocationQueryPort.isDistrictInRegion`), checked on create + update; DB FKs to `regions`/`districts`.
+- **Public DTO hygiene:** `PharmacyPublicDto` exposes no `providerUserId`, moderation fields, `isOwnerBlocked`, `deletedAt`, or internal IDs; admin-only `PharmacyModerationDto` is returned exclusively on ADMIN endpoints.
+- **Owner blocking:** `PharmacyModerationPort.suspendByOwner/restoreByOwner` toggles `is_owner_blocked` on **every** active branch owned by the user (wired for M05).
+
 ## 6. Resource Ownership Validation
 
 1. **No Client-Supplied Owner IDs:** Create/update DTOs **never** accept `userId` or `ownerId` fields. Ownership is assigned on the server directly from `CurrentUserProvider.getUserId()`.
@@ -142,9 +156,20 @@ The first `ADMIN` is created by `AdminBootstrapRunner`, never by an API call:
    }
    ```
    (Executed inside the owning module's application service before any state mutation.)
-3. **Moderation Re-Trigger on Sensitive Edits:** If an owner edits an already-`APPROVED` VeterinarianProfile, PharmacyProfile, or LivestockListing (modifying text, phone, category, price, or address), the domain entity resets `approvalStatus` / `moderationStatus` back to `PENDING` so unmoderated content cannot bypass review.
+3. **Moderation Re-Trigger on Sensitive Edits:** If an owner edits an already-`APPROVED` VeterinarianProfile, PharmacyBranch, or LivestockListing (modifying text, phone, category, price, or address), the domain entity resets `approvalStatus` / `moderationStatus` back to `PENDING` so unmoderated content cannot bypass review.
 
 ---
+
+## 6.1 M05.1 Livestock (Marketplace) Security — *designed, not implemented*
+
+- **Roles:** create own listings = authenticated `USER` **or** `PROVIDER` (account not blocked, M02); **no** `ADMIN` self-posting; moderate = `hasRole('ADMIN')`. Public `GET /api/v1/livestock[/{id}]` returns only `APPROVED+ACTIVE`, unblocked, non-deleted. 
+- **Ownership / no IDOR:** `ownerUserId` from `CurrentUserProvider`, never body; every owner op re-verifies `isOwnedBy`; non-owned→`404`. 
+- **No client-controlled moderation:** `approvalStatus`/`moderationStatus`/`rejectionReason`/`reviewedBy`/`reviewedAt`/`isOwnerBlocked`/`deletedAt`/`id`/`ownerUserId` not accepted; transitions only in `@Transactional` ADMIN domain methods. Provider cannot self-approve. Sensitive edit→`PENDING`. Listing-status (`ACTIVE/SOLD/INACTIVE`) separate, no reapproval. Rejection meaningful reason. 
+- **Public DTO hygiene:** no owner id / moderation / audit / internal storage keys; photos only `id/url/displayOrder/isPrimary`. 
+- **Location:** `LocationQueryPort.isDistrictInRegion` + DB FKs. 
+- **Photos:** §7 conventions; ≤5; 5MB; magic bytes; don't trust client filename/MIME; `nosniff`; path-traversal; owner-only upload/remove; no unauthorized private access; orphan cleanup. **Not implemented; `FileStoragePort` not in code** (ADR-007 planned); M05.1 `LivestockPhotoStoragePort`. 
+- **Owner block (M06):** `LivestockModerationPort.suspendByOwner/restoreByOwner` → `is_owner_blocked`, hides public. 
+- `docs/M05_1_LIVESTOCK_FOUNDATION.md`. **Not implemented in M05.1.**
 
 ## 7. File Upload Security (Livestock Images)
 

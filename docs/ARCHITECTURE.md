@@ -50,15 +50,19 @@ Infrastructure components are strictly limited to **Docker**, **Docker Compose**
    - **Exposed Contracts:**
      - `VeterinaryModerationPort`: `approveProfile(profileId, reviewerId)`, `rejectProfile(profileId, reviewerId, reason)`, `suspendByOwner(userId)`, `restoreByOwner(userId)`, `countPendingReview()` for `Moderation`.
 
-3. **Pharmacy (`com.vetconnect.pharmacy`)**
-   - **Responsibilities:** Veterinary pharmacy profile creation/updates/deletion by owners, address and working hours management, approval status lifecycle (`PENDING`, `APPROVED`, `REJECTED`), and public/admin search & filtering by region, district, and keyword.
+3. **Pharmacy (`com.vetconnect.pharmacy`)** *(implemented in M04)*
+   - **Responsibilities:** `PharmacyBranch` aggregate creation/update/soft-delete by PROVIDER owners, **many independent branches per provider** (no one-profile-per-provider constraint), address and working hours management, approval status lifecycle (`PENDING`, `APPROVED`, `REJECTED`), sensitive-edit reapproval, rejected-branch resubmission, transactional ADMIN review recording `reviewedBy`/`reviewedAt`/`rejectionReason`, provider-owned vs public vs admin DTO separation, owner block/restore across all owned branches, and public/admin search & filtering by name, region, and district with stable sorting + pagination.
+   - **REST:** public `GET /api/v1/pharmacies[/{id}]`; provider `POST/GET /api/v1/provider/pharmacies`, `GET/PUT /api/v1/provider/pharmacies/{id}`, `POST .../{id}/resubmit`; admin `GET /api/v1/admin/pharmacies[/{id}]` + `POST .../{id}/approve|reject`.
+   - **Persistence:** `pharmacy_branches` (Liquibase `006-create-pharmacy-branches.yaml`, additive, rollback); scalar `provider_user_id`/`region_id`/`district_id` + DB FKs; **no unique constraint on the owner**; partial public/moderation/owner indexes; reuses shared Region/District entities.
    - **Exposed Contracts:**
-     - `PharmacyModerationPort`: `approveProfile(profileId)`, `rejectProfile(profileId, reason)`, `suspendByOwner(userId)`, `restoreByOwner(userId)`, and pending queue queries for `Moderation`.
+     - `PharmacyModerationPort`: `approveBranch(branchId, reviewerId)`, `rejectBranch(branchId, reviewerId, reason)`, `suspendByOwner(userId)`, `restoreByOwner(userId)`, `countPendingReview()` for `Moderation`.
 
-4. **Livestock (`com.vetconnect.livestock`)**
-   - **Responsibilities:** Livestock listing lifecycle (`ACTIVE`, `SOLD`, `ARCHIVED`), approval status lifecycle (`PENDING`, `APPROVED`, `REJECTED`), category/breed/age/gender/price/location attributes, multi-image attachment management (`LivestockImage`), and marketplace search & filtering.
-   - **Exposed Contracts:**
-     - `LivestockModerationPort`: `approveListing(listingId)`, `rejectListing(listingId, reason)`, `suspendByOwner(userId)`, `restoreByOwner(userId)`, and pending queue queries for `Moderation`.
+4. **Livestock (`com.vetconnect.livestock`)** *(M05.1 designed; M05.2 implementation pending; **not implemented in code** — package skeleton only. See `docs/M05_1_LIVESTOCK_FOUNDATION.md`.)*
+   - **Responsibilities (M05.1 target):** `LivestockListing` aggregate; `LivestockType` (`CATTLE`,`SHEEP`,`GOAT`,`HORSE`,`OTHER`); `LivestockGender`; `LivestockListingStatus` (`ACTIVE`,`SOLD`,`INACTIVE`, separate from moderation); `ApprovalStatus` (`PENDING`,`APPROVED`,`REJECTED`, reuse M03/M04 naming); `LivestockListingDetails`; `LivestockListingRepository`; `LivestockListingFilter`; `LivestockListingPage`; `LivestockSort`; `LivestockErrors`; ≤5 photos (`LivestockPhoto`, separate `livestock_listing_photos`); ownership from authenticated `USER`/`PROVIDER`; sensitive-edit reapproval; soft delete; owner block; region/district via `LocationQueryPort`; public `APPROVED+ACTIVE`+unblocked+non-deleted. **No** payments/delivery/chat/auctions/GPS/health.
+   - **Persistence (M05.1 design):** additive `livestock_listings` + `livestock_listing_photos`; scalar `owner_user_id`/`region_id`/`district_id` + DB FKs; `VARCHAR+CHECK`; partial public/owner/moderation indexes; stable sort. **No unique owner.** Not executed in M05.1. 
+   - **Exposed Contracts (M06; designed, not implemented):**
+     - `LivestockModerationPort`: `approveListing`, `rejectListing`, `suspendByOwner`, `restoreByOwner`, `countPendingReview` for `Moderation`.
+   - **Photo storage:** **no `FileStoragePort` in code yet** (ADR-007 *plans* one; unverified). M05.1 designs `LivestockPhotoStoragePort` (local MVP, no cloud); not implemented.
 
 5. **Moderation (`com.vetconnect.moderation`)**
    - **Responsibilities:** Admin moderation workflow orchestration (approve/reject veterinarian profiles, pharmacy profiles, livestock listings; block/unblock users) and immutable audit logging via `ModerationAction`.
@@ -70,7 +74,7 @@ Infrastructure components are strictly limited to **Docker**, **Docker Compose**
 - **Security context helpers:** `CurrentUserProvider` (extracts authenticated `userId`, `roles` from Spring `SecurityContext`).
 - **Common web/error primitives:** `PageResponse<T>`, `ApiErrorResponse`, global `@RestControllerAdvice`, OpenAPI configuration.
 - **Static Location Reference Kernel:** Read-only `Region` and `District` lookup entities, `LocationQueryPort` (validates `districtId` belongs to `regionId`), and public read-only `/api/v1/locations/**` controller for dropdown data.
-- **File Storage Abstraction:** `FileStoragePort` interface and MVP `LocalFileStorageAdapter` implementation (validates, stores, deletes, and serves image files from local volume).
+- **File Storage Abstraction (PLANNED, not in code):** ADR-007 *plans* a `FileStoragePort` + `LocalFileStorageAdapter`, but **no such class exists in `com.vetconnect.shared`** today. M05.1 (Livestock) does not assume it; `docs/M05_1_LIVESTOCK_FOUNDATION.md` designs `LivestockPhotoStoragePort`. No cloud storage.
 
 ---
 
@@ -136,13 +140,14 @@ The frontend is a single **React + TypeScript + Vite** SPA serving both public u
 src/
 ├── app/          # App entry, Router, React Query client, AuthProvider, global Tailwind styles, layouts
 ├── pages/        # Route-level pages (PublicHome, Login, Register, VeterinariansPage, VetDetailPage,
-│                 #   PharmaciesPage, PharmacyDetailPage, LivestockMarketPage, LivestockDetailPage,
+│                 #   PharmaciesPage, PharmacyDetailPage, ProviderPharmaciesPage, AdminPharmaciesPage,
+│                 #   LivestockMarketPage, LivestockDetailPage,
 │                 #   ProfilePage, MyListingsPage, MyProviderProfilePage, AdminModerationPage)
 ├── widgets/      # Composite blocks: Header, Footer, DirectoryFilters, LivestockGrid,
 │                 #   ProviderProfileCard, AdminQueueTable, UserManagementTable
 ├── features/     # User actions & mutations: auth-login, auth-register, create-livestock,
 │                 #   edit-livestock, upload-livestock-images, manage-vet-profile,
-│                 #   manage-pharmacy-profile, moderation-review, user-blocking
+│                 #   manage-pharmacy, pharmacy-moderation, moderation-review, user-blocking
 ├── entities/     # Domain models, Zod schemas, TanStack Query hooks/keys, presentational cards:
 │                 #   user, veterinarian, pharmacy, livestock, location, moderation-action
 └── shared/       # Axios/fetch client with JWT refresh queue, shadcn/ui primitives,

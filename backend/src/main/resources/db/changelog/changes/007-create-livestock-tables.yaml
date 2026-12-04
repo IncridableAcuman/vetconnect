@@ -1,0 +1,297 @@
+databaseChangeLog:
+  # M05.2 — Livestock marketplace. Additive changeSets; never modify 001–006.
+  - changeSet:
+      id: 007-create-livestock-listings-table
+      author: vetconnect
+      changes:
+        - createTable:
+            tableName: livestock_listings
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_livestock_listings
+                    nullable: false
+              - column:
+                  name: owner_user_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_livestock_listings_owner_user_id
+                    referencedTableName: users
+                    referencedColumnNames: id
+              - column:
+                  name: title
+                  type: varchar(160)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: description
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: livestock_type
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: breed
+                  type: varchar(100)
+              - column:
+                  name: gender
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: age_in_months
+                  type: integer
+              - column:
+                  name: weight_kg
+                  type: numeric(10, 2)
+              - column:
+                  name: quantity
+                  type: integer
+                  defaultValueNumeric: 1
+                  constraints:
+                    nullable: false
+              - column:
+                  name: price
+                  type: numeric(15, 2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: currency
+                  type: varchar(3)
+                  defaultValue: UZS
+                  constraints:
+                    nullable: false
+              - column:
+                  name: region_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_livestock_listings_region_id
+                    referencedTableName: regions
+                    referencedColumnNames: id
+              - column:
+                  name: district_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_livestock_listings_district_id
+                    referencedTableName: districts
+                    referencedColumnNames: id
+              - column:
+                  name: address
+                  type: varchar(255)
+              - column:
+                  name: contact_phone
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: moderation_status
+                  type: varchar(32)
+                  defaultValue: PENDING
+                  constraints:
+                    nullable: false
+              - column:
+                  name: listing_status
+                  type: varchar(16)
+                  defaultValue: ACTIVE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rejection_reason
+                  type: text
+              - column:
+                  name: reviewed_by
+                  type: uuid
+                  constraints:
+                    foreignKeyName: fk_livestock_listings_reviewed_by
+                    referencedTableName: users
+                    referencedColumnNames: id
+              - column:
+                  name: reviewed_at
+                  type: timestamptz
+              - column:
+                  name: is_owner_blocked
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deleted_at
+                  type: timestamptz
+        # CHECK constraints
+        - sql:
+            sql: >
+              ALTER TABLE livestock_listings ADD CONSTRAINT ck_livestock_listings_type
+              CHECK (livestock_type IN ('CATTLE','SHEEP','GOAT','HORSE','OTHER'));
+        - sql:
+            sql: >
+              ALTER TABLE livestock_listings ADD CONSTRAINT ck_livestock_listings_gender
+              CHECK (gender IN ('MALE','FEMALE','MIXED'));
+        - sql:
+            sql: >
+              ALTER TABLE livestock_listings ADD CONSTRAINT ck_livestock_listings_age
+              CHECK (age_in_months IS NULL OR (age_in_months >= 0 AND age_in_months <= 600));
+        - sql:
+            sql: >
+              ALTER TABLE livestock_listings ADD CONSTRAINT ck_livestock_listings_weight
+              CHECK (weight_kg IS NULL OR weight_kg >= 0);
+        - sql:
+            sql: >
+              ALTER TABLE livestock_listings ADD CONSTRAINT ck_livestock_listings_quantity
+              CHECK (quantity >= 1 AND quantity <= 10000);
+        - sql:
+            sql: >
+              ALTER TABLE livestock_listings ADD CONSTRAINT ck_livestock_listings_price
+              CHECK (price >= 0);
+        - sql:
+            sql: >
+              ALTER TABLE livestock_listings ADD CONSTRAINT ck_livestock_listings_currency
+              CHECK (currency IN ('UZS'));
+        - sql:
+            sql: >
+              ALTER TABLE livestock_listings ADD CONSTRAINT ck_livestock_listings_moderation
+              CHECK (moderation_status IN ('PENDING','APPROVED','REJECTED'));
+        - sql:
+            sql: >
+              ALTER TABLE livestock_listings ADD CONSTRAINT ck_livestock_listings_listing_status
+              CHECK (listing_status IN ('ACTIVE','SOLD','INACTIVE'));
+        # Public directory search index.
+        - sql:
+            sql: >
+              CREATE INDEX idx_livestock_public_search
+              ON livestock_listings (region_id, district_id, livestock_type, created_at DESC)
+              WHERE moderation_status = 'APPROVED' AND listing_status = 'ACTIVE'
+                AND is_owner_blocked = FALSE AND deleted_at IS NULL;
+        - sql:
+            sql: >
+              CREATE INDEX idx_livestock_public_name
+              ON livestock_listings (LOWER(title))
+              WHERE moderation_status = 'APPROVED' AND listing_status = 'ACTIVE'
+                AND is_owner_blocked = FALSE AND deleted_at IS NULL;
+        - sql:
+            sql: >
+              CREATE INDEX idx_livestock_public_price
+              ON livestock_listings (price)
+              WHERE moderation_status = 'APPROVED' AND listing_status = 'ACTIVE'
+                AND is_owner_blocked = FALSE AND deleted_at IS NULL;
+        # Owner listing index (non-unique).
+        - sql:
+            sql: >
+              CREATE INDEX idx_livestock_owner_user_id
+              ON livestock_listings (owner_user_id, created_at DESC) WHERE deleted_at IS NULL;
+        # Moderation queue indexes.
+        - sql:
+            sql: >
+              CREATE INDEX idx_livestock_moderation_pending
+              ON livestock_listings (created_at ASC)
+              WHERE moderation_status = 'PENDING' AND deleted_at IS NULL;
+        - sql:
+            sql: >
+              CREATE INDEX idx_livestock_moderation_status
+              ON livestock_listings (moderation_status, created_at ASC) WHERE deleted_at IS NULL;
+      rollback:
+        - sql:
+            sql: DROP TABLE livestock_listings;
+
+  - changeSet:
+      id: 007-create-livestock-listing-photos-table
+      author: vetconnect
+      changes:
+        - createTable:
+            tableName: livestock_listing_photos
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_livestock_listing_photos
+                    nullable: false
+              - column:
+                  name: listing_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_livestock_listing_photos_listing_id
+                    referencedTableName: livestock_listings
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: storage_key
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uq_livestock_listing_photos_storage_key
+              - column:
+                  name: content_type
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: size_bytes
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: display_order
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_primary
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: >
+              ALTER TABLE livestock_listing_photos ADD CONSTRAINT ck_livestock_listing_photos_size
+              CHECK (size_bytes > 0 AND size_bytes <= 5242880);
+        - sql:
+            sql: >
+              ALTER TABLE livestock_listing_photos ADD CONSTRAINT ck_livestock_listing_photos_order
+              CHECK (display_order >= 0);
+        - sql:
+            sql: >
+              ALTER TABLE livestock_listing_photos ADD CONSTRAINT ck_livestock_listing_photos_type
+              CHECK (content_type IN ('image/jpeg','image/png','image/webp'));
+        # Ordered listing photos + at most one primary per listing.
+        - sql:
+            sql: >
+              CREATE INDEX idx_livestock_listing_photos_listing_order
+              ON livestock_listing_photos (listing_id, display_order);
+        - sql:
+            sql: >
+              CREATE UNIQUE INDEX uq_livestock_listing_photos_one_primary
+              ON livestock_listing_photos (listing_id) WHERE is_primary = TRUE;
+      rollback:
+        - sql:
+            sql: DROP TABLE livestock_listing_photos;

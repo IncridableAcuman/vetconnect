@@ -209,20 +209,54 @@ Reviewing an application twice returns `422 INVALID_STATE_TRANSITION`.
 
 ---
 
-### 4.4 Pharmacies (`/api/v1/pharmacies`) — *Pharmacy Module*
+### 4.4 Pharmacies (`/api/v1/pharmacies`) — *Pharmacy Module (implemented in M04)*
+
+**Naming:** aggregate `PharmacyBranch`; table `pharmacy_branches`; public resource `pharmacy`. **One PROVIDER can own multiple branches** — there is no one-profile-per-provider constraint. All success responses use `ApiResponse<T>`, pagination uses `PageResponse<T>`, errors use `ApiErrorResponse`. Provider identity is **never** accepted from request payloads; moderation fields cannot be client-controlled.
+
+#### Public directory (`/api/v1/pharmacies`) — `GUEST`, `USER`, `PROVIDER`, `ADMIN`
 
 | Method | Path | Auth | Responsibility | Success |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/pharmacies` | Public | Filter `APPROVED`, unblocked pharmacies (`regionId`, `districtId`, `q`, pagination) | `200` PageResponse |
-| `GET` | `/pharmacies/{id}` | Public / Owner / Admin | Detail view (`APPROVED` for public; any status for owner/admin) | `200` PharmacyDetailResponse |
-| `GET` | `/pharmacies/my` | `PROVIDER` | Paginated list of provider's own pharmacy profiles | `200` PageResponse |
-| `POST` | `/pharmacies` | `PROVIDER` | Create pharmacy profile (`name`, `description`, `contactPhone`, `address`, `workingHours`, `regionId`, `districtId`) | `201` PharmacyDetailResponse |
-| `PUT` | `/pharmacies/{id}` | Owner (`PROVIDER`) | Update own pharmacy profile (resets `approvalStatus` to `PENDING` if approved) | `200` PharmacyDetailResponse |
-| `DELETE` | `/pharmacies/{id}` | Owner (`PROVIDER`) | Soft-delete own pharmacy profile | `204` |
+| `GET` | `/pharmacies` | Public | Paginated directory of `APPROVED`, unblocked, non-deleted branches. Filters: `name` (alias `q`, name search), `regionId`, `districtId`; pagination `page`/`size` (0-based, default 20, max 50); stable `sort` (`createdAt`, `name` + `,asc|,desc`, unique `id` tiebreaker; unknown fields → default `createdAt,desc`) | `200` PageResponse<PharmacyPublicDto> |
+| `GET` | `/pharmacies/{id}` | Public | Approved public branch only; `PENDING`/`REJECTED`/deleted/unknown return `404` | `200` PharmacyPublicDto |
+
+**Public `PharmacyPublicDto`:** `id`, `name`, `description`, `phone`, `regionId`, `regionNameUz`, `districtId`, `districtNameUz`, `address`, `workingHours`. **No** `providerUserId`, `approvalStatus`, `rejectionReason`, `reviewedBy`, `reviewedAt`, `isOwnerBlocked`, `deletedAt`, or any internal moderation field.
+
+#### Provider self-service (`/api/v1/provider/pharmacies`) — `PROVIDER` only
+
+| Method | Path | Responsibility | Success |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/provider/pharmacies` | Create a branch. New branches always `PENDING`. Body `UpsertPharmacyBranchCommand`. Multiple branches per provider are allowed. | `201` PharmacyBranchDto |
+| `GET` | `/provider/pharmacies` | **All** branches belonging to the authenticated provider (newest first; optional `page`/`size` pagination; no cap on a provider's own listing) incl. moderation status | `200` PageResponse<PharmacyBranchDto> |
+| `GET` | `/provider/pharmacies/{id}` | One owned branch + approval status + `rejectionReason`; non-owned/unknown → `404` | `200` PharmacyBranchDto |
+| `PUT` | `/provider/pharmacies/{id}` | Update own branch. Sensitive edits to an `APPROVED` branch return it to `PENDING`. Editing a `REJECTED` branch keeps it rejected until resubmitted. | `200` PharmacyBranchDto |
+| `POST` | `/provider/pharmacies/{id}/resubmit` | Resubmit a `REJECTED` branch: `REJECTED → PENDING`, clears `rejectionReason`. `422 INVALID_STATE_TRANSITION` otherwise. | `200` PharmacyBranchDto |
+
+**Rules:** `hasRole('PROVIDER')`; ownership derived from authenticated principal on every operation; `providerUserId`, `approvalStatus`, `rejectionReason`, `reviewedBy`, `reviewedAt`, `isOwnerBlocked`, `deletedAt`, `id` are ignored/rejected; provider cannot approve/reject own branch; provider cannot modify moderation fields; `regionId` must exist and `districtId` must belong to `regionId` (`400 VALIDATION_ERROR`); non-owned branches → `404` (no IDOR).
+
+**`UpsertPharmacyBranchCommand`:** `name`, `description?`, `phone`, `regionId`, `districtId`, `address`, `workingHours`. Unknown/moderation fields are ignored.
+
+**Provider `PharmacyBranchDto`:** branch fields + `providerUserId`, `approvalStatus`, `rejectionReason`, `createdAt`, `updatedAt` (owner-only view).
+
+#### Admin moderation (`/api/v1/admin/pharmacies`) — `ADMIN` only
+
+| Method | Path | Responsibility | Success |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/admin/pharmacies` | Moderation queue; `status` filter (`PENDING` default, `APPROVED`, `REJECTED`, `ALL` = no filter); pagination; stable FIFO (`createdAt`,`id`) | `200` PageResponse<PharmacyModerationDto> |
+| `GET` | `/admin/pharmacies/{id}` | Complete moderation details | `200` PharmacyModerationDto |
+| `POST` | `/admin/pharmacies/{id}/approve` | `PENDING → APPROVED`; records `reviewedBy` (reviewer ≠ owner) + `reviewedAt`; clears `rejectionReason`; `422 INVALID_STATE_TRANSITION` if not `PENDING`. Transactional. | `200` PharmacyModerationDto |
+| `POST` | `/admin/pharmacies/{id}/reject` | `PENDING\|APPROVED → REJECTED`; body `{ "reason": "..." }` **required, meaningful** (`400 VALIDATION_ERROR`, trimmed ≥3, ≤2000); records `reviewedBy` + `reviewedAt`. Transactional. | `200` PharmacyModerationDto |
+
+**Admin `PharmacyModerationDto`:** provider + branch fields + `approvalStatus`, `rejectionReason`, `reviewedBy`, `reviewedAt`, `isOwnerBlocked`, `createdAt`, `updatedAt`. ADMIN-only; never exposed publicly.
+
+**Approval workflow:** new branches `PENDING`; only `ADMIN` approves/rejects; only `APPROVED` branches are public; rejected branches can be edited and resubmitted; sensitive edits to approved branches return to `PENDING`; provider cannot self-approve; every review records reviewer + timestamp. (Unified `/api/v1/admin/moderation/**` orchestration + `ModerationAction` audit logging is M05.)
 
 ---
 
 ### 4.5 Livestock Marketplace (`/api/v1/livestock`) — *Livestock Module*
+
+> **Status: M05.1 DESIGNED, NOT IMPLEMENTED.** No livestock endpoints exist in code. **M05.1 contract** (supersedes the preserved baseline below): public `GET /api/v1/livestock[/{id}]`; **owner** `POST/GET/PUT /api/v1/my/livestock[/{id}]` + `PATCH .../{id}/status` + `POST .../{id}/resubmit` + photo `POST/DELETE/...`; admin `GET /api/v1/admin/livestock[/{id}]` + `POST .../{id}/approve|reject`. Owner `USER`/`PROVIDER`; no client moderation/owner fields; `LivestockPublicDto` vs `LivestockOwnerDto` vs `LivestockModerationDto`; `LivestockType`; `moderationStatus`≠`listingStatus`. Full detail: `docs/M05_1_LIVESTOCK_FOUNDATION.md`. **Baseline (M00, not implemented) preserved:**
+
 
 | Method | Path | Auth | Responsibility | Success |
 | :--- | :--- | :--- | :--- | :--- |

@@ -1,11 +1,15 @@
 import { Route, Routes } from 'react-router-dom';
+import { AdminPharmaciesPage } from '@/pages/admin-pharmacies';
 import { AdminVeterinariansPage } from '@/pages/admin-veterinarians';
 import { HomePage } from '@/pages/home/HomePage';
 import { LoginPage } from '@/pages/login/LoginPage';
 import { NotFoundPage } from '@/pages/not-found/NotFoundPage';
+import { PharmaciesPage } from '@/pages/pharmacies';
+import { PharmacyDetailPage } from '@/pages/pharmacy-detail';
 import { ProfileEditPage } from '@/pages/profile/ProfileEditPage';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
 import { ProviderApplicationPage } from '@/pages/provider-application/ProviderApplicationPage';
+import { ProviderPharmaciesPage } from '@/pages/provider-pharmacies';
 import { ProviderVeterinaryProfilePage } from '@/pages/provider-veterinary-profile';
 import { ProviderVeterinaryProfileStatusPage } from '@/pages/provider-veterinary-profile-status';
 import { RegisterPage } from '@/pages/register/RegisterPage';
@@ -25,6 +29,10 @@ export function AppRouter() {
         {/* Public veterinary directory — no authentication required */}
         <Route path="/veterinarians" element={<VeterinariansPage />} />
         <Route path="/veterinarians/:id" element={<VeterinarianDetailPage />} />
+
+        {/* Public pharmacy directory — no authentication required */}
+        <Route path="/pharmacies" element={<PharmaciesPage />} />
+        <Route path="/pharmacies/:id" element={<PharmacyDetailPage />} />
 
         <Route
           path="/profile"
@@ -69,12 +77,32 @@ export function AppRouter() {
           }
         />
 
+        {/* PROVIDER pharmacy branch management (multiple branches per provider) */}
+        <Route
+          path="/provider/pharmacies"
+          element={
+            <RequireAuth roles={['PROVIDER']}>
+              <ProviderPharmaciesPage />
+            </RequireAuth>
+          }
+        />
+
         {/* ADMIN veterinary moderation */}
         <Route
           path="/admin/veterinarians"
           element={
             <RequireAuth roles={['ADMIN']}>
               <AdminVeterinariansPage />
+            </RequireAuth>
+          }
+        />
+
+        {/* ADMIN pharmacy moderation */}
+        <Route
+          path="/admin/pharmacies"
+          element={
+            <RequireAuth roles={['ADMIN']}>
+              <AdminPharmaciesPage />
             </RequireAuth>
           }
         />
