@@ -5,7 +5,9 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -21,6 +23,8 @@ public class LivestockPhoto {
 
     public static final int MAX_PHOTOS_PER_LISTING = 5;
     public static final long MAX_PHOTO_BYTES = 5L * 1024 * 1024; // 5 MB
+    public static final Set<String> ALLOWED_CONTENT_TYPES =
+            Set.of("image/jpeg", "image/png", "image/webp");
 
     @Id
     @Column(name = "id", nullable = false, updatable = false)
@@ -66,7 +70,13 @@ public class LivestockPhoto {
             throw LivestockErrors.invalidPhoto("storageKey is required");
         }
         this.storageKey = storageKey;
-        this.contentType = contentType;
+        String normalizedContentType =
+                contentType == null ? null : contentType.toLowerCase(Locale.ROOT);
+        if (normalizedContentType == null
+                || !ALLOWED_CONTENT_TYPES.contains(normalizedContentType)) {
+            throw LivestockErrors.unsupportedPhotoType();
+        }
+        this.contentType = normalizedContentType;
         if (sizeBytes <= 0 || sizeBytes > MAX_PHOTO_BYTES) {
             throw LivestockErrors.photoTooLarge(MAX_PHOTO_BYTES);
         }

@@ -34,15 +34,7 @@ export function LivestockCard({ listing }: { listing: Livestock }) {
         />
       ) : null}
       <CardContent className="flex h-full flex-col gap-2 p-5 pt-5">
-        <h3 className="text-lg font-semibold leading-tight">
-          {/* Stretched link: the whole card opens the public listing. */}
-          <Link
-            to={`/livestock/${listing.id}`}
-            className="rounded-sm after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {listing.title}
-          </Link>
-        </h3>
+        <h3 className="text-lg font-semibold leading-tight">{listing.title}</h3>
         <p className="text-sm text-muted-foreground">
           {LIVESTOCK_TYPE_LABELS[listing.livestockType]}
           {listing.breed ? ` · ${listing.breed}` : ''} ·{' '}
@@ -59,7 +51,12 @@ export function LivestockCard({ listing }: { listing: Livestock }) {
             <span>{location}</span>
           </p>
         ) : null}
-        <span className="mt-auto pt-2 text-sm font-medium text-primary">Ko'rish</span>
+        <Link
+          to={`/livestock/${listing.id}`}
+          className="mt-auto inline-flex w-fit items-center pt-2 text-sm font-medium text-primary after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Ko'rish
+        </Link>
       </CardContent>
     </Card>
   );

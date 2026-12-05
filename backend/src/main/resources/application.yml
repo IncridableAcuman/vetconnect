@@ -1,6 +1,11 @@
 spring:
   application:
     name: vetconnect-backend
+  servlet:
+    multipart:
+      # Livestock photo limit is 5 MB per file (single file per request).
+      max-file-size: 5MB
+      max-request-size: 7MB
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
     group:
@@ -25,6 +30,9 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
+  tomcat:
+    # Keep the connection usable long enough to return a clean 413 for over-limit uploads.
+    max-swallow-size: 7MB
 
 management:
   endpoints:
@@ -36,6 +44,14 @@ management:
       probes:
         enabled: true
       show-details: never
+
+livestock:
+  storage-root: ${LIVESTOCK_STORAGE_ROOT:${java.io.tmpdir}/vetconnect-livestock-photos}
+  cleanup:
+    enabled: ${LIVESTOCK_CLEANUP_ENABLED:false}
+    interval: ${LIVESTOCK_CLEANUP_INTERVAL:PT6H}
+    min-age: ${LIVESTOCK_CLEANUP_MIN_AGE:PT1H}
+    initial-delay: ${LIVESTOCK_CLEANUP_INITIAL_DELAY:PT10M}
 
 vetconnect:
   cors:

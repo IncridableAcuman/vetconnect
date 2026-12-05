@@ -152,6 +152,72 @@ class LivestockListingTest {
         assertThat(d.price().scale()).isEqualTo(2);
     }
 
+    @Test
+    void deletedListingCannotBeModified() {
+        LivestockListing l = newListing();
+        l.softDelete(NOW);
+
+        assertThatThrownBy(() -> l.updateDetails(details("Changed"))).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> l.changeListingStatus(LivestockListingStatus.SOLD)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(l::onPhotosChanged).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> l.approve(ADMIN, NOW)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> l.reject(ADMIN, "valid reason", NOW)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(l::resubmit).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> l.softDelete(NOW)).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void invalidModerationTransitionsAreRejected() {
+        LivestockListing pending = newListing();
+        assertThatThrownBy(pending::resubmit).isInstanceOf(BusinessException.class);
+
+        LivestockListing rejected = newListing();
+        rejected.reject(ADMIN, "valid reason", NOW);
+        assertThatThrownBy(() -> rejected.reject(ADMIN, "another reason", NOW))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> rejected.approve(ADMIN, NOW)).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void approveRequiresReviewer() {
+        LivestockListing l = newListing();
+        assertThatThrownBy(() -> l.approve(null, NOW)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> l.reject(null, "valid reason", NOW)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void rejectedPhotoChangeKeepsRejectedUntilResubmit() {
+        LivestockListing l = newListing();
+        l.reject(ADMIN, "photo missing", NOW);
+        l.onPhotosChanged();
+        assertThat(l.getModerationStatus()).isEqualTo(ApprovalStatus.REJECTED);
+        assertThat(l.getRejectionReason()).isEqualTo("photo missing");
+    }
+
+    @Test
+    void ownerBlockedStateCanBeToggled() {
+        LivestockListing l = newListing();
+        l.approve(ADMIN, NOW);
+        l.markOwnerBlocked();
+        assertThat(l.isOwnerBlocked()).isTrue();
+        assertThat(l.isPubliclyVisible()).isFalse();
+        l.markOwnerUnblocked();
+        assertThat(l.isOwnerBlocked()).isFalse();
+        assertThat(l.isPubliclyVisible()).isTrue();
+    }
+
+    @Test
+    void priceScaleDifferenceIsNotASensitiveChange() {
+        LivestockListing l = newListing();
+        l.approve(ADMIN, NOW);
+        LivestockListingDetails samePriceDifferentScale = new LivestockListingDetails(
+                "Qoramol sotiladi", "Tavsif", LivestockType.CATTLE, "Holstein", LivestockGender.FEMALE,
+                24, null, 1, new BigDecimal("1000000.0"), "UZS", REGION, DISTRICT,
+                "12 Navoi street", "+998901234567");
+        l.updateDetails(samePriceDifferentScale);
+        assertThat(l.getModerationStatus()).isEqualTo(ApprovalStatus.APPROVED);
+    }
+
     // helpers
     private static LivestockListing newListing() {
         return LivestockListing.create(OWNER, baseDetails());

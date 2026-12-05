@@ -1,3 +1,5 @@
+import { SETTINGS_MESSAGES, type SettingsMessages } from './settingsMessages';
+
 export type Language = 'uz' | 'ru' | 'en';
 
 export interface LanguageOption {
@@ -147,16 +149,47 @@ export interface MetaMessages {
   description: string;
 }
 
+export interface AuthMessages {
+  loginTitle: string;
+  loginDescription: string;
+  registerTitle: string;
+  registerDescription: string;
+  heroBadge: string;
+  heroHeadline: string;
+  heroDescription: string;
+  serviceVeterinarians: string;
+  servicePharmacies: string;
+  serviceMarketplace: string;
+  securityText: string;
+  tabsKirish: string;
+  tabsRegister: string;
+  phoneLabel: string;
+  passwordLabel: string;
+  firstNameLabel: string;
+  lastNameLabel: string;
+  emailLabel: string;
+  emailOptionalLabel: string;
+  confirmPasswordLabel: string;
+  loginButton: string;
+  registerButton: string;
+  loggingIn: string;
+  registering: string;
+  noAccount: string;
+  hasAccount: string;
+}
+
 export interface Messages {
   meta: MetaMessages;
   nav: NavMessages;
   actions: ActionMessages;
   hero: HeroMessages;
+  auth: AuthMessages;
   services: ServicesMessages;
   stats: StatsMessages;
   about: AboutMessages;
   landing: LandingMessages;
   footer: FooterMessages;
+  settings: SettingsMessages;
 }
 
 const uz: Messages = {
@@ -189,8 +222,36 @@ const uz: Messages = {
     accent: 'bitta platforma',
     description: 'Veterinar, dorixona va chorva e’lonlarini bir joyda toping!',
     primaryCta: 'Xizmatlarni ko‘rish',
-    secondaryCta: 'Qanday ishlaydi?',
+    secondaryCta: 'Chorva e’lonlarini ko‘rish',
     imageAlt: 'Yaylovda o‘tlab yurgan qoramol podasi',
+  },
+  auth: {
+    loginTitle: 'Xush kelibsiz!',
+    loginDescription: 'Hisobingizga kiring va davom eting',
+    registerTitle: 'VetConnect bilan birga bo‘ling!',
+    registerDescription: 'Ro‘yxatdan o‘ting va platforma imkoniyatlaridan foydalaning.',
+    heroBadge: 'VetConnect',
+    heroHeadline: 'Chorva hayvonlari uchun ishonchli raqamli hamkor',
+    heroDescription: 'Veterinarlar, dorixonalar va chorva e’lonlari bir platformada. Chorva hayvoningiz salomatligi va farovonligi uchun eng yaxshi yechim.',
+    serviceVeterinarians: 'Malakali veterinarlar',
+    servicePharmacies: 'Sifatli dorixonalar',
+    serviceMarketplace: 'Chorva bozori',
+    securityText: 'Ma’lumotlaringiz xavfsiz va himoyalangan',
+    tabsKirish: 'Kirish',
+    tabsRegister: 'Ro‘yxatdan o‘tish',
+    phoneLabel: 'Telefon raqami',
+    passwordLabel: 'Parol',
+    firstNameLabel: 'Ism',
+    lastNameLabel: 'Familiya',
+    emailLabel: 'Elektron pochta',
+    emailOptionalLabel: 'Elektron pochta (ixtiyoriy)',
+    confirmPasswordLabel: 'Parolni tasdiqlash',
+    loginButton: 'Kirish',
+    registerButton: 'Ro‘yxatdan o‘tish',
+    loggingIn: 'Kirilmoqda...',
+    registering: 'Ro‘yxatdan o‘tilmoqda...',
+    noAccount: 'Hisobingiz yo‘qmi?',
+    hasAccount: 'Hisobingiz bormi?',
   },
   services: {
     ariaLabel: 'Asosiy xizmatlar',
@@ -333,6 +394,7 @@ const uz: Messages = {
     youtube: 'YouTube',
     instagram: 'Instagram',
   },
+  settings: SETTINGS_MESSAGES.uz,
 };
 
 const ru: Messages = {
@@ -365,8 +427,36 @@ const ru: Messages = {
     accent: 'для животноводства',
     description: 'Ветеринары, аптеки и объявления о скоте — всё в одном месте!',
     primaryCta: 'Смотреть услуги',
-    secondaryCta: 'Как это работает?',
+    secondaryCta: 'Смотреть объявления скота',
     imageAlt: 'Стадо крупного рогатого скота на пастбище',
+  },
+  auth: {
+    loginTitle: 'Добро пожаловать!',
+    loginDescription: 'Войдите в свой аккаунт, чтобы продолжить',
+    registerTitle: 'Присоединяйтесь к VetConnect!',
+    registerDescription: 'Зарегистрируйтесь и пользуйтесь возможностями платформы.',
+    heroBadge: 'VetConnect',
+    heroHeadline: 'Надежный цифровой партнер для вашего скота',
+    heroDescription: 'Ветеринары, аптеки и объявления о скоте на одной платформе. Лучшее решение для здоровья и благополучия вашего скота.',
+    serviceVeterinarians: 'Квалифицированные ветеринары',
+    servicePharmacies: 'Качественные аптеки',
+    serviceMarketplace: 'Рынок скота',
+    securityText: 'Ваши данные в безопасности и под защитой',
+      tabsKirish: 'Вход',
+      tabsRegister: 'Регистрация',
+      phoneLabel: 'Номер телефона',
+    passwordLabel: 'Пароль',
+    firstNameLabel: 'Имя',
+    lastNameLabel: 'Фамилия',
+    emailLabel: 'Электронная почта',
+    emailOptionalLabel: 'Электронная почта (необязательно)',
+    confirmPasswordLabel: 'Подтвердите пароль',
+    loginButton: 'Войти',
+    registerButton: 'Регистрация',
+    loggingIn: 'Вход...',
+    registering: 'Регистрация...',
+    noAccount: 'Нет аккаунта?',
+    hasAccount: 'Уже есть аккаунт?',
   },
   services: {
     ariaLabel: 'Основные услуги',
@@ -505,6 +595,7 @@ const ru: Messages = {
     youtube: 'YouTube',
     instagram: 'Instagram',
   },
+  settings: SETTINGS_MESSAGES.ru,
 };
 
 const en: Messages = {
@@ -537,8 +628,36 @@ const en: Messages = {
     accent: 'for livestock',
     description: 'Find veterinarians, pharmacies and livestock listings in one place!',
     primaryCta: 'Explore services',
-    secondaryCta: 'How does it work?',
+    secondaryCta: 'Browse livestock listings',
     imageAlt: 'Herd of cattle grazing in a pasture',
+  },
+  auth: {
+    loginTitle: 'Welcome back!',
+    loginDescription: 'Log in to your account to continue',
+    registerTitle: 'Join VetConnect!',
+    registerDescription: 'Sign up and start using the platform features.',
+    heroBadge: 'VetConnect',
+    heroHeadline: 'Reliable digital partner for your livestock',
+    heroDescription: 'Veterinarians, pharmacies and livestock listings all in one platform. The best solution for your livestock health and well-being.',
+    serviceVeterinarians: 'Qualified veterinarians',
+    servicePharmacies: 'Quality pharmacies',
+    serviceMarketplace: 'Livestock marketplace',
+    securityText: 'Your data is safe and protected',
+      tabsKirish: 'Log in',
+      tabsRegister: 'Sign up',
+      phoneLabel: 'Phone number',
+    passwordLabel: 'Password',
+    firstNameLabel: 'First name',
+    lastNameLabel: 'Last name',
+    emailLabel: 'Email address',
+    emailOptionalLabel: 'Email address (optional)',
+    confirmPasswordLabel: 'Confirm password',
+    loginButton: 'Log in',
+    registerButton: 'Sign up',
+    loggingIn: 'Logging in...',
+    registering: 'Registering...',
+    noAccount: 'Don\'t have an account?',
+    hasAccount: 'Already have an account?',
   },
   services: {
     ariaLabel: 'Core services',
@@ -678,6 +797,7 @@ const en: Messages = {
     youtube: 'YouTube',
     instagram: 'Instagram',
   },
+  settings: SETTINGS_MESSAGES.en,
 };
 
 export const MESSAGES: Record<Language, Messages> = {

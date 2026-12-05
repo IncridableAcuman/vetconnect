@@ -30,19 +30,23 @@ public record LivestockListingDetails(
     public static final int MIN_REJECTION_REASON_LENGTH = 3;
     public static final int MAX_QUANTITY = 10000;
     public static final int MAX_AGE_MONTHS = 600;
+    public static final int MAX_TITLE_LENGTH = 160;
+    public static final int MAX_BREED_LENGTH = 100;
+    public static final int MAX_ADDRESS_LENGTH = 255;
+    public static final int MAX_CONTACT_PHONE_LENGTH = 32;
     public static final BigDecimal MAX_PRICE = new BigDecimal("9999999999999.99");
     public static final String CURRENCY_UZS = "UZS";
 
     public LivestockListingDetails {
-        title = requireText(title, "title");
-        description = requireText(description, "description");
+        title = requireText(title, "title", MAX_TITLE_LENGTH);
+        description = requireText(description, "description", null);
         if (livestockType == null) {
             throw LivestockErrors.invalidDetails("livestockType is required");
         }
         if (gender == null) {
             throw LivestockErrors.invalidDetails("gender is required");
         }
-        breed = blankToNull(breed);
+        breed = maxLength(blankToNull(breed), "breed", MAX_BREED_LENGTH);
         if (ageInMonths != null && (ageInMonths < 0 || ageInMonths > MAX_AGE_MONTHS)) {
             throw LivestockErrors.invalidDetails(
                     "ageInMonths must be between 0 and " + MAX_AGE_MONTHS);
@@ -66,15 +70,24 @@ public record LivestockListingDetails(
         if (districtId == null) {
             throw LivestockErrors.invalidLocation("districtId is required");
         }
-        address = blankToNull(address);
-        contactPhone = requireText(contactPhone, "contactPhone");
+        address = maxLength(blankToNull(address), "address", MAX_ADDRESS_LENGTH);
+        contactPhone = requireText(contactPhone, "contactPhone", MAX_CONTACT_PHONE_LENGTH);
     }
 
-    private static String requireText(String value, String field) {
+    private static String requireText(String value, String field, Integer maxLength) {
         if (value == null || value.isBlank()) {
             throw LivestockErrors.invalidDetails(field + " is required");
         }
-        return value.trim();
+        String trimmed = value.trim();
+        return maxLength == null ? trimmed : maxLength(trimmed, field, maxLength);
+    }
+
+    private static String maxLength(String value, String field, int maxLength) {
+        if (value != null && value.length() > maxLength) {
+            throw LivestockErrors.invalidDetails(
+                    field + " must be at most " + maxLength + " characters");
+        }
+        return value;
     }
 
     private static String blankToNull(String value) {

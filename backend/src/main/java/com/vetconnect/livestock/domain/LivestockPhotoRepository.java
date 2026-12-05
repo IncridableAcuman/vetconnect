@@ -23,4 +23,9 @@ public interface LivestockPhotoRepository {
     void delete(LivestockPhoto photo);
 
     void deleteByListingId(UUID listingId);
+
+    /** All storage keys currently referenced by valid photo records. */
+    default java.util.Set<String> findAllStorageKeys() {
+        return java.util.Collections.emptySet();
+    }
 }

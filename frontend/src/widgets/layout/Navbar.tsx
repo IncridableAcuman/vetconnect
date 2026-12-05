@@ -15,6 +15,7 @@ import { LogoutButton } from '@/features/auth-logout/ui/LogoutButton';
 import { LANGUAGES, useI18n } from '@/shared/i18n';
 import { cn } from '@/shared/lib/cn';
 import { env } from '@/shared/lib/env';
+import { scrollToSection, scrollToTop } from '@/shared/lib/scroll';
 import { BrandMark } from '@/shared/ui/brand-mark';
 import { Button } from '@/shared/ui/button';
 
@@ -172,21 +173,31 @@ export function Navbar() {
     setMobileOpen(false);
 
     if (pathname !== '/') {
+      // Let the router navigate to `/#section`; HomePage scrolls after mount.
       return;
     }
 
     event.preventDefault();
 
     if (!target) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollToTop();
       navigate('/', { replace: true });
       return;
     }
 
-    document
-      .getElementById(target)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    scrollToSection(target);
     navigate(`/#${target}`, { replace: true });
+  };
+
+  /** The brand always returns to the landing page, scrolling to the top in place. */
+  const handleLogoClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    setMobileOpen(false);
+    if (pathname !== '/') {
+      return;
+    }
+    event.preventDefault();
+    scrollToTop();
+    navigate('/', { replace: true });
   };
 
   const isActive = (target: string) =>
@@ -222,6 +233,8 @@ export function Navbar() {
       <div className="container flex h-[72px] items-center justify-between gap-3">
         <Link
           to="/"
+          onClick={handleLogoClick}
+          aria-label={`${env.appName} — ${t.nav.home}`}
           className="flex items-center gap-2.5 rounded-md text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <BrandMark className="h-10 w-10 text-primary" />

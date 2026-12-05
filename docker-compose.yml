@@ -46,8 +46,11 @@ services:
       ADMIN_BOOTSTRAP_FIRST_NAME: ${ADMIN_BOOTSTRAP_FIRST_NAME:-}
       ADMIN_BOOTSTRAP_LAST_NAME: ${ADMIN_BOOTSTRAP_LAST_NAME:-}
       ADMIN_BOOTSTRAP_EMAIL: ${ADMIN_BOOTSTRAP_EMAIL:-}
+      LIVESTOCK_STORAGE_ROOT: ${LIVESTOCK_STORAGE_ROOT:-/var/lib/vetconnect/livestock-photos}
     ports:
       - "${SERVER_PORT:-8080}:8080"
+    volumes:
+      - livestock_photos:/var/lib/vetconnect/livestock-photos
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
       interval: 15s
@@ -77,3 +80,4 @@ services:
 
 volumes:
   postgres_data:
+  livestock_photos:

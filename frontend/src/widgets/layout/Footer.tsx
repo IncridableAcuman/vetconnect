@@ -1,4 +1,4 @@
-import { Instagram, Send, Youtube } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useI18n } from '@/shared/i18n';
 import { env } from '@/shared/lib/env';
 import { BrandMark } from '@/shared/ui/brand-mark';
@@ -14,17 +14,11 @@ const FOOTER_LINKS: readonly { href: string; key: FooterKey }[] = [
   { href: '/#boglanish', key: 'contact' },
 ] as const;
 
-const SOCIAL_LINKS = [
-  { href: 'https://t.me', key: 'telegram', icon: Send },
-  { href: 'https://www.youtube.com', key: 'youtube', icon: Youtube },
-  { href: 'https://www.instagram.com', key: 'instagram', icon: Instagram },
-] as const;
-
 export function Footer() {
   const { t } = useI18n();
 
   return (
-    <footer id="boglanish" className="bg-forest text-white/75">
+    <footer className="bg-forest text-white/75">
       <div className="container">
         <div className="flex flex-col gap-8 py-8 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-3">
@@ -42,33 +36,15 @@ export function Footer() {
             className="flex flex-wrap gap-x-6 gap-y-2 text-sm"
           >
             {FOOTER_LINKS.map((link) => (
-              <a
+              <Link
                 key={link.key}
-                href={link.href}
-                className="relative transition-colors after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-white after:transition-transform after:duration-300 hover:text-white hover:after:scale-x-100"
+                to={link.href}
+                className="relative rounded-sm transition-colors after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-white after:transition-transform after:duration-300 hover:text-white hover:after:scale-x-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 {t.nav[link.key]}
-              </a>
+              </Link>
             ))}
           </nav>
-
-          <div className="flex items-center gap-4">
-            {SOCIAL_LINKS.map((social) => {
-              const Icon = social.icon;
-              return (
-                <a
-                  key={social.key}
-                  href={social.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={t.footer[social.key]}
-                  className="text-white transition-all duration-300 hover:-translate-y-0.5 hover:opacity-70"
-                >
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </a>
-              );
-            })}
-          </div>
         </div>
 
         <div className="flex flex-col gap-2 border-t border-white/10 py-4 text-xs text-white/60 sm:flex-row sm:items-center sm:justify-between">

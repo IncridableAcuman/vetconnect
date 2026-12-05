@@ -6,6 +6,7 @@ import { ApiClientError } from '@/shared/api/apiClient';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
+import { useI18n } from '@/shared/i18n';
 import { registerSchema, type RegisterFormValues } from '../model/registerSchema';
 
 interface RegisterFormProps {
@@ -14,7 +15,11 @@ interface RegisterFormProps {
 
 export function RegisterForm({ onSuccess }: RegisterFormProps) {
   const { register: registerUser } = useAuth();
+  const { t } = useI18n();
   const [formError, setFormError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
   const {
     register,
     handleSubmit,
@@ -64,7 +69,7 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="register-first-name">Ism</Label>
+          <Label htmlFor="register-first-name">{t.auth.firstNameLabel}</Label>
           <Input
             id="register-first-name"
             autoComplete="given-name"
@@ -79,7 +84,7 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="register-last-name">Familiya</Label>
+          <Label htmlFor="register-last-name">{t.auth.lastNameLabel}</Label>
           <Input
             id="register-last-name"
             autoComplete="family-name"
@@ -95,7 +100,7 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="register-phone">Telefon raqami</Label>
+        <Label htmlFor="register-phone">{t.auth.phoneLabel}</Label>
         <Input
           id="register-phone"
           type="tel"
@@ -112,7 +117,7 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="register-email">Elektron pochta (ixtiyoriy)</Label>
+        <Label htmlFor="register-email">{t.auth.emailOptionalLabel}</Label>
         <Input
           id="register-email"
           type="email"
@@ -129,14 +134,25 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="register-password">Parol</Label>
-          <Input
-            id="register-password"
-            type="password"
-            autoComplete="new-password"
-            aria-invalid={errors.password ? 'true' : 'false'}
-            {...register('password')}
-          />
+          <Label htmlFor="register-password">{t.auth.passwordLabel}</Label>
+          <div className="relative">
+            <Input
+              id="register-password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              aria-invalid={errors.password ? 'true' : 'false'}
+              {...register('password')}
+              className="pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? '🙈' : '👁️'}
+            </button>
+          </div>
           {errors.password ? (
             <p role="alert" className="text-sm text-destructive">
               {errors.password.message}
@@ -145,14 +161,25 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="register-confirm-password">Parolni tasdiqlash</Label>
-          <Input
-            id="register-confirm-password"
-            type="password"
-            autoComplete="new-password"
-            aria-invalid={errors.confirmPassword ? 'true' : 'false'}
-            {...register('confirmPassword')}
-          />
+          <Label htmlFor="register-confirm-password">{t.auth.confirmPasswordLabel}</Label>
+          <div className="relative">
+            <Input
+              id="register-confirm-password"
+              type={showConfirmPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              aria-invalid={errors.confirmPassword ? 'true' : 'false'}
+              {...register('confirmPassword')}
+              className="pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
+              aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+            >
+              {showConfirmPassword ? '🙈' : '👁️'}
+            </button>
+          </div>
           {errors.confirmPassword ? (
             <p role="alert" className="text-sm text-destructive">
               {errors.confirmPassword.message}
@@ -162,7 +189,7 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
       </div>
 
       <Button type="submit" className="w-full" disabled={isSubmitting}>
-        {isSubmitting ? 'Ro‘yxatdan o‘tilmoqda…' : 'Ro‘yxatdan o‘tish'}
+        {isSubmitting ? t.auth.registering : t.auth.registerButton}
       </Button>
     </form>
   );

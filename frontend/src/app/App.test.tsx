@@ -1,10 +1,49 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetAuthClientForTests } from '@/shared/api/apiClient';
 import { App } from './App';
 
+function ok<T>(data: T): Response {
+  return new Response(
+    JSON.stringify({
+      success: true,
+      data,
+      timestamp: new Date().toISOString(),
+      correlationId: 'app-test',
+    }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } },
+  );
+}
+
+function emptyPage() {
+  return {
+    items: [],
+    page: 0,
+    size: 3,
+    totalElements: 0,
+    totalPages: 0,
+    hasNext: false,
+    hasPrevious: false,
+  };
+}
+
+beforeEach(() => {
+  resetAuthClientForTests();
+  window.history.pushState({}, '', '/');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ok(emptyPage())),
+  );
+});
+
+afterEach(() => {
+  resetAuthClientForTests();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
 describe('App foundation', () => {
-  it('renders VetConnect landing page with brand, navigation, hero, and three service cards', () => {
-    window.history.pushState({}, '', '/');
+  it('renders VetConnect landing page with brand, navigation, hero and sections', () => {
     render(<App />);
 
     expect(screen.getAllByText('VetConnect').length).toBeGreaterThanOrEqual(1);
@@ -18,6 +57,9 @@ describe('App foundation', () => {
     expect(screen.getByRole('heading', { name: 'Veterinarlar' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Dorixonalar' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Chorva e’lonlari' })).toBeInTheDocument();
+
+    expect(screen.getByRole('heading', { name: 'VetConnect haqida' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Bog‘lanish' })).toBeInTheDocument();
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
   });
 

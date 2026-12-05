@@ -295,3 +295,39 @@ databaseChangeLog:
       rollback:
         - sql:
             sql: DROP TABLE livestock_listing_photos;
+
+  # Follow-up changeset: keeps the original 007 changesets immutable for
+  # Liquibase checksums while adding the ordering invariant and the type index.
+  - changeSet:
+      id: 007-livestock-photo-order-unique-and-public-type-index
+      author: vetconnect
+      changes:
+        # DEFERRABLE so the application's renumbering swaps stay legal inside a
+        # single transaction; uniqueness is still enforced at commit.
+        - sql:
+            sql: >
+              ALTER TABLE livestock_listing_photos
+              ADD CONSTRAINT uq_livestock_listing_photos_listing_order
+              UNIQUE (listing_id, display_order) DEFERRABLE INITIALLY DEFERRED;
+        # The unique constraint's index replaces this non-unique index.
+        - sql:
+            sql: DROP INDEX IF EXISTS idx_livestock_listing_photos_listing_order;
+        # Supports animal-type-only public filtering (the composite public search
+        # index starts with region/district and cannot serve that query shape).
+        - sql:
+            sql: >
+              CREATE INDEX idx_livestock_public_type
+              ON livestock_listings (livestock_type, created_at DESC)
+              WHERE moderation_status = 'APPROVED' AND listing_status = 'ACTIVE'
+                AND is_owner_blocked = FALSE AND deleted_at IS NULL;
+      rollback:
+        - sql:
+            sql: DROP INDEX IF EXISTS idx_livestock_public_type;
+        - sql:
+            sql: >
+              CREATE INDEX idx_livestock_listing_photos_listing_order
+              ON livestock_listing_photos (listing_id, display_order);
+        - sql:
+            sql: >
+              ALTER TABLE livestock_listing_photos
+              DROP CONSTRAINT IF EXISTS uq_livestock_listing_photos_listing_order;

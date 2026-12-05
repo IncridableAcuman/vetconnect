@@ -118,7 +118,7 @@ describe('authentication flows', () => {
     render(<App />);
 
     expect(
-      await screen.findByRole('heading', { name: 'Hisobingizga kiring' }),
+      await screen.findByRole('heading', { name: 'Xush kelibsiz!' }),
     ).toBeInTheDocument();
     expect(window.location.pathname).toBe('/login');
     expect(window.location.search).toContain('redirect=%2Fprofile');
@@ -156,7 +156,7 @@ describe('authentication flows', () => {
     fireEvent.change(screen.getByLabelText('Parol'), {
       target: { value: 'Password123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Kirish' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Kirish' })[1]!);
 
     expect(
       await screen.findByRole('heading', { name: 'Profil', level: 1 }),
@@ -176,7 +176,7 @@ describe('authentication flows', () => {
     window.history.pushState({}, '', '/login');
 
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Kirish' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Kirish' })[1]!);
 
     expect(
       await screen.findByText('Telefon raqami kiritilishi shart'),
@@ -211,7 +211,7 @@ describe('authentication flows', () => {
     fireEvent.change(screen.getByLabelText('Parolni tasdiqlash'), {
       target: { value: 'Password123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Ro‘yxatdan o‘tish' })); 
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ro‘yxatdan o‘tish' })[1]!); 
 
     expect(
       await screen.findByRole('heading', { name: 'Profil', level: 1 }),
@@ -246,7 +246,7 @@ describe('authentication flows', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /Chiqish/ })[0]!);
 
     expect(
-      await screen.findByRole('heading', { name: 'Hisobingizga kiring' }),
+      await screen.findByRole('heading', { name: 'Xush kelibsiz!' }),
     ).toBeInTheDocument();
     expect(getAccessToken()).toBeNull();
     expect(
@@ -308,7 +308,7 @@ describe('authentication flows', () => {
     render(<App />);
 
     expect(
-      await screen.findByRole('heading', { name: 'Hisobingizga kiring' }),
+      await screen.findByRole('heading', { name: 'Xush kelibsiz!' }),
     ).toBeInTheDocument();
     expect(
       requests.filter((request) => request.path === '/api/v1/auth/refresh'),

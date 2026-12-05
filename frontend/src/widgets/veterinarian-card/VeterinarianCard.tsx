@@ -12,15 +12,7 @@ export function VeterinarianCard({ veterinarian }: { veterinarian: Veterinarian 
   return (
     <Card className="group relative h-full transition-shadow duration-300 hover:border-primary/30 hover:shadow-[0_18px_40px_-28px_rgba(13,43,29,0.55)]">
       <CardContent className="flex h-full flex-col gap-2 p-5 pt-5">
-        <h3 className="text-lg font-semibold leading-tight">
-          {/* Stretched link: the whole card opens the public profile. */}
-          <Link
-            to={`/veterinarians/${veterinarian.id}`}
-            className="rounded-sm after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {fullName}
-          </Link>
-        </h3>
+        <h3 className="text-lg font-semibold leading-tight">{fullName}</h3>
         <p className="text-sm text-muted-foreground">{veterinarian.professionalTitle}</p>
         <p className="flex items-start gap-1.5 text-sm">
           <Stethoscope className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
@@ -47,7 +39,12 @@ export function VeterinarianCard({ veterinarian }: { veterinarian: Veterinarian 
             {veterinarian.phone}
           </a>
         </p>
-        <span className="mt-auto pt-2 text-sm font-medium text-primary">Batafsil</span>
+        <Link
+          to={`/veterinarians/${veterinarian.id}`}
+          className="mt-auto inline-flex w-fit items-center pt-2 text-sm font-medium text-primary after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Batafsil
+        </Link>
       </CardContent>
     </Card>
   );

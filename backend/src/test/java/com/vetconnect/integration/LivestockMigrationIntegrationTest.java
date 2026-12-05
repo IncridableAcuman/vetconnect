@@ -84,6 +84,35 @@ class LivestockMigrationIntegrationTest extends AbstractPostgresIntegrationTest 
     }
 
     @Test
+    void photoUniquenessAndPublicTypeIndexAreEnforced() {
+        Integer storageKeyUnique = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*) FROM pg_constraint
+                WHERE conname='uq_livestock_listing_photos_storage_key' AND contype='u'
+                """, Integer.class);
+        assertThat(storageKeyUnique).isEqualTo(1);
+
+        Integer orderUnique = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*) FROM pg_constraint
+                WHERE conname='uq_livestock_listing_photos_listing_order'
+                  AND contype='u' AND condeferrable AND condeferred
+                """, Integer.class);
+        assertThat(orderUnique).isEqualTo(1);
+
+        Integer typeIndex = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM pg_indexes WHERE indexname='idx_livestock_public_type'",
+                Integer.class);
+        assertThat(typeIndex).isEqualTo(1);
+
+        // The deferrable unique constraint's index replaces the old non-unique one.
+        Integer oldOrderIndex = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM pg_indexes WHERE indexname='idx_livestock_listing_photos_listing_order'",
+                Integer.class);
+        assertThat(oldOrderIndex).isZero();
+    }
+
+    @Test
     void moderationDefaultsPendingAndListingActive() {
         String mod = jdbcTemplate.queryForObject(
                 "SELECT column_default FROM information_schema.columns WHERE table_name='livestock_listings' AND column_name='moderation_status'", String.class);

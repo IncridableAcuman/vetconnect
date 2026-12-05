@@ -3,6 +3,7 @@ package com.vetconnect.livestock.infrastructure.persistence;
 import com.vetconnect.livestock.domain.LivestockPhoto;
 import com.vetconnect.livestock.domain.LivestockPhotoRepository;
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -44,5 +45,10 @@ class LivestockPhotoRepositoryAdapter implements LivestockPhotoRepository {
     @Override
     public void deleteByListingId(UUID listingId) {
         repository.deleteByListingId(listingId);
+    }
+
+    @Override
+    public Set<String> findAllStorageKeys() {
+        return new java.util.HashSet<>(repository.findAllStorageKeysRaw());
     }
 }
