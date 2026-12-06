@@ -41,6 +41,17 @@ removal of existing module admin endpoints.
 | D7 | Historical moderation events must not be fabricated. Clearly distinguish unavailable historical records from newly recorded audit events. | The audit table does not exist yet; pre-M06 reviews cannot be reconstructed reliably. | The Activity Log states "only actions recorded from M06 onward"; no backfill, no seed rows. |
 | D8 | Audit metadata must exclude passwords, tokens, secrets and unnecessary personal information. | The audit is admin-visible and long-lived; it must not become a secondary credential store. | `metadata` allowlist (§6.3); actor/target are UUIDs; reasons are admin text; no phone/email/password/token copies. |
 
+### 2.1 M06.0 product-owner decisions (implementation kickoff)
+
+| # | Decision | Rationale | Consequence |
+| :--- | :--- | :--- | :--- |
+| D9 | `/admin/settings` is removed from the sidebar for the whole MVP. | It is not implemented and must not look like a working feature. | Remove/disable the link in the admin shell when M06.1 lands (the shell is owned by the concurrent session). |
+| D10 | Blocking or demoting an `ADMIN` account is not part of the normal moderation workflow; it is a separately controlled operational procedure. | Protects operators from admin-vs-admin lockout and keeps the audit trail meaningful. | The admin user API rejects admin targets; deprovisioning is documented as out-of-band (DB/bootstrap). |
+| D11 | Unified moderation pages are a permanent part of the Admin UX. | One navigation and one review experience across veterinary, pharmacy and livestock. | Per-module pages may be migrated into the unified surface; per-module API contracts stay. |
+| D12 | `moderation_actions.metadata` JSONB is retained, but only with allowlisted fields. | Useful context for audits without storing secrets or PII. | `AuditMetadata` allowlist (`previousStatus`, `newStatus`, `roles`, `applicationId`) + value validation. |
+| D13 | Provider application detail stays in the Identity module. | The application aggregate and applicant data are owned by Identity. | `GET /api/v1/admin/identity/provider-applications/{id}`; no duplicate moderation endpoint. |
+| D14 | CSV export is out of MVP scope. | No requirement, and it would widen the data-exposure surface. | Activity log is screen/pagination only. |
+
 ---
 
 ## 3. Current-state audit (verified in the repository)
@@ -677,26 +688,47 @@ proposals are intentionally not added to the file until accepted.
 
 ## 14. Open questions
 
-1. Should `/admin/settings` be removed permanently or replaced by a real page
-   in a later milestone? (D4 requires at least removal/unavailable marking now.)
-2. Is an admin deprovisioning workflow (role removal) required in M06 given D1?
-   (Currently out of band.)
-3. Should the unified moderation page eventually replace the three per-module
-   pages, or coexist permanently?
-4. Is `metadata JSONB` approved, or should M06 ship with `reason` only?
-5. Should provider-application review be re-exposed under
-   `/admin/moderation/...` for a uniform admin API, or remain under
-   `/admin/identity/...`? (Plan preserves the existing path.)
-6. Is CSV export of the activity log required later? (Not planned.)
+All questions from the first review are resolved by the PO decisions D9–D14:
+
+1. `/admin/settings` → removed from the sidebar for the MVP (D9).
+2. Admin deprovisioning → separately controlled operational procedure (D10).
+3. Unified moderation pages → permanent Admin UX (D11).
+4. `metadata JSONB` → retained with the allowlist (D12).
+5. Provider application detail → stays in Identity (D13).
+6. CSV export → out of MVP (D14).
+
+New questions for M06.1+:
+7. Which existing per-module pages are migrated into the unified surface first, and are the old routes redirected or kept as aliases?
+8. Does the dashboard need per-module "approved" counts, or only totals + pending?
 
 ---
 
 ## 15. Status
 
-**READY WITH LIMITATIONS** for M06.0.
+**M06.0 IMPLEMENTED (foundation & audit); M06.1 not started.**
 
-- Planning review complete; product decisions D1–D8 documented; security,
+- Planning review complete; product decisions D1–D14 documented; security,
   database, API and frontend designs reviewed.
-- Limitations: open questions in §14; the concurrent admin shell may still
-  change; ADR proposals await acceptance.
-- Next step: PO approval of this review, then M06.0 implementation.
+- M06.0 delivers the audit foundation only: `moderation_actions` migration
+  `008`, append-only trigger, framework-free Moderation domain, shared
+  `AdminAuditPort`, application audit service, persistence adapter, and tests.
+- No dashboard/user-management/provider-detail/unified-moderation/activity-log
+  API or frontend page was implemented (M06.1–M06.5).
+- Known limitation: another agent session was editing the same M06.0 files
+  during implementation; the combined state was reconciled and preserved, and
+  the full backend suite was re-run.
+
+### 15.1 M06.0 implementation record
+
+| Item | Detail |
+| :--- | :--- |
+| Migration | `008-create-moderation-actions.yaml` appended to `db.changelog-master.yaml`; additive, rollback drops trigger/table/function |
+| Table | `moderation_actions` (UUID PK, `moderator_id` FK `ON DELETE RESTRICT`, polymorphic `target_id` without FK, `target_type`, `action_type`, `reason`, `metadata JSONB`, `created_at`; no `updated_at`) |
+| Constraints | 4 CHECKs (target type incl. `PROVIDER_APPLICATION`, action type, reason required for `REJECT`/`BLOCK_USER`, metadata object) |
+| Indexes | target, moderator, created_at (all DESC where applicable) |
+| Domain | `ModerationAction` (pure Java), `AuditMetadata` allowlist, `ModerationActionRepository` (no update/delete) |
+| Shared contract | `AdminAuditPort`, `AdminAuditEvent`, `AdminAuditAction`, `AdminAuditTargetType` in `shared/audit` |
+| Application | `ModerationAuditService` (`@Transactional(MANDATORY)`), `ModerationActionQueryService` |
+| Persistence | `ModerationActionJpaEntity` (`@Immutable`), Spring Data repository, adapter using `EntityManager.persist` only |
+| Pilot wiring | `ProviderApplicationService.approve/reject` records one audit row in the same transaction |
+| Tests | domain/service unit tests; PostgreSQL integration for JSONB persistence, principal-derived actor, required transaction, commit/rollback, UPDATE/DELETE trigger rejection, FK behavior; migration structure; Liquibase up → rollback(1) → re-apply |

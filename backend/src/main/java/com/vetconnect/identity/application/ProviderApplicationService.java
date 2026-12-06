@@ -11,9 +11,14 @@ import com.vetconnect.identity.domain.User;
 import com.vetconnect.identity.domain.UserRepository;
 import com.vetconnect.identity.domain.exception.IdentityErrors;
 import com.vetconnect.shared.api.PageResponse;
+import com.vetconnect.shared.audit.AdminAuditAction;
+import com.vetconnect.shared.audit.AdminAuditEvent;
+import com.vetconnect.shared.audit.AdminAuditPort;
+import com.vetconnect.shared.audit.AdminAuditTargetType;
 import com.vetconnect.shared.exception.ResourceNotFoundException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,15 +33,18 @@ public class ProviderApplicationService {
     private final ProviderApplicationRepository providerApplicationRepository;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final AdminAuditPort adminAuditPort;
 
     public ProviderApplicationService(
             ProviderApplicationRepository providerApplicationRepository,
             UserRepository userRepository,
-            RoleRepository roleRepository
+            RoleRepository roleRepository,
+            AdminAuditPort adminAuditPort
     ) {
         this.providerApplicationRepository = providerApplicationRepository;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
+        this.adminAuditPort = adminAuditPort;
     }
 
     @Transactional
@@ -114,7 +122,19 @@ public class ProviderApplicationService {
             userRepository.save(applicant);
         }
 
-        return toResponse(providerApplicationRepository.save(application));
+        ProviderApplication saved = providerApplicationRepository.save(application);
+        adminAuditPort.record(new AdminAuditEvent(
+                reviewerId,
+                AdminAuditTargetType.PROVIDER_APPLICATION,
+                saved.getId(),
+                AdminAuditAction.APPROVE,
+                null,
+                Map.of(
+                        "previousStatus", "PENDING",
+                        "newStatus", saved.getStatus().name()
+                )
+        ));
+        return toResponse(saved);
     }
 
     @Transactional
@@ -125,7 +145,19 @@ public class ProviderApplicationService {
     ) {
         ProviderApplication application = loadApplication(applicationId);
         application.reject(reviewerId, reason, Instant.now());
-        return toResponse(providerApplicationRepository.save(application));
+        ProviderApplication saved = providerApplicationRepository.save(application);
+        adminAuditPort.record(new AdminAuditEvent(
+                reviewerId,
+                AdminAuditTargetType.PROVIDER_APPLICATION,
+                saved.getId(),
+                AdminAuditAction.REJECT,
+                saved.getRejectionReason(),
+                Map.of(
+                        "previousStatus", "PENDING",
+                        "newStatus", saved.getStatus().name()
+                )
+        ));
+        return toResponse(saved);
     }
 
     private ProviderApplication loadApplication(UUID applicationId) {

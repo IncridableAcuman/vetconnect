@@ -29,13 +29,23 @@ public record ModerationAction(
         Objects.requireNonNull(createdAt, "createdAt");
         metadata = metadata == null ? Map.of() : Map.copyOf(metadata);
         if (reason != null) reason = reason.trim();
+        if (reason != null && reason.isEmpty()) reason = null;
+        boolean reasonRequired = actionType == AdminAuditAction.REJECT
+                || actionType == AdminAuditAction.BLOCK_USER;
+        if (reasonRequired && (reason == null || reason.length() < 3)) {
+            throw new IllegalArgumentException(
+                    "A reason of at least 3 characters is required for " + actionType);
+        }
+        if (reason != null && reason.length() > 2000) {
+            throw new IllegalArgumentException("Reason must be at most 2000 characters");
+        }
     }
 
     public static ModerationAction record(UUID actorId, AdminAuditTargetType targetType, UUID targetId,
                                           AdminAuditAction actionType, String reason,
                                           Map<String, String> metadata, Instant createdAt) {
-        AuditMetadata.validate(metadata);
-        return new ModerationAction(UUID.randomUUID(), actorId, targetType, targetId, actionType, reason, metadata, createdAt);
+        Map<String, String> validatedMetadata = AuditMetadata.validate(metadata);
+        return new ModerationAction(UUID.randomUUID(), actorId, targetType, targetId, actionType, reason, validatedMetadata, createdAt);
     }
 
     public UUID getId() { return id; }

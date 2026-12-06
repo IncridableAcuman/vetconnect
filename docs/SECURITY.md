@@ -296,6 +296,15 @@ The first `ADMIN` is created by `AdminBootstrapRunner`, never by an API call:
 
 
 
+### M06 Audit Foundation (M06.0 implemented)
+
+- `moderation_actions` is append-only: `AdminAuditPort` is the only write contract, the repository exposes no update/delete, and a PostgreSQL trigger rejects `UPDATE`/`DELETE`.
+- The actor comes from the authenticated principal (`CurrentUserProvider`), never from the client.
+- Metadata is allowlist-validated (`previousStatus`, `newStatus`, `roles`, `applicationId`) and rejects credential/token/secret/contact-like values.
+- Audit rows are written with `@Transactional(MANDATORY)` inside the moderated operation's transaction, so they commit or roll back together.
+- `moderator_id` is `ON DELETE RESTRICT`; `target_id` is polymorphic with no FK so audit survives target deletion.
+- Admin management APIs (user block/unblock, unified moderation, activity log) remain **planned** for M06.1–M06.5.
+
 ## 6. Resource Ownership Validation
 
 

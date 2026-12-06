@@ -352,7 +352,7 @@ erDiagram
 
 ### 4.6 Moderation Module Tables
 
-> **Status: PLANNED (M06) — the `moderation_actions` table does not exist yet.**
+> **Status: M06.0 IMPLEMENTED (Liquibase `008-create-moderation-actions.yaml`).**
 > The reviewed design (constraints, metadata allowlist, append-only trigger,
 > FK deletion behavior) is in `docs/M06_ADMIN_MANAGEMENT_PLAN.md` §6. Summary:
 

@@ -103,7 +103,7 @@ flowchart LR
   - Unified moderation UX across veterinary/pharmacy/livestock while preserving each module's existing API contract.
   - Admin activity log with filters and pagination.
 - **Sub-milestones:**
-  - **M06.0** Moderation foundation & admin audit (DB `008`, aggregate, shared audit port, trigger).
+  - **M06.0** Moderation foundation & admin audit (DB `008`, aggregate, shared audit port, trigger). *(implemented)*
   - **M06.1** Admin dashboard statistics (+ recent activity).
   - **M06.2** User management (list/detail/block/unblock, audit).
   - **M06.3** Provider applications (detail endpoint, admin UI, audit).
