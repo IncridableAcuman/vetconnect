@@ -363,7 +363,281 @@ class LivestockApiIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(resp.getStatusCode().value()).isEqualTo(413);
     }
 
+    @Test
+    void ownerSoftDeleteHidesListingAndBlocksFurtherOwnerOperations() {
+        Auth owner = register("USER");
+        Auth other = register("USER");
+        Auth admin = register("ADMIN");
+        String id = createListing(owner, body(uniqueTitle("delete-me")));
+        restTemplate.exchange("/api/v1/admin/livestock/" + id + "/approve", HttpMethod.POST,
+                new HttpEntity<>(auth(admin.token)), Map.class);
+        assertThat(restTemplate.getForEntity("/api/v1/livestock/" + id, Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+
+        // guest cannot use the owner delete endpoint
+        assertThat(restTemplate.exchange("/api/v1/my/livestock/" + id, HttpMethod.DELETE,
+                new HttpEntity<>(json()), Map.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        // a pure ADMIN (no USER/PROVIDER role) is denied by the owner endpoint guard
+        jdbcTemplate.update("DELETE FROM user_roles WHERE user_id = ? AND role_id IN (SELECT id FROM roles WHERE name = 'USER')",
+                admin.userId);
+        String adminPhone = jdbcTemplate.queryForObject(
+                "SELECT phone_number FROM users WHERE id = ?", String.class, admin.userId);
+        String pureAdminToken = (String) data(restTemplate.exchange("/api/v1/auth/login", HttpMethod.POST,
+                new HttpEntity<>(Map.of("phoneNumber", adminPhone, "password", PASSWORD), json()), Map.class))
+                .get("accessToken");
+        assertThat(restTemplate.exchange("/api/v1/my/livestock/" + id, HttpMethod.DELETE,
+                new HttpEntity<>(auth(pureAdminToken)), Map.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        // another owner gets the standard 404 and the listing stays public
+        assertThat(restTemplate.exchange("/api/v1/my/livestock/" + id, HttpMethod.DELETE,
+                new HttpEntity<>(auth(other.token)), Map.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(restTemplate.getForEntity("/api/v1/livestock/" + id, Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+
+        // owner soft-deletes
+        ResponseEntity<Void> deleted = restTemplate.exchange("/api/v1/my/livestock/" + id, HttpMethod.DELETE,
+                new HttpEntity<>(auth(owner.token)), Void.class);
+        assertThat(deleted.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT deleted_at IS NOT NULL FROM livestock_listings WHERE id = ?", Boolean.class, UUID.fromString(id)))
+                .isTrue();
+
+        // deleted listings are gone publicly, from owner views, and immutable
+        assertThat(restTemplate.getForEntity("/api/v1/livestock/" + id, Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(restTemplate.exchange("/api/v1/my/livestock/" + id, HttpMethod.GET,
+                new HttpEntity<>(auth(owner.token)), Map.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        ResponseEntity<Map> mine = restTemplate.exchange("/api/v1/my/livestock?size=50", HttpMethod.GET,
+                new HttpEntity<>(auth(owner.token)), Map.class);
+        assertThat(extractIds(itemsOf(mine))).doesNotContain(id);
+        assertThat(restTemplate.exchange("/api/v1/my/livestock/" + id, HttpMethod.PUT,
+                new HttpEntity<>(body("edited after delete"), auth(owner.token)), Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(restTemplate.exchange("/api/v1/my/livestock/" + id + "/status", HttpMethod.PATCH,
+                new HttpEntity<>(Map.of("listingStatus", "SOLD"), auth(owner.token)), Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(restTemplate.exchange("/api/v1/my/livestock/" + id + "/resubmit", HttpMethod.POST,
+                new HttpEntity<>(auth(owner.token)), Map.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(restTemplate.exchange("/api/v1/my/livestock/" + id, HttpMethod.DELETE,
+                new HttpEntity<>(auth(owner.token)), Map.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        // and admin moderation can no longer load it
+        assertThat(restTemplate.exchange("/api/v1/admin/livestock/" + id, HttpMethod.GET,
+                new HttpEntity<>(auth(pureAdminToken)), Map.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void invalidLifecycleTransitionsAreRejected() {
+        Auth owner = register("USER");
+        Auth admin = register("ADMIN");
+        String id = createListing(owner, body(uniqueTitle("transitions")));
+
+        // resubmit is only valid from REJECTED
+        assertThat(restTemplate.exchange("/api/v1/my/livestock/" + id + "/resubmit", HttpMethod.POST,
+                new HttpEntity<>(auth(owner.token)), Map.class).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+
+        restTemplate.exchange("/api/v1/admin/livestock/" + id + "/approve", HttpMethod.POST,
+                new HttpEntity<>(auth(admin.token)), Map.class);
+        // approve is only valid from PENDING
+        assertThat(restTemplate.exchange("/api/v1/admin/livestock/" + id + "/approve", HttpMethod.POST,
+                new HttpEntity<>(auth(admin.token)), Map.class).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+
+        restTemplate.exchange("/api/v1/admin/livestock/" + id + "/reject", HttpMethod.POST,
+                new HttpEntity<>(Map.of("reason", "not acceptable"), auth(admin.token)), Map.class);
+        // reject is not valid from REJECTED; approve is not valid from REJECTED either
+        assertThat(restTemplate.exchange("/api/v1/admin/livestock/" + id + "/reject", HttpMethod.POST,
+                new HttpEntity<>(Map.of("reason", "still not acceptable"), auth(admin.token)), Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(restTemplate.exchange("/api/v1/admin/livestock/" + id + "/approve", HttpMethod.POST,
+                new HttpEntity<>(auth(admin.token)), Map.class).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    }
+
+    @Test
+    void publicPhotoRetrievalFollowsListingVisibility() {
+        Auth owner = register("USER");
+        Auth admin = register("ADMIN");
+
+        // approved + active -> public 200
+        String visible = createListing(owner, body(uniqueTitle("photo-visible")));
+        String visiblePhoto = uploadPhotoId(owner.token, visible);
+        approve(admin, visible);
+        ResponseEntity<byte[]> publicPhoto = restTemplate.exchange(
+                "/api/v1/livestock/" + visible + "/photos/" + visiblePhoto,
+                HttpMethod.GET, HttpEntity.EMPTY, byte[].class);
+        assertThat(publicPhoto.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(publicPhoto.getHeaders().getContentType()).isEqualTo(MediaType.IMAGE_PNG);
+        assertThat(publicPhoto.getBody()).isNotNull().isNotEmpty();
+
+        // pending -> 404 (but owner can still fetch own)
+        String pending = createListing(owner, body(uniqueTitle("photo-pending")));
+        String pendingPhoto = uploadPhotoId(owner.token, pending);
+        assertThat(getPhoto(pending, pendingPhoto, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(getPhoto(pending, pendingPhoto, owner.token).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        // rejected -> 404
+        String rejected = createListing(owner, body(uniqueTitle("photo-rejected")));
+        String rejectedPhoto = uploadPhotoId(owner.token, rejected);
+        restTemplate.exchange("/api/v1/admin/livestock/" + rejected + "/reject", HttpMethod.POST,
+                new HttpEntity<>(Map.of("reason", "not acceptable"), auth(admin.token)), Map.class);
+        assertThat(getPhoto(rejected, rejectedPhoto, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        // sold -> 404
+        String sold = createListing(owner, body(uniqueTitle("photo-sold")));
+        String soldPhoto = uploadPhotoId(owner.token, sold);
+        approve(admin, sold);
+        restTemplate.exchange("/api/v1/my/livestock/" + sold + "/status", HttpMethod.PATCH,
+                new HttpEntity<>(Map.of("listingStatus", "SOLD"), auth(owner.token)), Map.class);
+        assertThat(getPhoto(sold, soldPhoto, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        // inactive -> 404
+        String inactive = createListing(owner, body(uniqueTitle("photo-inactive")));
+        String inactivePhoto = uploadPhotoId(owner.token, inactive);
+        approve(admin, inactive);
+        restTemplate.exchange("/api/v1/my/livestock/" + inactive + "/status", HttpMethod.PATCH,
+                new HttpEntity<>(Map.of("listingStatus", "INACTIVE"), auth(owner.token)), Map.class);
+        assertThat(getPhoto(inactive, inactivePhoto, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        // soft-deleted listing -> 404
+        String deleted = createListing(owner, body(uniqueTitle("photo-deleted")));
+        String deletedPhoto = uploadPhotoId(owner.token, deleted);
+        approve(admin, deleted);
+        restTemplate.exchange("/api/v1/my/livestock/" + deleted, HttpMethod.DELETE,
+                new HttpEntity<>(auth(owner.token)), Void.class);
+        assertThat(getPhoto(deleted, deletedPhoto, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        // blocked owner -> 404
+        String blocked = createListing(owner, body(uniqueTitle("photo-blocked")));
+        String blockedPhoto = uploadPhotoId(owner.token, blocked);
+        approve(admin, blocked);
+        jdbcTemplate.update("UPDATE livestock_listings SET is_owner_blocked = TRUE WHERE id = ?",
+                UUID.fromString(blocked));
+        assertThat(getPhoto(blocked, blockedPhoto, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void ownerManagesPhotoDeleteReorderAndPrimary() {
+        Auth owner = register("USER");
+        Auth other = register("USER");
+        String id = createListing(owner, body(uniqueTitle("photo-manage")));
+        String first = uploadPhotoId(owner.token, id);
+        String second = uploadPhotoId(owner.token, id);
+        String third = uploadPhotoId(owner.token, id);
+
+        // non-owner cannot delete or see the owner's photo
+        assertThat(restTemplate.exchange("/api/v1/my/livestock/" + id + "/photos/" + first,
+                HttpMethod.DELETE, new HttpEntity<>(auth(other.token)), Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+
+        // a photo from another listing is rejected
+        String otherListing = createListing(owner, body(uniqueTitle("photo-other")));
+        String foreignPhoto = uploadPhotoId(owner.token, otherListing);
+        assertThat(restTemplate.exchange("/api/v1/my/livestock/" + id + "/photos/" + foreignPhoto,
+                HttpMethod.DELETE, new HttpEntity<>(auth(owner.token)), Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+
+        // valid reorder
+        ResponseEntity<Map> reordered = restTemplate.exchange(
+                "/api/v1/my/livestock/" + id + "/photos/reorder", HttpMethod.PUT,
+                new HttpEntity<>(Map.of("orderedPhotoIds", List.of(third, first, second)), auth(owner.token)),
+                Map.class);
+        assertThat(reordered.getStatusCode()).isEqualTo(HttpStatus.OK);
+        @SuppressWarnings("unchecked") List<Map<String, Object>> ordered = (List<Map<String, Object>>) reordered.getBody().get("data");
+        assertThat(ordered).extracting(p -> p.get("id")).containsExactly(third, first, second);
+
+        // duplicate / missing / foreign / null ids rejected
+        assertReorderRejected(id, owner, List.of(first, first), HttpStatus.UNPROCESSABLE_ENTITY);
+        assertReorderRejected(id, owner, List.of(first), HttpStatus.UNPROCESSABLE_ENTITY);
+        assertReorderRejected(id, owner, List.of(first, second, foreignPhoto), HttpStatus.UNPROCESSABLE_ENTITY);
+        Map<String, Object> nullIds = new HashMap<>();
+        nullIds.put("orderedPhotoIds", java.util.Arrays.asList(first, second, null));
+        assertThat(restTemplate.exchange("/api/v1/my/livestock/" + id + "/photos/reorder",
+                HttpMethod.PUT, new HttpEntity<>(nullIds, auth(owner.token)), Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+
+        // primary selection clears the previous primary
+        ResponseEntity<Map> primary = restTemplate.exchange(
+                "/api/v1/my/livestock/" + id + "/photos/" + second + "/primary", HttpMethod.POST,
+                new HttpEntity<>(auth(owner.token)), Map.class);
+        assertThat(primary.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(data(primary)).containsEntry("primary", true);
+        @SuppressWarnings("unchecked") List<Map<String, Object>> photos = (List<Map<String, Object>>) data(
+                restTemplate.exchange("/api/v1/my/livestock/" + id, HttpMethod.GET,
+                        new HttpEntity<>(auth(owner.token)), Map.class)).get("photos");
+        assertThat(photos.stream().filter(p -> Boolean.TRUE.equals(p.get("primary"))))
+                .extracting(p -> p.get("id")).containsExactly(second);
+
+        // delete own photo -> 204, remaining photos stay ordered with a primary
+        assertThat(restTemplate.exchange("/api/v1/my/livestock/" + id + "/photos/" + second,
+                HttpMethod.DELETE, new HttpEntity<>(auth(owner.token)), Void.class).getStatusCode())
+                .isEqualTo(HttpStatus.NO_CONTENT);
+        @SuppressWarnings("unchecked") List<Map<String, Object>> remaining = (List<Map<String, Object>>) data(
+                restTemplate.exchange("/api/v1/my/livestock/" + id, HttpMethod.GET,
+                        new HttpEntity<>(auth(owner.token)), Map.class)).get("photos");
+        assertThat(remaining).hasSize(2);
+        assertThat(remaining.stream().filter(p -> Boolean.TRUE.equals(p.get("primary")))).hasSize(1);
+    }
+
+    @Test
+    void invalidPhotoContentAndUnauthorizedOwnersRejected() {
+        Auth owner = register("USER");
+        String id = createListing(owner, body(uniqueTitle("photo-invalid")));
+
+        // fake image bytes -> 415
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(owner.token);
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        MultiValueMap<String, Object> multipart = new LinkedMultiValueMap<>();
+        multipart.add("file", new ByteArrayResource("not an image".getBytes()) {
+            @Override public String getFilename() { return "evil.png"; }
+        });
+        assertThat(restTemplate.exchange("/api/v1/my/livestock/" + id + "/photos", HttpMethod.POST,
+                new HttpEntity<>(multipart, headers), Map.class).getStatusCode().value()).isEqualTo(415);
+
+        // non-owner cannot upload
+        Auth other = register("USER");
+        assertThat(uploadPhoto(other.token, id).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        // blocked owner cannot upload
+        jdbcTemplate.update("UPDATE users SET account_status = 'BLOCKED' WHERE id = ?", owner.userId);
+        assertThat(uploadPhoto(owner.token, id).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void deletedListingCannotReceivePhotos() {
+        Auth owner = register("USER");
+        String id = createListing(owner, body(uniqueTitle("photo-deleted-upload")));
+        restTemplate.exchange("/api/v1/my/livestock/" + id, HttpMethod.DELETE,
+                new HttpEntity<>(auth(owner.token)), Void.class);
+
+        assertThat(uploadPhoto(owner.token, id).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
     // ---- helpers ----
+
+    private void approve(Auth admin, String listingId) {
+        ResponseEntity<Map> approved = restTemplate.exchange("/api/v1/admin/livestock/" + listingId + "/approve",
+                HttpMethod.POST, new HttpEntity<>(auth(admin.token)), Map.class);
+        assertThat(approved.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    private void assertReorderRejected(String listingId, Auth owner, List<String> ids, HttpStatus expected) {
+        assertThat(restTemplate.exchange("/api/v1/my/livestock/" + listingId + "/photos/reorder",
+                HttpMethod.PUT, new HttpEntity<>(Map.of("orderedPhotoIds", ids), auth(owner.token)), Map.class)
+                .getStatusCode()).isEqualTo(expected);
+    }
+
+    private ResponseEntity<byte[]> getPhoto(String listingId, String photoId, String token) {
+        HttpHeaders headers = new HttpHeaders();
+        if (token != null) {
+            headers.setBearerAuth(token);
+        }
+        return restTemplate.exchange("/api/v1/livestock/" + listingId + "/photos/" + photoId,
+                HttpMethod.GET, new HttpEntity<>(headers), byte[].class);
+    }
+
+    private String uploadPhotoId(String token, String listingId) {
+        ResponseEntity<Map> uploaded = uploadPhoto(token, listingId);
+        assertThat(uploaded.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        return (String) data(uploaded).get("id");
+    }
 
     private ResponseEntity<Map> uploadPhoto(String token, String listingId) {
         HttpHeaders headers = new HttpHeaders();

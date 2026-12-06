@@ -540,6 +540,8 @@ Reviewing an application twice returns `422 INVALID_STATE_TRANSITION`.
 
 | `GET` | `/api/v1/my/livestock` | All own statuses; pagination | `PageResponse<LivestockOwnerDto>` |
 
+| `GET` | `/api/v1/my/livestock/stats` | Owner dashboard aggregate: `total`,`active`,`pending`,`sold`,`rejected` (non-deleted own listings) | `LivestockOwnerStats` |
+
 | `GET` | `/api/v1/my/livestock/{id}` | Own; `moderationStatus`,`listingStatus`,`rejectionReason` | `LivestockOwnerDto` |
 
 | `PUT` | `/api/v1/my/livestock/{id}` | Update own; sensitive→`PENDING`; rejected stays→resubmit | `LivestockOwnerDto` |
@@ -547,6 +549,8 @@ Reviewing an application twice returns `422 INVALID_STATE_TRANSITION`.
 | `PATCH` | `/api/v1/my/livestock/{id}/status` | `{listingStatus}` `ACTIVE/SOLD/INACTIVE`; non-sensitive; no reapproval | `LivestockOwnerDto` |
 
 | `POST` | `/api/v1/my/livestock/{id}/resubmit` | `REJECTED→PENDING`; clears reason | `LivestockOwnerDto` |
+
+| `DELETE` | `/api/v1/my/livestock/{id}` | Soft-delete own listing; afterwards `404` everywhere (public/owner/admin); non-owned/deleted→`404` | `204` |
 
 | `POST` | `/api/v1/my/livestock/{id}/photos` | `multipart/form-data` `file`, ≤5,5MB,JPEG/PNG/WebP magic-byte; owner-only; `413`/`415` | `201 LivestockPhotoDto` |
 
@@ -582,7 +586,7 @@ Reviewing an application twice returns `422 INVALID_STATE_TRANSITION`.
 
 
 
-**Status:** all endpoints above are **IMPLEMENTED** and covered by `LivestockApiIntegrationTest` (17 tests: visibility, filters/sort/pagination, owner scoping, IDOR, client-field spoofing, blocked accounts, validation, location, moderation, self-moderation, resubmission, sensitive-edit reapproval, photo limits/oversize). Owner-initiated **soft delete is not exposed** as an endpoint (the domain supports `softDelete`; the M05.1 contract defines no owner delete route) → **FUTURE**. Photo filesystem storage and frontend pages are separate checkpoints. No M06 module.
+**Status:** all endpoints above are **IMPLEMENTED** and covered by `LivestockApiIntegrationTest` (19 tests: visibility, filters/sort/pagination, owner scoping, IDOR, client-field spoofing, blocked accounts, validation, location, moderation, self-moderation, resubmission, sensitive-edit reapproval, photo limits/oversize, soft delete, invalid transitions). Owner-initiated **soft delete is exposed** (`DELETE /api/v1/my/livestock/{id}` → `204`, Checkpoint C; domain `softDelete`). Photo filesystem storage, upload validation and orphan cleanup are **IMPLEMENTED** (`docs/M05_2_CHECKPOINT_D.md`); livestock frontend pages remain a separate checkpoint. No M06 module.
 
 
 

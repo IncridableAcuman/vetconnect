@@ -18,7 +18,9 @@ classes or endpoints were created.
 
 - Public: `listPublic`, `getPublicById`.
 - Owner: `createListing`, `listMyListings`, `getMyListing`, `updateMyListing`,
-  `updateMyListingStatus`, `resubmitMyListing`.
+  `updateMyListingStatus`, `resubmitMyListing`, `deleteMyListing`
+  (soft-delete; added by the Checkpoint C completion pass, §13), `getOwnerStats`
+  (dashboard aggregate counts, §14).
 - Photos: `addPhoto`, `removePhoto`, `reorderPhotos`, `setPrimaryPhoto`,
   `loadPhoto`.
 - Admin: `listForModeration`, `getForModeration`, `approve`, `reject`.
@@ -52,7 +54,9 @@ Visibility is enforced in the repository query: `APPROVED` + `ACTIVE` +
 ## 5. Owner endpoints (IMPLEMENTED)
 
 `POST/GET /api/v1/my/livestock`, `GET/PUT /api/v1/my/livestock/{id}`,
-`PATCH .../{id}/status`, `POST .../{id}/resubmit`, plus photo upload/remove/
+`PATCH .../{id}/status`, `POST .../{id}/resubmit`,
+`DELETE .../{id}` (soft-delete → `204`; see §13), `GET .../stats` (owner
+dashboard aggregate; §14), plus photo upload/remove/
 reorder/primary. `@PreAuthorize("hasAnyRole('USER','PROVIDER')")`; own-only
 (others → `404`); blocked accounts rejected by the JWT filter.
 
@@ -112,9 +116,55 @@ photo limit/oversize) remain unchanged and passing.
 
 ## 12. Remaining limitations
 
-- Owner soft delete: domain supports `softDelete`, but no owner API endpoint is
-  defined by M05.1 → **FUTURE**.
+- Owner soft delete: domain supported `softDelete` without an owner API
+  endpoint; **now IMPLEMENTED** by the Checkpoint C completion pass (§13).
 - Global moderation module, `ModerationAction` audit, and owner-block
   propagation are **M06 FUTURE**.
 - Photo filesystem storage/frontend are separate checkpoints and not claimed
   here.
+
+## 13. Checkpoint C completion pass (2026-12-06)
+
+A re-audit against the formal Checkpoint C contract found three gaps in the
+implementation above; all are now closed without touching Checkpoint A/B
+behavior:
+
+1. **Owner soft-delete endpoint** — `LivestockListingService.deleteMyListing`
+   + `DELETE /api/v1/my/livestock/{id}` → `204`. Guarded like every owner op
+   (pure `ADMIN` → `403`, guest → `401`, non-owner/already-deleted → `404`);
+   afterwards the listing is `404` for public detail, owner get/list,
+   update/status/resubmit/re-delete and admin load. Photos are retained for
+   audit cleanup (Checkpoint D scope).
+2. **Database-level public detail** — new `LivestockListingRepository.findPublicById`
+   applies the same four predicates as the public list query
+   (`APPROVED` + `ACTIVE` + unblocked + non-deleted) in the persistence
+   adapter; `getPublicById` uses it (domain predicate kept as defense in depth).
+3. **Owner list clamp** — `listMyListings` now clamps `size` to `1..50`
+   (`clampSize`), matching the documented API contract.
+
+Tests added: API soft-delete flow + invalid-transition `422`s
+(`LivestockApiIntegrationTest`, now **19**), persistence
+`findPublicById` predicates (`LivestockPersistenceIntegrationTest`, now
+**10**), unit soft-delete + clamp
+(`LivestockListingServiceTest`, now **12**).
+
+Results of the completion pass: full backend suite **31 test classes,
+279 tests, 0 failures, 0 errors, 0 skipped**; `git diff --check` clean.
+Checkpoint D (photo storage) has **not** been started; no photo code was
+modified. Unrelated uncommitted frontend work was preserved untouched.
+
+## 14. Final verification pass (2026-12-06)
+
+- Fixed the missing `LivestockOwnerStats` imports in `LivestockListingService`
+  and `LivestockListingRepositoryAdapter` (main sources did not compile after
+  the owner-stats addition).
+- Added `ownerStatsAggregateListingAndModerationCounts`
+  (`LivestockListingServiceTest`, now **13**), covering the
+  `GET /api/v1/my/livestock/stats` aggregate: soft-deleted listings excluded;
+  `active` = `listingStatus ACTIVE`, `pending`/`rejected` = moderation status,
+  `sold` = listing status.
+- Re-ran the complete backend suite with
+  `./gradlew cleanTest test --no-daemon --no-parallel --max-workers=1 --console=plain`:
+  **31 test classes, 280 tests, 0 failures, 0 errors, 0 skipped**.
+- `git diff --check`: clean (exit `0`).
+- Checkpoint D was not started in this pass; photo code was not modified.

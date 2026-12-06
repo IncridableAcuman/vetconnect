@@ -24,8 +24,10 @@ public interface LivestockPhotoRepository {
 
     void deleteByListingId(UUID listingId);
 
-    /** All storage keys currently referenced by valid photo records. */
-    default java.util.Set<String> findAllStorageKeys() {
-        return java.util.Collections.emptySet();
-    }
+    /**
+     * All storage keys currently referenced by valid photo records. Required by
+     * the orphan sweeper: an empty/missing implementation would make retention
+     * unsafe, so it is deliberately not defaulted.
+     */
+    java.util.Set<String> findAllStorageKeys();
 }

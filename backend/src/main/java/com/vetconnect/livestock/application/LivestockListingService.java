@@ -12,6 +12,7 @@ import com.vetconnect.livestock.domain.LivestockListingFilter;
 import com.vetconnect.livestock.domain.LivestockListingPage;
 import com.vetconnect.livestock.domain.LivestockListingRepository;
 import com.vetconnect.livestock.domain.LivestockListingStatus;
+import com.vetconnect.livestock.domain.LivestockOwnerStats;
 import com.vetconnect.livestock.domain.LivestockPhoto;
 import com.vetconnect.livestock.domain.LivestockPhotoRepository;
 import com.vetconnect.livestock.domain.LivestockSort;
@@ -24,8 +25,10 @@ import com.vetconnect.shared.location.api.RegionDto;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -87,10 +90,18 @@ public class LivestockListingService implements LivestockModerationPort {
     public PageResponse<LivestockDtos.LivestockOwnerDto> listMyListings(UUID ownerUserId, int page, int size) {
         requireOwner(ownerUserId);
         int safePage = Math.max(page, 0);
-        int safeSize = Math.max(size, 1);
+        int safeSize = clampSize(size);
         LivestockListingPage result = listingRepository.findActiveByOwner(ownerUserId, safePage, safeSize);
         List<LivestockDtos.LivestockOwnerDto> items = result.items().stream().map(this::toOwnerDto).toList();
         return pageResponse(items, safePage, safeSize, result.totalElements());
+    }
+
+    @Transactional(readOnly = true)
+    public LivestockDtos.LivestockOwnerStats getOwnerStats(UUID ownerUserId) {
+        requireOwner(ownerUserId);
+        LivestockOwnerStats stats = listingRepository.countOwnerStats(ownerUserId);
+        return new LivestockDtos.LivestockOwnerStats(
+                stats.total(), stats.active(), stats.pending(), stats.sold(), stats.rejected());
     }
 
     @Transactional(readOnly = true)
@@ -132,6 +143,19 @@ public class LivestockListingService implements LivestockModerationPort {
         LivestockListing listing = findActiveOwned(ownerUserId, listingId);
         listing.resubmit();
         return toOwnerDto(listingRepository.save(listing));
+    }
+
+    /**
+     * Soft-deletes an owned listing. Afterwards it behaves as absent everywhere:
+     * public queries, owner list/detail and every owner mutation return the
+     * standard not-found outcome (photos are retained for audit cleanup).
+     */
+    @Transactional
+    public void deleteMyListing(UUID ownerUserId, UUID listingId) {
+        requireOwner(ownerUserId);
+        LivestockListing listing = findActiveOwned(ownerUserId, listingId);
+        listing.softDelete(Instant.now());
+        listingRepository.save(listing);
     }
 
     // ---------------- photos (owner-only, max 5, ordering, primary) ----------------
@@ -201,7 +225,10 @@ public class LivestockListingService implements LivestockModerationPort {
         List<LivestockPhoto> photos = photoRepository.findByListingId(listingId);
         Map<UUID, LivestockPhoto> byId = photos.stream()
                 .collect(Collectors.toMap(LivestockPhoto::getId, Function.identity()));
-        if (orderedPhotoIds == null || orderedPhotoIds.size() != photos.size()
+        if (orderedPhotoIds == null
+                || orderedPhotoIds.size() != photos.size()
+                || orderedPhotoIds.stream().anyMatch(Objects::isNull)
+                || new HashSet<>(orderedPhotoIds).size() != photos.size()
                 || !byId.keySet().containsAll(orderedPhotoIds)) {
             throw LivestockErrors.invalidPhoto("orderedPhotoIds must contain every photo exactly once");
         }
@@ -282,7 +309,9 @@ public class LivestockListingService implements LivestockModerationPort {
 
     @Transactional(readOnly = true)
     public LivestockDtos.LivestockPublicDto getPublicById(UUID id) {
-        LivestockListing listing = listingRepository.findActiveById(id)
+        // Visibility predicates are applied in the persistence layer; the
+        // domain predicate stays as the single source of the same rule.
+        LivestockListing listing = listingRepository.findPublicById(id)
                 .filter(LivestockListing::isPubliclyVisible)
                 .orElseThrow(LivestockErrors::listingNotFound);
         return toPublicDto(listing);

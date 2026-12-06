@@ -15,7 +15,9 @@ RUN apk add --no-cache wget \
     && addgroup -S vetconnect && adduser -S vetconnect -G vetconnect
 
 COPY --from=build /app/build/libs/*.jar app.jar
-RUN chown vetconnect:vetconnect app.jar
+RUN chown vetconnect:vetconnect app.jar \
+    && mkdir -p /var/lib/vetconnect/livestock-photos \
+    && chown -R vetconnect:vetconnect /var/lib/vetconnect
 
 USER vetconnect
 EXPOSE 8080

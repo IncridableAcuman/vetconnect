@@ -280,7 +280,7 @@ describe('authentication flows', () => {
 
     render(<App />);
 
-    const note = await screen.findByLabelText('Ariza izohi');
+    const note = await screen.findByLabelText(/Ariza izohi/);
     fireEvent.change(note, {
       target: { value: 'Beshta yillik tajriba' },
     });

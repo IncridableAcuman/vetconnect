@@ -188,6 +188,16 @@ public final class LivestockDtos {
     ) {
     }
 
+    /** Aggregated owner listing stats for dashboard summary cards. */
+    public record LivestockOwnerStats(
+            long total,
+            long active,
+            long pending,
+            long sold,
+            long rejected
+    ) {
+    }
+
     /** Owner-only view. Never exposed to other users. */
     public record LivestockOwnerDto(
             UUID id,

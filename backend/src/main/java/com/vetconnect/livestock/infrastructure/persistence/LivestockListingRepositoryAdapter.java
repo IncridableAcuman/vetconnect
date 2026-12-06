@@ -6,6 +6,7 @@ import com.vetconnect.livestock.domain.LivestockListingFilter;
 import com.vetconnect.livestock.domain.LivestockListingPage;
 import com.vetconnect.livestock.domain.LivestockListingRepository;
 import com.vetconnect.livestock.domain.LivestockListingStatus;
+import com.vetconnect.livestock.domain.LivestockOwnerStats;
 import com.vetconnect.livestock.domain.LivestockSort;
 import com.vetconnect.livestock.domain.LivestockType;
 import jakarta.persistence.criteria.Predicate;
@@ -61,6 +62,28 @@ class LivestockListingRepositoryAdapter implements LivestockListingRepository {
     @Override
     public long countActiveByOwner(UUID ownerUserId) {
         return repository.countByOwnerUserIdAndDeletedAtIsNull(ownerUserId);
+    }
+
+    @Override
+    public LivestockOwnerStats countOwnerStats(UUID ownerUserId) {
+        return new LivestockOwnerStats(
+                repository.countByOwnerUserIdAndDeletedAtIsNull(ownerUserId),
+                repository.countByOwnerAndListingStatus(ownerUserId, LivestockListingStatus.ACTIVE),
+                repository.countByOwnerAndModerationStatus(ownerUserId, com.vetconnect.livestock.domain.ApprovalStatus.PENDING),
+                repository.countByOwnerAndListingStatus(ownerUserId, LivestockListingStatus.SOLD),
+                repository.countByOwnerAndModerationStatus(ownerUserId, com.vetconnect.livestock.domain.ApprovalStatus.REJECTED)
+        );
+    }
+
+    @Override
+    public Optional<LivestockListing> findPublicById(UUID id) {
+        Specification<LivestockListing> spec = (root, query, cb) -> cb.and(
+                cb.equal(root.get("id"), id),
+                cb.equal(root.get("moderationStatus"), ApprovalStatus.APPROVED),
+                cb.equal(root.get("listingStatus"), LivestockListingStatus.ACTIVE),
+                cb.isFalse(root.get("ownerBlocked")),
+                cb.isNull(root.get("deletedAt")));
+        return repository.findOne(spec);
     }
 
     @Override

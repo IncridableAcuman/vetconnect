@@ -336,11 +336,13 @@ The first `ADMIN` is created by `AdminBootstrapRunner`, never by an API call:
 
 - **Location:** `LocationQueryPort.isDistrictInRegion` + DB FKs.
 
-- **Photos:** §7 conventions; ≤5; 5MB; magic bytes; don't trust client filename/MIME; `nosniff`; path-traversal; owner-only upload/remove; no unauthorized private access; orphan cleanup. **M05.2: `LivestockPhotoStoragePort` + `LocalLivestockPhotoStorageAdapter` (local FS; `nosniff`; no raw paths); no cloud; `FileStoragePort` not in code** (ADR-007 planned shared).
+- **Photos:** §7 conventions; ≤5; 5MB; magic bytes; don't trust client filename/MIME; `nosniff`; path-traversal; owner-only upload/remove; no unauthorized private access; orphan cleanup. **M05.2: `LivestockPhotoStoragePort` + `LocalLivestockPhotoStorageAdapter` (local FS; `nosniff`; no raw paths); no cloud; `FileStoragePort` not in code** (ADR-007 planned shared). **Checkpoint D:** the orphan sweeper is root-confined, never follows symlinks, honours a grace period and never deletes referenced files; the Docker named volume `livestock_photos` (owned by the non-root runtime user) persists binaries across restarts.
 
 - **Owner block (M06):** `LivestockModerationPort.suspendByOwner/restoreByOwner` → `is_owner_blocked`, hides public.
 
 - **Blocked accounts:** a `BLOCKED` user is rejected by `JwtAuthenticationFilter` on every request (`403 ACCOUNT_BLOCKED`), so they cannot create or modify listings even with a still-valid access token (verified by `LivestockApiIntegrationTest.blockedAccountCannotCreateOrModify`).
+
+- **Owner soft-delete:** `DELETE /api/v1/my/livestock/{id}` is owner-only (`USER`/`PROVIDER`, non-owned → `404`, pure `ADMIN` → `403`, guest → `401`); after deletion the record is `404` for public, owner and admin reads/writes (see Checkpoint C tests).
 
 - **Checkpoint C verification (M05.2):** API integration tests additionally verify that `PENDING`/`REJECTED`/`SOLD`/`INACTIVE`/soft-deleted/owner-blocked listings are hidden from the public list and detail (`404`), owner list scoping, admin queue status filtering, DTO validation, and region/district existence + consistency.
 

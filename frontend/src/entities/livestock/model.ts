@@ -35,6 +35,15 @@ export interface LivestockPhoto {
   primary: boolean;
 }
 
+/** Aggregated listing stats for the owner dashboard. */
+export interface LivestockOwnerStats {
+  total: number;
+  active: number;
+  pending: number;
+  sold: number;
+  rejected: number;
+}
+
 /** Owner-only view incl. moderation. */
 export interface LivestockOwner {
   id: string;

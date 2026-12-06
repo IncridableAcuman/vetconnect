@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -59,6 +60,11 @@ public class OwnerLivestockController {
         return ApiResponse.ok(service.listMyListings(currentUserProvider.currentUserId(), page, size));
     }
 
+    @GetMapping("/stats")
+    public ApiResponse<LivestockDtos.LivestockOwnerStats> stats() {
+        return ApiResponse.ok(service.getOwnerStats(currentUserProvider.currentUserId()));
+    }
+
     @GetMapping("/{id}")
     public ApiResponse<LivestockDtos.LivestockOwnerDto> getMine(@PathVariable("id") UUID id) {
         return ApiResponse.ok(service.getMyListing(currentUserProvider.currentUserId(), id));
@@ -84,6 +90,13 @@ public class OwnerLivestockController {
     @PostMapping("/{id}/resubmit")
     public ApiResponse<LivestockDtos.LivestockOwnerDto> resubmit(@PathVariable("id") UUID id) {
         return ApiResponse.ok(service.resubmitMyListing(currentUserProvider.currentUserId(), id));
+    }
+
+    /** Soft-delete own listing; non-owned or already deleted → standard 404. */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteMine(@PathVariable("id") UUID id) {
+        service.deleteMyListing(currentUserProvider.currentUserId(), id);
+        return ResponseEntity.noContent().build();
     }
 
     // ---------------- photos (max 5, owner-only) ----------------

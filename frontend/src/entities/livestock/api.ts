@@ -8,6 +8,7 @@ import type {
   LivestockListingStatus,
   LivestockModeration,
   LivestockOwner,
+  LivestockOwnerStats,
   LivestockPhoto,
 } from './model';
 
@@ -54,6 +55,9 @@ export function fetchLivestockDetail(id: string): Promise<Livestock> {
 // Owner
 export function fetchMyLivestock(): Promise<PageResponse<LivestockOwner>> {
   return apiGet<PageResponse<LivestockOwner>>('/my/livestock');
+}
+export function fetchMyLivestockStats(): Promise<LivestockOwnerStats> {
+  return apiGet<LivestockOwnerStats>('/my/livestock/stats');
 }
 export function fetchMyLivestockDetail(id: string): Promise<LivestockOwner> {
   return apiGet<LivestockOwner>(`/my/livestock/${id}`);

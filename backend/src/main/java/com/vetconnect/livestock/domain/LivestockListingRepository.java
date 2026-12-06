@@ -23,6 +23,12 @@ public interface LivestockListingRepository {
 
     long countActiveByOwner(UUID ownerUserId);
 
+    /** Aggregated counts for the owner dashboard: total, active, pending, sold, rejected. */
+    LivestockOwnerStats countOwnerStats(UUID ownerUserId);
+
+    /** Public by id: only APPROVED + ACTIVE + unblocked + non-deleted match. */
+    Optional<LivestockListing> findPublicById(UUID id);
+
     /** Public: only APPROVED + ACTIVE + unblocked + non-deleted match. */
     LivestockListingPage findPublic(
             LivestockListingFilter filter,

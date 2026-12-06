@@ -151,6 +151,62 @@ class LivestockListingServiceTest {
     }
 
     @Test
+    void softDeleteHidesListingAndBlocksFurtherOwnerOperations() {
+        LivestockDtos.LivestockOwnerDto c = service.createListing(OWNER, createCmd("Qoramol"));
+        service.approve(c.id(), ADMIN);
+        assertThat(service.getPublicById(c.id())).isNotNull();
+
+        // another user cannot delete it (standard 404, listing untouched)
+        assertThatThrownBy(() -> service.deleteMyListing(OTHER, c.id()))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThat(service.getPublicById(c.id())).isNotNull();
+
+        service.deleteMyListing(OWNER, c.id());
+
+        // deleted: gone from owner list/detail and public, immutable afterwards
+        assertThat(service.listMyListings(OWNER, 0, 20).totalElements()).isZero();
+        assertThatThrownBy(() -> service.getMyListing(OWNER, c.id())).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.getPublicById(c.id())).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.updateMyListing(OWNER, c.id(), updateCmd("edited")))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.updateMyListingStatus(OWNER, c.id(), LivestockListingStatus.SOLD))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.resubmitMyListing(OWNER, c.id()))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.deleteMyListing(OWNER, c.id()))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThat(listingRepo.findActiveByOwner(OWNER, 0, 20).totalElements()).isZero();
+    }
+
+    @Test
+    void ownerListPageSizeIsClampedToFifty() {
+        service.createListing(OWNER, createCmd("Qoramol"));
+        assertThat(service.listMyListings(OWNER, 0, 500).size()).isEqualTo(50);
+        assertThat(service.listMyListings(OWNER, 0, 0).size()).isEqualTo(1);
+    }
+
+    @Test
+    void ownerStatsAggregateListingAndModerationCounts() {
+        LivestockDtos.LivestockOwnerDto approved = service.createListing(OWNER, createCmd("Approved"));
+        service.createListing(OWNER, createCmd("Pending"));
+        LivestockDtos.LivestockOwnerDto sold = service.createListing(OWNER, createCmd("Sold"));
+        LivestockDtos.LivestockOwnerDto rejected = service.createListing(OWNER, createCmd("Rejected"));
+        LivestockDtos.LivestockOwnerDto deleted = service.createListing(OWNER, createCmd("Deleted"));
+        service.approve(approved.id(), ADMIN);
+        service.updateMyListingStatus(OWNER, sold.id(), LivestockListingStatus.SOLD);
+        service.reject(rejected.id(), ADMIN, "not acceptable");
+        service.deleteMyListing(OWNER, deleted.id());
+
+        LivestockDtos.LivestockOwnerStats stats = service.getOwnerStats(OWNER);
+
+        assertThat(stats.total()).isEqualTo(4);
+        assertThat(stats.active()).isEqualTo(3); // listingStatus ACTIVE (approved + pending + rejected)
+        assertThat(stats.pending()).isEqualTo(2); // moderation PENDING (pending + sold)
+        assertThat(stats.sold()).isEqualTo(1);
+        assertThat(stats.rejected()).isEqualTo(1);
+    }
+
+    @Test
     void rejectRequiresMeaningfulReason() {
         LivestockDtos.LivestockOwnerDto c = service.createListing(OWNER, createCmd("Qoramol"));
         assertThatThrownBy(() -> service.reject(c.id(), ADMIN, "  ")).isInstanceOf(BusinessException.class);
@@ -186,6 +242,48 @@ class LivestockListingServiceTest {
         service.removePhoto(OWNER, listingId, ids.get(0));
         assertThat(service.listMyListings(OWNER, 0, 20).items().get(0).photos()).hasSize(4);
         assertThatThrownBy(() -> service.removePhoto(OTHER, listingId, ids.get(1))).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void reorderRejectsDuplicateMissingForeignAndNullIds() {
+        LivestockDtos.LivestockOwnerDto c = service.createListing(OWNER, createCmd("Qoramol"));
+        UUID first = service.addPhoto(OWNER, c.id(), "image/png", png()).id();
+        UUID second = service.addPhoto(OWNER, c.id(), "image/png", png()).id();
+
+        assertThatThrownBy(() -> service.reorderPhotos(OWNER, c.id(), List.of(first, first)))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.reorderPhotos(OWNER, c.id(), List.of(first)))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.reorderPhotos(OWNER, c.id(), List.of(first, UUID.randomUUID())))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.reorderPhotos(OWNER, c.id(), java.util.Arrays.asList(first, null)))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.reorderPhotos(OWNER, c.id(), null))
+                .isInstanceOf(BusinessException.class);
+
+        // a complete, unique permutation still works
+        assertThat(service.reorderPhotos(OWNER, c.id(), List.of(second, first)))
+                .extracting(LivestockDtos.LivestockPhotoDto::id)
+                .containsExactly(second, first);
+    }
+
+    @Test
+    void failedMetadataPersistenceRemovesStoredBinary() {
+        FakeStorage failingStorage = new FakeStorage();
+        InMemoryPhotoRepo failingRepo = new InMemoryPhotoRepo() {
+            @Override
+            public LivestockPhoto save(LivestockPhoto photo) {
+                throw new IllegalStateException("metadata persistence failed");
+            }
+        };
+        LivestockListingService failingService =
+                new LivestockListingService(listingRepo, failingRepo, failingStorage, location);
+        LivestockDtos.LivestockOwnerDto c = failingService.createListing(OWNER, createCmd("Qoramol"));
+
+        assertThatThrownBy(() -> failingService.addPhoto(OWNER, c.id(), "image/png", png()))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(failingStorage.store).isEmpty();
+        assertThat(failingStorage.deleted).hasSize(1);
     }
 
     @Test
@@ -253,7 +351,19 @@ class LivestockListingServiceTest {
             return slice(items, page, size);
         }
         @Override public List<LivestockListing> findAllActiveByOwner(UUID owner) { return store.stream().filter(l -> l.getOwnerUserId().equals(owner)).filter(l -> l.getDeletedAt() == null).toList(); }
+        @Override public com.vetconnect.livestock.domain.LivestockOwnerStats countOwnerStats(UUID owner) {
+            List<LivestockListing> owned = findAllActiveByOwner(owner);
+            return new com.vetconnect.livestock.domain.LivestockOwnerStats(
+                    owned.size(),
+                    owned.stream().filter(l -> l.getListingStatus() == LivestockListingStatus.ACTIVE).count(),
+                    owned.stream().filter(l -> l.getModerationStatus() == ApprovalStatus.PENDING).count(),
+                    owned.stream().filter(l -> l.getListingStatus() == LivestockListingStatus.SOLD).count(),
+                    owned.stream().filter(l -> l.getModerationStatus() == ApprovalStatus.REJECTED).count());
+        }
         @Override public long countActiveByOwner(UUID owner) { return findAllActiveByOwner(owner).size(); }
+        @Override public Optional<LivestockListing> findPublicById(UUID id) {
+            return findById(id).filter(LivestockListing::isPubliclyVisible);
+        }
         @Override public LivestockListingPage findPublic(LivestockListingFilter f, int page, int size, LivestockSort sort) {
             return slice(store.stream().filter(LivestockListing::isPubliclyVisible).toList(), page, size);
         }
@@ -267,7 +377,7 @@ class LivestockListingServiceTest {
         }
     }
 
-    static final class InMemoryPhotoRepo implements LivestockPhotoRepository {
+    static class InMemoryPhotoRepo implements LivestockPhotoRepository {
         final List<LivestockPhoto> store = new ArrayList<>();
         @Override public LivestockPhoto save(LivestockPhoto p) { store.removeIf(x -> x.getId().equals(p.getId())); store.add(p); return p; }
         @Override public Optional<LivestockPhoto> findById(UUID id) { return store.stream().filter(p -> p.getId().equals(id)).findFirst(); }
@@ -275,5 +385,6 @@ class LivestockListingServiceTest {
         @Override public long countByListingId(UUID listingId) { return store.stream().filter(p -> p.getListingId().equals(listingId)).count(); }
         @Override public void delete(LivestockPhoto p) { store.removeIf(x -> x.getId().equals(p.getId())); }
         @Override public void deleteByListingId(UUID listingId) { store.removeIf(p -> p.getListingId().equals(listingId)); }
+        @Override public Set<String> findAllStorageKeys() { return store.stream().map(LivestockPhoto::getStorageKey).collect(java.util.stream.Collectors.toSet()); }
     }
 }

@@ -132,6 +132,35 @@ class LivestockPersistenceIntegrationTest extends AbstractPostgresIntegrationTes
     }
 
     @Test
+    void publicByIdRequiresApprovedActiveUnblockedAndNotDeleted() {
+        LivestockListing pending = listingRepository.save(
+                LivestockListing.create(owner, details("pending", LivestockType.CATTLE,
+                        new BigDecimal("10"), region, district)));
+        LivestockListing approved = approvedListing("approved", LivestockType.CATTLE,
+                new BigDecimal("20"), region, district);
+        LivestockListing sold = approvedListing("sold", LivestockType.CATTLE,
+                new BigDecimal("30"), region, district);
+        sold.changeListingStatus(LivestockListingStatus.SOLD);
+        listingRepository.save(sold);
+        LivestockListing blocked = approvedListing("blocked", LivestockType.CATTLE,
+                new BigDecimal("40"), region, district);
+        blocked.markOwnerBlocked();
+        listingRepository.save(blocked);
+        LivestockListing deleted = approvedListing("deleted", LivestockType.CATTLE,
+                new BigDecimal("50"), region, district);
+        deleted.softDelete(NOW);
+        listingRepository.save(deleted);
+
+        assertThat(listingRepository.findPublicById(approved.getId()))
+                .map(LivestockListing::getId).contains(approved.getId());
+        assertThat(listingRepository.findPublicById(pending.getId())).isEmpty();
+        assertThat(listingRepository.findPublicById(sold.getId())).isEmpty();
+        assertThat(listingRepository.findPublicById(blocked.getId())).isEmpty();
+        assertThat(listingRepository.findPublicById(deleted.getId())).isEmpty();
+        assertThat(listingRepository.findPublicById(UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
     void ownerQueryIsScopedToAuthenticatedOwnerAndExcludesSoftDeleted() {
         LivestockListing mine = listingRepository.save(
                 LivestockListing.create(owner, details("mine", LivestockType.CATTLE,
