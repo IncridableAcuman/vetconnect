@@ -465,12 +465,17 @@ class LivestockApiIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(publicPhoto.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(publicPhoto.getHeaders().getContentType()).isEqualTo(MediaType.IMAGE_PNG);
         assertThat(publicPhoto.getBody()).isNotNull().isNotEmpty();
+        // Public listing photos may be cached by shared caches.
+        assertThat(publicPhoto.getHeaders().getCacheControl()).contains("public");
 
         // pending -> 404 (but owner can still fetch own)
         String pending = createListing(owner, body(uniqueTitle("photo-pending")));
         String pendingPhoto = uploadPhotoId(owner.token, pending);
         assertThat(getPhoto(pending, pendingPhoto, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(getPhoto(pending, pendingPhoto, owner.token).getStatusCode()).isEqualTo(HttpStatus.OK);
+        ResponseEntity<byte[]> ownerPending = getPhoto(pending, pendingPhoto, owner.token);
+        assertThat(ownerPending.getStatusCode()).isEqualTo(HttpStatus.OK);
+        // A hidden listing's photo preview must never be stored by a shared cache.
+        assertThat(ownerPending.getHeaders().getCacheControl()).contains("private").doesNotContain("public");
 
         // rejected -> 404
         String rejected = createListing(owner, body(uniqueTitle("photo-rejected")));

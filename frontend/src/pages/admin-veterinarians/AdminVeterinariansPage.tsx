@@ -11,6 +11,7 @@ import {
 import { VeterinarianModerationActions } from '@/features/veterinarian-moderation';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { TableSkeleton } from '@/shared/ui/loading';
 import { Card, CardContent } from '@/shared/ui/card';
 import { Label } from '@/shared/ui/label';
 
@@ -57,7 +58,7 @@ export function AdminVeterinariansPage() {
       </div>
 
       {listQuery.isLoading ? (
-        <p role="status" className="py-12 text-center text-muted-foreground">Yuklanmoqda…</p>
+        <TableSkeleton rows={4} />
       ) : listQuery.isError ? (
         <div role="alert" className="py-12 text-center">
           <p className="text-destructive">Navbatni yuklashda xatolik yuz berdi.</p>

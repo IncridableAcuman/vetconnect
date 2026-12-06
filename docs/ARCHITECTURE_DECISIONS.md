@@ -149,7 +149,7 @@ This document captures key architectural decisions for the VetConnect MVP, inclu
 
 ---
 
-## ADR-012: M05.1 Livestock Marketplace Foundation (Design, Not Implemented)
+## ADR-014: M05.1 Livestock Marketplace Foundation (Design, Not Implemented)
 - **Status:** Accepted *(M05.1 designed; **not implemented** in code; no migration executed)*
 - **Context:** M05.1 is a planning/foundation milestone for the `com.vetconnect.livestock` module, which is currently a package skeleton. M01–M04 (Identity, Veterinary, Pharmacy, shared kernel) are implemented and must be preserved.
 - **Decision:** Reuse existing conventions rather than invent parallel ones: `ApprovalStatus{PENDING,APPROVED,REJECTED}` (M03/M04 naming, separate livestock enum); `moderation_status` **separate** from `listing_status` (`ACTIVE`/`SOLD`/`INACTIVE`, ADR-004); `VARCHAR+CHECK`; `TIMESTAMPTZ`; `BaseAuditableEntity`; soft delete; `is_owner_blocked`; scalar `owner_user_id`/`region_id`/`district_id` + DB FKs; `LocationQueryPort.isDistrictInRegion`; `ApiResponse`/`PageResponse`/`ApiErrorResponse`; `@PreAuthorize` + ownership; no client-controlled moderation/owner fields; sensitive-edit reapproval. `LivestockListing` aggregate + `LivestockType`/`LivestockGender`/`LivestockListingStatus`/`LivestockListingDetails`/`LivestockListingRepository`/`LivestockListingFilter`/`LivestockListingPage`/`LivestockSort`/`LivestockErrors`. Additive `007` `livestock_listings` + `livestock_listing_photos` (≤5, ordered, one primary; **no unnecessary uniqueness**; no PostGIS) **documented, not executed**; do not modify `001`–`006`. Photos via `LivestockPhotoStoragePort`; **no cloud provider dependency; no `FileStoragePort` in code** (ADR-007 planned only). `LivestockModerationPort` designed for **M06**, not implemented. Public `APPROVED+ACTIVE`+unblocked+non-deleted. Owner = authenticated `USER`/`PROVIDER`.
@@ -158,7 +158,7 @@ This document captures key architectural decisions for the VetConnect MVP, inclu
 
 ---
 
-## ADR-013: M05.2 Livestock Marketplace Implementation (Resolved M05.1 Questions)
+## ADR-015: M05.2 Livestock Marketplace Implementation (Resolved M05.1 Questions)
 - **Status:** Accepted *(M05.2 implemented; no M06)*
 - **Context:** M05.1 designed `LivestockListing` + open questions; M05.2 implements.
 - **Decisions (resolve M05.1):**

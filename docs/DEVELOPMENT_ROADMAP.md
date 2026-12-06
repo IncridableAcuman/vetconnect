@@ -93,14 +93,26 @@ flowchart LR
 
 ---
 
-## M06 — Moderation Module & Admin Dashboard
+## M06 — Admin Management & Moderation *(PLANNED, planning review READY WITH LIMITATIONS; see `docs/M06_ADMIN_MANAGEMENT_PLAN.md`)*
+- **Resolved product decisions (review):** no admin can block another admin through the normal workflow; the last active admin can never be blocked or demoted; `PROVIDER` keeps `USER` capabilities unless blocked; `/admin/settings` is not presented as working; per-module moderation APIs stay backward compatible; unified moderation is a UX/aggregation layer; no fabricated historical audit; audit metadata excludes secrets and unnecessary PII.
 - **Responsibilities:**
-  - Implement `Moderation` module (`ModerationAction` Liquibase table, admin queue queries, approve/reject endpoints for vets, pharmacies, and livestock, user list & block/unblock workflow).
-  - Wire transactional cross-module moderation orchestration (`Moderation` -> `Identity`, `Veterinary`, `Pharmacy`, `Livestock` ports) ensuring blocked users' tokens are revoked and their content is hidden.
-  - Implement code-split Admin Dashboard inside the React app (`/admin/*`: pending queues, rejection reason modal, user block/unblock view, moderation audit log).
-- **Dependencies:** M03, M04, M05.2.
-- **Acceptance Criteria:** Only `ADMIN` can access `/api/v1/admin/moderation/**` and `/admin/*`; approvals make content public; rejections require a reason visible to the owner; blocking a user revokes refresh tokens, rejects access tokens, hides their public items, and logs a `ModerationAction`.
-- **Testing Requirements:** End-to-end Testcontainers integration tests covering full submit -> moderate -> public visibility lifecycle and admin-only RBAC enforcement; ArchUnit verification confirming zero circular dependencies.
+  - Implement the `Moderation` module foundation: append-only `moderation_actions` audit (Liquibase `008`, DB append-only trigger), `AdminAuditPort` shared contract, audit read model.
+  - Admin dashboard with real statistics (users/providers/vet/pharmacy/livestock + pending counts) and recent activity from the audit log.
+  - Admin user management: searchable/filterable user list, detail, block/unblock with reason, last-active-admin and self-block protection, refresh-token revocation and owner-content suspension via existing ports.
+  - Provider application review: admin list/detail/approve/reject with audit (reusing the existing Identity workflow).
+  - Unified moderation UX across veterinary/pharmacy/livestock while preserving each module's existing API contract.
+  - Admin activity log with filters and pagination.
+- **Sub-milestones:**
+  - **M06.0** Moderation foundation & admin audit (DB `008`, aggregate, shared audit port, trigger).
+  - **M06.1** Admin dashboard statistics (+ recent activity).
+  - **M06.2** User management (list/detail/block/unblock, audit).
+  - **M06.3** Provider applications (detail endpoint, admin UI, audit).
+  - **M06.4** Unified moderation UX + aggregated pending read model.
+  - **M06.5** Admin activity log (API + UI).
+  - **M06.6** *(optional)* End-to-end admin verification and docs sync.
+- **Dependencies:** M03, M04, M05.2; M06.0 precedes M06.1–M06.5.
+- **Acceptance Criteria:** Only `ADMIN` can access `/api/v1/admin/**` and `/admin/*` (URL + method security); the dashboard shows only real data; an admin can block a user with a reason and the user's sessions die, public content disappears and one immutable audit row is written; the last active admin cannot be blocked and an admin cannot block themselves; provider approvals/rejections are audited; each module's existing moderation API contract still works; the activity log is read-only and filterable.
+- **Testing Requirements:** Testcontainers PG16 Liquibase + API integration tests (RBAC 401/403, self-block, last admin, block/unblock effects, audit immutability, IDOR/mass assignment, pagination/search validation); domain/application unit tests; ArchUnit zero cycles; frontend component/route tests; real-browser admin QA; typecheck + test + build.
 
 ---
 

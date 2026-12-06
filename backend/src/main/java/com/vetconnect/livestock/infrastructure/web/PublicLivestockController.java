@@ -72,11 +72,17 @@ public class PublicLivestockController {
         UUID requesterId = tryCurrentUserId();
         boolean admin = requesterId != null && safeHasRole("ADMIN");
         LivestockPhotoStoragePort.StoredPhoto photo = service.loadPhoto(id, photoId, requesterId, admin);
+        // Guests can only ever reach publicly visible listings' photos, so those
+        // responses are safe for shared caches. Authenticated callers may be the
+        // owner/admin previewing a hidden listing, so their responses stay private.
+        String cacheControl = requesterId == null
+                ? "public, max-age=86400"
+                : "private, max-age=86400";
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(photo.contentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
                 .header("X-Content-Type-Options", "nosniff")
-                .header("Cache-Control", "public, max-age=86400")
+                .header(HttpHeaders.CACHE_CONTROL, cacheControl)
                 .body(photo.content());
     }
 

@@ -64,9 +64,9 @@ Infrastructure components are strictly limited to **Docker**, **Docker Compose**
      - `LivestockModerationPort`: `approveListing`, `rejectListing`, `suspendByOwner`, `restoreByOwner`, `countPendingReview` for `Moderation`.
    - **Photo storage (M05.2 Checkpoint D):** `LivestockPhotoStoragePort` + `LocalLivestockPhotoStorageAdapter` (local FS, server keys, `nosniff`, no raw paths, no cloud) and `LivestockPhotoOrphanCleanup` (scheduled, root-confined, grace period, disabled by default). Docker persists binaries through the `livestock_photos` named volume. `FileStoragePort` in shared not present.
 
-5. **Moderation (`com.vetconnect.moderation`)**
-   - **Responsibilities:** Admin moderation workflow orchestration (approve/reject veterinarian profiles, pharmacy profiles, livestock listings; block/unblock users) and immutable audit logging via `ModerationAction`.
-   - **Exposed Contracts:** None required by other business modules (top-level orchestrator).
+5. **Moderation (`com.vetconnect.moderation`)** *(planned for M06; currently an empty placeholder)*
+   - **Responsibilities:** Admin moderation workflow orchestration (approve/reject veterinarian profiles, pharmacy profiles, livestock listings; block/unblock users) and immutable audit logging via `ModerationAction`. The audit is written through a shared `AdminAuditPort` implemented here, so every admin mutation path records exactly one append-only action. User block/unblock orchestrates the Identity account change plus the target modules' owner-suspend/restore ports in one transaction.
+   - **Exposed Contracts:** `AdminAuditPort` (shared interface, implemented here) and read/admin services; no target module depends on `Moderation`. See `docs/M06_ADMIN_MANAGEMENT_PLAN.md`.
 
 ### 3.2 Shared Technical Layer & Reference Kernel (`com.vetconnect.shared`)
 

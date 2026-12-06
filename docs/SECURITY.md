@@ -120,7 +120,9 @@ Because the refresh cookie is sent automatically by browsers, the two cookie-aut
 
 ### Immediate Blocking Enforcement
 
-When an `ADMIN` blocks a user:
+> **Status (M06 planning):** steps 1 and 3 describe the M06 admin moderation workflow. The underlying Identity service (`UserModerationService`), refresh-token revocation and JWT re-read enforcement already exist; the admin endpoint that invokes them and the cross-module `is_owner_blocked` wiring are **not implemented yet** (planned M06, `docs/M06_ADMIN_MANAGEMENT_PLAN.md`).
+
+When an `ADMIN` blocks a user (M06 target behavior):
 
 1. `Identity` sets `users.account_status = 'BLOCKED'` and revokes all active rows in `refresh_tokens` for that `userId`.
 
@@ -186,7 +188,7 @@ The first `ADMIN` is created by `AdminBootstrapRunner`, never by an API call:
 
 - `PROVIDER`: Authenticated veterinarian or pharmacy owner. Holds all `USER` capabilities and is granted only by `ADMIN` approval of a provider application (transactional role assignment).
 
-- `ADMIN`: Platform moderator. Accesses `/api/v1/admin/moderation/**`, `/api/v1/admin/identity/**`, and `/api/v1/admin/veterinarians/**`; reviews provider applications, moderates veterinary profiles, and blocks/unblocks accounts. `ADMIN` accounts are provisioned only by `AdminBootstrapRunner` from environment variables—never via public registration.
+- `ADMIN`: Platform moderator. Accesses `/api/v1/admin/identity/**`, `/api/v1/admin/veterinarians/**`, `/api/v1/admin/pharmacies/**`, `/api/v1/admin/livestock/**` (implemented) and `/api/v1/admin/moderation/**` (**planned, M06**); reviews provider applications, moderates provider content, and blocks/unblocks accounts (**planned, M06**). `ADMIN` accounts are provisioned only by `AdminBootstrapRunner` from environment variables—never via public registration.
 
 
 
@@ -230,11 +232,11 @@ The first `ADMIN` is created by `AdminBootstrapRunner`, never by an API call:
 
 | `POST/DELETE/PATCH /livestock/{id}/images/**` | Deny | Own | Own | Deny* | `listing.userId == auth.userId` |
 
-| `/api/v1/admin/moderation/**` | Deny | Deny | Deny | Allow | Strict `hasRole('ADMIN')` |
+| `/api/v1/admin/moderation/**` (**planned, M06**) | Deny | Deny | Deny | Allow | Strict `hasRole('ADMIN')` at URL + method level |
 
 
 
-*\*Admins moderate resources through `/api/v1/admin/moderation/**`, not by mutating user-owned listing content directly.*
+*\*Admins moderate resources through the per-module admin endpoints (implemented) and, from M06, the unified `/api/v1/admin/moderation/**` surface, not by mutating user-owned listing content directly. Existing per-module admin contracts remain backward compatible (M06 decision D5).*
 
 
 
@@ -264,7 +266,7 @@ The first `ADMIN` is created by `AdminBootstrapRunner`, never by an API call:
 
 - **Public DTO hygiene:** `VeterinarianPublicDto` exposes no `providerUserId`, moderation fields, `isOwnerBlocked`, `deletedAt`, or internal IDs; admin-only `VeterinaryModerationDto` is returned exclusively on ADMIN endpoints.
 
-- **One active profile:** DB partial unique index `uq_veterinarian_profiles_active_user (user_id) WHERE deleted_at IS NULL` + service check → `409 DUPLICATE_VETERINARY_PROFILE`; soft-deleted profiles are inactive. (User blocking interplay `is_owner_blocked` via `VeterinaryModerationPort.suspendByOwner/restoreByOwner` is wired for M05.)
+- **One active profile:** DB partial unique index `uq_veterinarian_profiles_active_user (user_id) WHERE deleted_at IS NULL` + service check → `409 DUPLICATE_VETERINARY_PROFILE`; soft-deleted profiles are inactive. (User blocking interplay `is_owner_blocked` via `VeterinaryModerationPort.suspendByOwner/restoreByOwner` is wired for **M06**.)
 
 
 
@@ -290,7 +292,7 @@ The first `ADMIN` is created by `AdminBootstrapRunner`, never by an API call:
 
 - **Public DTO hygiene:** `PharmacyPublicDto` exposes no `providerUserId`, moderation fields, `isOwnerBlocked`, `deletedAt`, or internal IDs; admin-only `PharmacyModerationDto` is returned exclusively on ADMIN endpoints.
 
-- **Owner blocking:** `PharmacyModerationPort.suspendByOwner/restoreByOwner` toggles `is_owner_blocked` on **every** active branch owned by the user (wired for M05).
+- **Owner blocking:** `PharmacyModerationPort.suspendByOwner/restoreByOwner` toggles `is_owner_blocked` on **every** active branch owned by the user (wired for **M06**).
 
 
 
@@ -394,7 +396,7 @@ Livestock listing image uploads (`POST /api/v1/livestock/{id}/images`) represent
 
      - `Content-Security-Policy: default-src 'none'`
 
-     - `Cache-Control: public, max-age=86400`
+     - `Cache-Control: public, max-age=86400` only for guest requests (guests can only reach publicly visible listing photos); authenticated owner/admin previews of hidden listings use `private, max-age=86400` (M05.2 Checkpoint H)
 
 
 

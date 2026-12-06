@@ -1,7 +1,10 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { AdminLivestockPage } from '@/pages/admin-livestock';
-import { AdminPharmaciesPage } from '@/pages/admin-pharmacies';
-import { AdminVeterinariansPage } from '@/pages/admin-veterinarians';
+const AdminDashboardPage = lazy(() => import('@/pages/admin-dashboard').then(m => ({ default: m.AdminDashboardPage })));
+const AdminVeterinariansPage = lazy(() => import('@/pages/admin-veterinarians').then(m => ({ default: m.AdminVeterinariansPage })));
+const AdminLivestockPage = lazy(() => import('@/pages/admin-livestock').then(m => ({ default: m.AdminLivestockPage })));
+const AdminPharmaciesPage = lazy(() => import('@/pages/admin-pharmacies').then(m => ({ default: m.AdminPharmaciesPage })));
+
 import { HomePage } from '@/pages/home/HomePage';
 import { LoginPage } from '@/pages/login/LoginPage';
 import { LivestockDetailPage } from '@/pages/livestock-detail';
@@ -27,6 +30,7 @@ import { SettingsPage } from '@/pages/settings/SettingsPage';
 import { VeterinarianDetailPage } from '@/pages/veterinarian-detail';
 import { VeterinariansPage } from '@/pages/veterinarians';
 import { DashboardLayout } from '@/widgets/dashboard';
+import { AdminLayout } from '@/widgets/admin-layout';
 import { AppShell } from '@/widgets/layout/AppShell';
 import { AuthLayout } from '@/widgets/layout/AuthLayout';
 import { RequireAuth } from './RequireAuth';
@@ -162,35 +166,14 @@ export function AppRouter() {
           }
         />
 
-        {/* ADMIN veterinary moderation */}
-        <Route
-          path="/admin/veterinarians"
-          element={
-            <RequireAuth roles={['ADMIN']}>
-              <AdminVeterinariansPage />
-            </RequireAuth>
-          }
-        />
+      </Route>
 
-        {/* ADMIN livestock moderation */}
-        <Route
-          path="/admin/livestock"
-          element={
-            <RequireAuth roles={['ADMIN']}>
-              <AdminLivestockPage />
-            </RequireAuth>
-          }
-        />
-
-        {/* ADMIN pharmacy moderation */}
-        <Route
-          path="/admin/pharmacies"
-          element={
-            <RequireAuth roles={['ADMIN']}>
-              <AdminPharmaciesPage />
-            </RequireAuth>
-          }
-        />
+      {/* ---------------- Admin dashboard (premium shell) ---------------- */}
+      <Route element={<RequireAuth roles={['ADMIN']}><AdminLayout /></RequireAuth>}>
+        <Route path="/admin" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminDashboardPage /></Suspense>} />
+        <Route path="/admin/veterinarians" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminVeterinariansPage /></Suspense>} />
+        <Route path="/admin/livestock" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminLivestockPage /></Suspense>} />
+        <Route path="/admin/pharmacies" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminPharmaciesPage /></Suspense>} />
       </Route>
     </Routes>
   );

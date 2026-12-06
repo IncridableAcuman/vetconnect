@@ -27,6 +27,7 @@ import { LocationLabel } from '@/entities/location';
 import { LivestockModerationActions } from '@/features/livestock-moderation';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
+import { TableSkeleton } from '@/shared/ui/loading';
 
 const PAGE_SIZE = 10;
 const priceFormatter = new Intl.NumberFormat('uz-UZ');
@@ -95,7 +96,7 @@ export function AdminLivestockPage() {
       </div>
 
       {listQuery.isLoading ? (
-        <p role="status" className="py-12 text-center text-muted-foreground">Yuklanmoqda…</p>
+        <TableSkeleton rows={4} />
       ) : listQuery.isError ? (
         <div role="alert" className="py-12 text-center">
           <p className="text-destructive">Navbatni yuklashda xatolik.</p>

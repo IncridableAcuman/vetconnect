@@ -312,6 +312,9 @@ The HTTP status accompanies the envelope; the body never leaks stack traces or i
 
 All endpoints require `ADMIN` at both the URL and method-security layers.
 
+> **Status:** the three endpoints below are **IMPLEMENTED**. `GET .../provider-applications/{id}`
+> (detail with applicant summary) is **planned for M06**; see `docs/M06_ADMIN_MANAGEMENT_PLAN.md`.
+
 
 
 | Method | Path | Request Body | Success |
@@ -412,7 +415,7 @@ Reviewing an application twice returns `422 INVALID_STATE_TRANSITION`.
 
 
 
-**Approval workflow:** new profiles `PENDING`; only `ADMIN` approves/rejects; only `APPROVED` profiles are public; rejected profiles can be edited and resubmitted; sensitive edits to approved profiles return to `PENDING`; provider cannot self-approve; every review records reviewer + timestamp. (Unified `/api/v1/admin/moderation/**` orchestration + `ModerationAction` audit logging is M05.)
+**Approval workflow:** new profiles `PENDING`; only `ADMIN` approves/rejects; only `APPROVED` profiles are public; rejected profiles can be edited and resubmitted; sensitive edits to approved profiles return to `PENDING`; provider cannot self-approve; every review records reviewer + timestamp. (Unified `/api/v1/admin/moderation/**` orchestration + `ModerationAction` audit logging is **M06, planned**; see `docs/M06_ADMIN_MANAGEMENT_PLAN.md`.)
 
 
 
@@ -500,7 +503,7 @@ Reviewing an application twice returns `422 INVALID_STATE_TRANSITION`.
 
 
 
-**Approval workflow:** new branches `PENDING`; only `ADMIN` approves/rejects; only `APPROVED` branches are public; rejected branches can be edited and resubmitted; sensitive edits to approved branches return to `PENDING`; provider cannot self-approve; every review records reviewer + timestamp. (Unified `/api/v1/admin/moderation/**` orchestration + `ModerationAction` audit logging is M05.)
+**Approval workflow:** new branches `PENDING`; only `ADMIN` approves/rejects; only `APPROVED` branches are public; rejected branches can be edited and resubmitted; sensitive edits to approved branches return to `PENDING`; provider cannot self-approve; every review records reviewer + timestamp. (Unified `/api/v1/admin/moderation/**` orchestration + `ModerationAction` audit logging is **M06, planned**; see `docs/M06_ADMIN_MANAGEMENT_PLAN.md`.)
 
 
 
@@ -596,7 +599,12 @@ Reviewing an application twice returns `422 INVALID_STATE_TRANSITION`.
 
 ### 4.6 Admin Moderation (`/api/v1/admin/moderation`) — *Moderation Module*
 
-
+> **Status: PLANNED (M06) — NOT IMPLEMENTED.** The Moderation module is currently
+> an empty placeholder and `moderation_actions` does not exist yet. The final
+> reviewed contract is in `docs/M06_ADMIN_MANAGEMENT_PLAN.md` §7; the rows below
+> are the original design and remain the target surface unless the plan says
+> otherwise (the plan keeps per-module moderation endpoints backward
+> compatible and adds an audit written by the existing admin mutation paths).
 
 All endpoints strictly require `ADMIN` role.
 

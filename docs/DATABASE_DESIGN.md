@@ -352,19 +352,25 @@ erDiagram
 
 ### 4.6 Moderation Module Tables
 
+> **Status: PLANNED (M06) — the `moderation_actions` table does not exist yet.**
+> The reviewed design (constraints, metadata allowlist, append-only trigger,
+> FK deletion behavior) is in `docs/M06_ADMIN_MANAGEMENT_PLAN.md` §6. Summary:
+
 #### `moderation_actions`
 - **PK:** `id UUID`
-- **FK:** `moderator_id UUID NOT NULL REFERENCES users(id)`
+- **FK:** `moderator_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT` (an admin with audit history cannot be hard-deleted; the MVP has no user deletion)
 - **Columns:**
-  - `target_type VARCHAR(32) NOT NULL` — `CHECK (target_type IN ('VETERINARIAN_PROFILE', 'PHARMACY_PROFILE', 'LIVESTOCK_LISTING', 'USER'))`
-  - `target_id UUID NOT NULL` — logical reference to target entity ID (no cross-module polymorphic FK).
+  - `target_type VARCHAR(32) NOT NULL` — `CHECK (target_type IN ('VETERINARIAN_PROFILE', 'PHARMACY_PROFILE', 'LIVESTOCK_LISTING', 'USER', 'PROVIDER_APPLICATION'))`
+  - `target_id UUID NOT NULL` — logical reference to target entity ID (no cross-module polymorphic FK; survives target deletion)
   - `action_type VARCHAR(32) NOT NULL` — `CHECK (action_type IN ('APPROVE', 'REJECT', 'BLOCK_USER', 'UNBLOCK_USER'))`
-  - `reason TEXT NULL` — required by domain validation for `REJECT` and `BLOCK_USER`.
-  - `created_at TIMESTAMPTZ NOT NULL`
+  - `reason TEXT NULL` — required (trimmed ≥3) by DB CHECK for `REJECT` and `BLOCK_USER`
+  - `metadata JSONB NULL` — `CHECK (jsonb_typeof(metadata) = 'object')`; allowlisted non-sensitive keys only
+  - `created_at TIMESTAMPTZ NOT NULL` (no `updated_at`; append-only)
 - **Indexes:**
   - `idx_moderation_actions_target (target_type, target_id, created_at DESC)`
   - `idx_moderation_actions_moderator (moderator_id, created_at DESC)`
   - `idx_moderation_actions_created_at (created_at DESC)`
+- **Tamper resistance:** trigger `trg_moderation_actions_append_only` rejects `UPDATE` and `DELETE`; the repository exposes insert/find only and there is no HTTP mutation route.
 
 ---
 
