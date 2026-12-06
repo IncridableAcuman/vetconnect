@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LivestockPhotoManager } from './LivestockPhotoManager';
 
-const apiPostForm = vi.fn(); const apiDelete = vi.fn(); const apiPut = vi.fn(); const apiPost = vi.fn();
+const apiPostForm = vi.fn(); const apiDelete = vi.fn(); const apiPut = vi.fn(); const apiPost = vi.fn(); const apiGetBlob = vi.fn();
 vi.mock('@/shared/api/apiClient', async () => {
   const a = await vi.importActual<typeof import('@/shared/api/apiClient')>('@/shared/api/apiClient');
   return {
@@ -12,6 +12,7 @@ vi.mock('@/shared/api/apiClient', async () => {
     apiDelete: (...x: unknown[]) => apiDelete(...x),
     apiPut: (...x: unknown[]) => apiPut(...x),
     apiPost: (...x: unknown[]) => apiPost(...x),
+    apiGetBlob: (...x: unknown[]) => apiGetBlob(...x),
   };
 });
 
@@ -25,7 +26,8 @@ const PHOTOS = [
 ];
 
 beforeEach(() => {
-  apiPostForm.mockReset(); apiDelete.mockReset(); apiPut.mockReset(); apiPost.mockReset();
+  apiPostForm.mockReset(); apiDelete.mockReset(); apiPut.mockReset(); apiPost.mockReset(); apiGetBlob.mockReset();
+  apiGetBlob.mockResolvedValue(new Blob());
 });
 
 describe('LivestockPhotoManager', () => {

@@ -49,7 +49,9 @@ describe('pharmacy routes', () => {
     window.history.pushState({}, '', '/pharmacies');
     render(<App />);
 
-    expect(screen.getByRole('heading', { name: 'Dorixonalar katalogi' })).toBeInTheDocument();
+    // The public directory was redesigned (Checkpoint E): the visible title is
+    // now "Dorixonalar" instead of the old "Dorixonalar katalogi".
+    expect(screen.getByRole('heading', { name: 'Dorixonalar' })).toBeInTheDocument();
   });
 
   it('redirects authenticated non-providers away from provider pharmacy management', () => {

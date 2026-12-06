@@ -53,8 +53,8 @@ export function fetchLivestockDetail(id: string): Promise<Livestock> {
 }
 
 // Owner
-export function fetchMyLivestock(): Promise<PageResponse<LivestockOwner>> {
-  return apiGet<PageResponse<LivestockOwner>>('/my/livestock');
+export function fetchMyLivestock(page = 0, size = 12): Promise<PageResponse<LivestockOwner>> {
+  return apiGet<PageResponse<LivestockOwner>>(`/my/livestock?page=${page}&size=${size}`);
 }
 export function fetchMyLivestockStats(): Promise<LivestockOwnerStats> {
   return apiGet<LivestockOwnerStats>('/my/livestock/stats');
@@ -73,6 +73,10 @@ export function updateLivestockStatus(id: string, listingStatus: LivestockListin
 }
 export function resubmitLivestock(id: string): Promise<LivestockOwner> {
   return apiPost<LivestockOwner>(`/my/livestock/${id}/resubmit`);
+}
+/** Soft-deletes the listing; it disappears from public, owner and admin views. */
+export function deleteLivestock(id: string): Promise<void> {
+  return apiDelete(`/my/livestock/${id}`);
 }
 
 // Photos

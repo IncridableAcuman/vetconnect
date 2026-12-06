@@ -63,8 +63,6 @@ export function LivestockForm({ mode, existing, onSaved, onCancel }: LivestockFo
     enabled: Boolean(regionId),
   });
 
-  useEffect(() => { setValue('districtId', ''); }, [regionId, setValue]);
-
   useEffect(() => {
     if (existing) {
       reset({
@@ -143,7 +141,7 @@ export function LivestockForm({ mode, existing, onSaved, onCancel }: LivestockFo
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Viloyat" htmlFor="regionId" error={errors.regionId?.message}>
           <Controller name="regionId" control={control} render={({ field }) => (
-            <select id="regionId" className={selectClassName} value={field.value} onChange={field.onChange} onBlur={field.onBlur}>
+            <select id="regionId" className={selectClassName} value={field.value} onChange={(event) => { field.onChange(event); setValue('districtId', ''); }} onBlur={field.onBlur}>
               <option value="">Tanlang…</option>
               {(regionsQuery.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.nameUz}</option>)}
             </select>

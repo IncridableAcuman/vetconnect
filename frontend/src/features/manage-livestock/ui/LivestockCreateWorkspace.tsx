@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
   ArrowLeft,
@@ -37,6 +37,7 @@ import { fetchDistricts, fetchRegions, locationQueryKeys } from '@/entities/loca
 import { ApiClientError } from '@/shared/api/apiClient';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Textarea } from '@/shared/ui/textarea';
@@ -125,12 +126,6 @@ export function LivestockCreateWorkspace({ onCancel, onCreated }: LivestockCreat
     queryFn: () => fetchDistricts(regionId),
     enabled: Boolean(regionId),
   });
-
-  // A district from a previous region is never a valid combination.
-  useEffect(() => {
-    if (!regionId) return;
-    setValue('districtId', '');
-  }, [regionId, setValue]);
 
   const regionName = regionsQuery.data?.find((region) => region.id === regionId)?.nameUz;
   const districtName = districtsQuery.data?.find((district) => district.id === districtId)?.nameUz;
@@ -469,7 +464,8 @@ export function LivestockCreateWorkspace({ onCancel, onCreated }: LivestockCreat
                       id="regionId"
                       className={selectClassName}
                       value={field.value}
-                      onChange={field.onChange}
+                      // A district from a previous region is never a valid combination.
+                      onChange={(event) => { field.onChange(event); setValue('districtId', ''); }}
                       onBlur={field.onBlur}
                       disabled={regionsQuery.isLoading}
                       aria-invalid={Boolean(errors.regionId)}
@@ -618,29 +614,16 @@ export function LivestockCreateWorkspace({ onCancel, onCreated }: LivestockCreat
         </aside>
       </form>
 
-      {confirmCancel ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="cancel-listing-title"
-            className="w-full max-w-md rounded-2xl border border-line bg-white p-5 shadow-xl"
-          >
-            <h2 id="cancel-listing-title" className="text-lg font-bold text-ink">E’lonni bekor qilasizmi?</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Kiritilgan ma’lumotlar saqlanmaydi.</p>
-            <div className="mt-5 flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setConfirmCancel(false)}>Davom etish</Button>
-              <Button
-                type="button"
-                className="bg-danger text-white hover:bg-danger/90"
-                onClick={() => { setConfirmCancel(false); onCancel(); }}
-              >
-                Bekor qilish
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <ConfirmDialog
+        open={confirmCancel}
+        title="E’lonni bekor qilasizmi?"
+        description="Kiritilgan ma’lumotlar saqlanmaydi."
+        confirmLabel="Bekor qilish"
+        cancelLabel="Davom etish"
+        destructive
+        onConfirm={() => { setConfirmCancel(false); onCancel(); }}
+        onCancel={() => setConfirmCancel(false)}
+      />
     </div>
   );
 }

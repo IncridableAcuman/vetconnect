@@ -9,3 +9,9 @@ if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {
 if (typeof window !== 'undefined') {
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 }
+
+// jsdom does not implement object URLs used by authenticated photo previews.
+if (typeof URL !== 'undefined' && typeof URL.createObjectURL !== 'function') {
+  URL.createObjectURL = vi.fn(() => 'blob:test') as unknown as typeof URL.createObjectURL;
+  URL.revokeObjectURL = vi.fn() as unknown as typeof URL.revokeObjectURL;
+}

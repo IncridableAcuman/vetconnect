@@ -10,6 +10,7 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import {
+  LivestockPhotoImage,
   livestockQueryKeys,
   removeLivestockPhoto,
   reorderLivestockPhotos,
@@ -189,7 +190,7 @@ export function LivestockPhotoManager({ listingId, photos }: { listingId: string
           {ordered.map((photo, index) => (
             <li key={photo.id} className="group overflow-hidden rounded-xl border border-line bg-white">
               <div className="relative aspect-[4/3] bg-subtle">
-                <img src={photo.url} alt="" className="h-full w-full object-cover" />
+                <LivestockPhotoImage url={photo.url} authenticated className="h-full w-full object-cover" />
                 {photo.primary ? (
                   <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow">
                     <Star className="h-3 w-3" aria-hidden="true" /> Asosiy

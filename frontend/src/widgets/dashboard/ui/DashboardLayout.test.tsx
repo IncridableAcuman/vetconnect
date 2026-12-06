@@ -54,7 +54,7 @@ describe('persistent DashboardLayout', () => {
   it.each([
     ['/profile', 'Profil'],
     ['/profile/me', 'Mening profilim'],
-    ['/profile/listings', 'Mening e\'lonlarim'],
+    ['/profile/listings', 'Mening e’lonlarim'],
     ['/profile/provider-application', null],
     ['/profile/settings', 'Sozlamalar'],
     ['/profile/edit', null],

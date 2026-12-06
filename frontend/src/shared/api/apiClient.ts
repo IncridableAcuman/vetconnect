@@ -176,14 +176,27 @@ async function request<T>(path: string, options: RequestOptions): Promise<T> {
     if (session) {
       const retried = await send(path, options);
       const retriedPayload = await readPayload(retried);
-      if (!retried.ok || !(retriedPayload as ApiResponse<T> | null)?.success) {
+      if (!retried.ok) {
+        throw toError(retried, retriedPayload);
+      }
+      if (retriedPayload === null) {
+        return undefined as T;
+      }
+      if (!(retriedPayload as ApiResponse<T>).success) {
         throw toError(retried, retriedPayload);
       }
       return (retriedPayload as ApiResponse<T>).data;
     }
   }
 
-  if (!response.ok || !(payload as ApiResponse<T> | null)?.success) {
+  if (!response.ok) {
+    throw toError(response, payload);
+  }
+  // 204 No Content (photo/listing delete) carries no envelope - that is success.
+  if (payload === null) {
+    return undefined as T;
+  }
+  if (!(payload as ApiResponse<T>).success) {
     throw toError(response, payload);
   }
 
@@ -230,6 +243,25 @@ export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
     method: 'GET',
     headers: init?.headers,
   });
+}
+
+/**
+ * GET a binary resource (livestock photo bytes) with the bearer token. `<img>`
+ * cannot send Authorization headers, so owner previews of non-public photos are
+ * fetched here and rendered from an object URL.
+ */
+export async function apiGetBlob(path: string): Promise<Blob> {
+  let response = await send(path, { method: 'GET' });
+  if (response.status === 401 && !path.startsWith('/auth/')) {
+    const session = await refreshSession();
+    if (session) {
+      response = await send(path, { method: 'GET' });
+    }
+  }
+  if (!response.ok) {
+    throw toError(response, await readPayload(response));
+  }
+  return response.blob();
 }
 
 export async function apiPost<T>(path: string, body?: unknown): Promise<T> {

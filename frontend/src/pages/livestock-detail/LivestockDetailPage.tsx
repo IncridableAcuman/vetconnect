@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { fetchLivestockDetail, livestockQueryKeys, LIVESTOCK_GENDER_LABELS, LIVESTOCK_TYPE_LABELS } from '@/entities/livestock';
+import { fetchLivestockDetail, livestockQueryKeys, LIVESTOCK_GENDER_LABELS, LIVESTOCK_TYPE_LABELS, resolvePhotoUrl } from '@/entities/livestock';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
 
@@ -29,7 +29,7 @@ export function LivestockDetailPage() {
       <Card><CardContent className="space-y-4 p-6">
         {photos.length ? (
           <div className="grid gap-2 sm:grid-cols-2">
-            {photos.map((p) => <img key={p.id} src={p.url} alt={l.title} className="h-48 w-full rounded-lg object-cover" />)}
+            {photos.map((p) => <img key={p.id} src={resolvePhotoUrl(p.url)} alt={l.title} className="h-48 w-full rounded-lg object-cover" />)}
           </div>
         ) : null}
         <header><h1 className="text-2xl font-bold">{l.title}</h1></header>

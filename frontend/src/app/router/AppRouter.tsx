@@ -6,7 +6,12 @@ import { HomePage } from '@/pages/home/HomePage';
 import { LoginPage } from '@/pages/login/LoginPage';
 import { LivestockDetailPage } from '@/pages/livestock-detail';
 import { LivestockPage } from '@/pages/livestock';
-import { MyLivestockPage } from '@/pages/my-livestock';
+import {
+  LivestockCreatePage,
+  LivestockEditPage,
+  LivestockOwnerViewPage,
+  MyLivestockPage,
+} from '@/pages/my-livestock';
 import { NotFoundPage } from '@/pages/not-found/NotFoundPage';
 import { PharmaciesPage } from '@/pages/pharmacies';
 import { PharmacyDetailPage } from '@/pages/pharmacy-detail';
@@ -86,6 +91,30 @@ export function AppRouter() {
           element={
             <RequireAuth roles={['USER', 'PROVIDER']}>
               <MyLivestockPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/profile/listings/new"
+          element={
+            <RequireAuth roles={['USER', 'PROVIDER']}>
+              <LivestockCreatePage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/profile/listings/:id"
+          element={
+            <RequireAuth roles={['USER', 'PROVIDER']}>
+              <LivestockOwnerViewPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/profile/listings/:id/edit"
+          element={
+            <RequireAuth roles={['USER', 'PROVIDER']}>
+              <LivestockEditPage />
             </RequireAuth>
           }
         />

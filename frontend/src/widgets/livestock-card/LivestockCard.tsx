@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { MapPin } from 'lucide-react';
 import type { Livestock } from '@/entities/livestock';
-import { LIVESTOCK_GENDER_LABELS, LIVESTOCK_TYPE_LABELS } from '@/entities/livestock';
+import { LIVESTOCK_GENDER_LABELS, LIVESTOCK_TYPE_LABELS, resolvePhotoUrl } from '@/entities/livestock';
 import { Card, CardContent } from '@/shared/ui/card';
 
 export function formatLivestockAge(ageInMonths: number | null): string | null {
@@ -27,7 +27,7 @@ export function LivestockCard({ listing }: { listing: Livestock }) {
     <Card className="group relative h-full overflow-hidden transition-shadow duration-300 hover:border-primary/30 hover:shadow-[0_18px_40px_-28px_rgba(13,43,29,0.55)]">
       {photo ? (
         <img
-          src={photo.url}
+          src={resolvePhotoUrl(photo.url)}
           alt={listing.title}
           loading="lazy"
           className="h-40 w-full object-cover"
