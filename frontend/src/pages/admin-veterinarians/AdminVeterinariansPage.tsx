@@ -30,8 +30,8 @@ export function AdminVeterinariansPage() {
   });
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 py-8">
-      <header className="mb-6">
+    <div className="w-full space-y-5">
+      <header className="min-w-0">
         <h1 className="text-2xl font-bold">Veterinar profillarini moderatsiya qilish</h1>
         <p className="text-sm text-muted-foreground">
           Ko'rib chiqilmagan profillarni tasdiqlang yoki sabab bilan rad eting.

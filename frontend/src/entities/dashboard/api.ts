@@ -9,6 +9,7 @@ export const dashboardApi = {
    * Get admin dashboard statistics.
    */
   getDashboard(): Promise<AdminDashboardResponse> {
-    return apiGet<AdminDashboardResponse>('/api/v1/admin/dashboard');
+    // `apiBaseUrl` already ends with `/api/v1`; paths here are relative to it.
+    return apiGet<AdminDashboardResponse>('/admin/dashboard');
   },
 };

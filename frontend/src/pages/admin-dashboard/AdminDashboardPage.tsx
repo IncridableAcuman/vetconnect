@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ShieldCheck, Users, Stethoscope, Store, PawPrint, ClipboardList, AlertCircle, Clock, UserCheck, UserX, ShieldAlert, TrendingUp, Database } from 'lucide-react';
+import { ShieldCheck, Users, Stethoscope, Store, PawPrint, Settings, AlertCircle, Clock, UserCheck, UserX, ShieldAlert, TrendingUp, Database } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { DashboardSkeleton } from '@/shared/ui/loading';
 import { dashboardApi } from '@/entities/dashboard';
@@ -11,7 +11,7 @@ const MODULES = [
   { to: '/admin/pharmacies', label: 'Pharmacies', icon: Store },
   { to: '/admin/livestock', label: 'Livestock', icon: PawPrint },
   { to: '/admin/users', label: 'Users', icon: Users },
-  { to: '/admin/moderation', label: 'Moderation', icon: ClipboardList },
+  { to: '/admin/settings', label: 'Settings', icon: Settings },
 ] as const;
 
 interface StatCardProps {

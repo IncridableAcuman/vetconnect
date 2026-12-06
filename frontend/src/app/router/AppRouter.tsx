@@ -1,9 +1,11 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
 const AdminDashboardPage = lazy(() => import('@/pages/admin-dashboard').then(m => ({ default: m.AdminDashboardPage })));
 const AdminVeterinariansPage = lazy(() => import('@/pages/admin-veterinarians').then(m => ({ default: m.AdminVeterinariansPage })));
 const AdminLivestockPage = lazy(() => import('@/pages/admin-livestock').then(m => ({ default: m.AdminLivestockPage })));
 const AdminPharmaciesPage = lazy(() => import('@/pages/admin-pharmacies').then(m => ({ default: m.AdminPharmaciesPage })));
+const AdminUsersPage = lazy(() => import('@/pages/admin-users').then(m => ({ default: m.AdminUsersPage })));
+const AdminSettingsPage = lazy(() => import('@/pages/admin-settings').then(m => ({ default: m.AdminSettingsPage })));
 
 import { HomePage } from '@/pages/home/HomePage';
 import { LoginPage } from '@/pages/login/LoginPage';
@@ -174,6 +176,24 @@ export function AppRouter() {
         <Route path="/admin/veterinarians" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminVeterinariansPage /></Suspense>} />
         <Route path="/admin/livestock" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminLivestockPage /></Suspense>} />
         <Route path="/admin/pharmacies" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminPharmaciesPage /></Suspense>} />
+        <Route path="/admin/users" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminUsersPage /></Suspense>} />
+        <Route path="/admin/settings" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminSettingsPage /></Suspense>} />
+        {/* Unknown admin URLs stay inside the admin shell (no public 404 shell). */}
+        <Route
+          path="/admin/*"
+          element={
+            <div className="rounded-2xl border border-line bg-white px-6 py-16 text-center">
+              <p className="text-sm font-semibold uppercase tracking-wider text-primary">404</p>
+              <h2 className="mt-2 text-xl font-extrabold text-ink">Admin sahifasi topilmadi</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Bu manzil mavjud emas. Chap menyudan bo‘limni tanlang.
+              </p>
+              <Link to="/admin" className="mt-4 inline-flex text-sm font-semibold text-primary underline-offset-4 hover:underline">
+                Boshqaruv paneliga qaytish
+              </Link>
+            </div>
+          }
+        />
       </Route>
     </Routes>
   );
