@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { livestockSchema } from './livestockSchema';
+import { livestockSchema, numberInputValue } from './livestockSchema';
 
 const valid = {
   title: 'Qoramol sotiladi', description: 'Sog\'lom', livestockType: 'CATTLE' as const, breed: 'Holstein',
@@ -23,6 +23,16 @@ describe('livestockSchema', () => {
     expect(livestockSchema.safeParse({ ...valid, quantity: 1.5 }).success).toBe(false);
   });
   it('price non-negative', () => expect(livestockSchema.safeParse({ ...valid, price: -1 }).success).toBe(false));
+  it('requires quantity and price instead of defaulting them', () => {
+    expect(livestockSchema.safeParse({ ...valid, quantity: undefined }).success).toBe(false);
+    expect(livestockSchema.safeParse({ ...valid, price: undefined }).success).toBe(false);
+  });
+  it('maps empty numeric inputs to undefined, not NaN', () => {
+    expect(numberInputValue('')).toBeUndefined();
+    expect(numberInputValue('12')).toBe(12);
+    expect(livestockSchema.safeParse({ ...valid, ageInMonths: numberInputValue('') }).success).toBe(true);
+    expect(livestockSchema.safeParse({ ...valid, weightKg: numberInputValue('') }).success).toBe(true);
+  });
   it('ageInMonths optional non-negative int', () => {
     expect(livestockSchema.safeParse({ ...valid, ageInMonths: undefined }).success).toBe(true);
     expect(livestockSchema.safeParse({ ...valid, ageInMonths: -1 }).success).toBe(false);

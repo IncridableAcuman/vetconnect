@@ -10,19 +10,23 @@ export const livestockSchema = z.object({
   breed: z.string().trim().max(100, 'Turkum juda uzun').optional().or(z.literal('')),
   gender: z.enum(LIVESTOCK_GENDERS, { errorMap: () => ({ message: 'Jins tanlanishi shart' }) }),
   ageInMonths: z
-    .number({ invalid_type_error: 'Yosh kiritilishi shart' })
+    .number({ invalid_type_error: 'Yosh noto\'g\'ri kiritilgan' })
     .int('Yosh butun son bo\'lishi kerak')
     .min(0, 'Yosh 0 dan kichik bo\'lishi mumkin emas')
     .max(600, 'Yosh juda katta')
-    .optional()
-    .or(z.literal('').transform(() => undefined)),
+    .optional(),
   weightKg: z
-    .number({ invalid_type_error: 'Vazn noto\'g\'ri' })
+    .number({ invalid_type_error: 'Vazn noto\'g\'ri kiritilgan' })
     .min(0, 'Vazn 0 dan kichik bo\'lishi mumkin emas')
-    .optional()
-    .or(z.literal('').transform(() => undefined)),
-  quantity: z.number({ invalid_type_error: 'Soni kiritilishi shart' }).int('Soni butun son bo\'lishi kerak').min(1, 'Soni kamida 1 bo\'lishi kerak').max(10000, 'Soni juda katta'),
-  price: z.number({ invalid_type_error: 'Narx kiritilishi shart' }).min(0, 'Narx 0 dan kichik bo\'lishi mumkin emas'),
+    .optional(),
+  quantity: z
+    .number({ required_error: 'Soni kiritilishi shart', invalid_type_error: 'Soni kiritilishi shart' })
+    .int('Soni butun son bo\'lishi kerak')
+    .min(1, 'Soni kamida 1 bo\'lishi kerak')
+    .max(10000, 'Soni juda katta'),
+  price: z
+    .number({ required_error: 'Narx kiritilishi shart', invalid_type_error: 'Narx kiritilishi shart' })
+    .min(0, 'Narx 0 dan kichik bo\'lishi mumkin emas'),
   currency: z.literal('UZS').default('UZS'),
   regionId: z.string().min(1, 'Viloyat tanlanishi shart'),
   districtId: z.string().min(1, 'Tuman tanlanishi shart'),
@@ -32,8 +36,17 @@ export const livestockSchema = z.object({
 
 export type LivestockFormValues = z.infer<typeof livestockSchema>;
 
-export const emptyLivestockValues: LivestockFormValues = {
+/**
+ * Numeric inputs are registered with `setValueAs` so an empty field becomes
+ * `undefined` instead of `NaN`. Required fields (quantity/price) stay empty by
+ * default - no misleading `1`/`0` placeholders.
+ */
+export const emptyLivestockValues: Partial<LivestockFormValues> = {
   title: '', description: '', livestockType: 'CATTLE', breed: '', gender: 'MALE',
-  ageInMonths: undefined, weightKg: undefined, quantity: 1, price: 0, currency: 'UZS',
-  regionId: '', districtId: '', address: '', contactPhone: '',
+  ageInMonths: undefined, weightKg: undefined, quantity: undefined, price: undefined,
+  currency: 'UZS', regionId: '', districtId: '', address: '', contactPhone: '',
 };
+
+/** `valueAsNumber` replacement: empty string → undefined, otherwise a number. */
+export const numberInputValue = (value: string): number | undefined =>
+  value === '' ? undefined : Number(value);

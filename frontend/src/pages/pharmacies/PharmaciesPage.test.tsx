@@ -92,7 +92,7 @@ describe('PharmaciesPage', () => {
       return Promise.resolve([]);
     });
     renderWithProviders(<PharmaciesPage />);
-    expect(await screen.findByText(/Hech qanday dorixona topilmadi/)).toBeInTheDocument();
+    expect(await screen.findByText(/Hozircha dorixonalar topilmadi/)).toBeInTheDocument();
   });
 
   it('shows error state with retry', async () => {

@@ -86,7 +86,7 @@ describe('VeterinariansPage', () => {
       return Promise.resolve([]);
     });
     renderWithProviders(<VeterinariansPage />);
-    expect(await screen.findByText(/Hech qanday veterinar topilmadi/)).toBeInTheDocument();
+    expect(await screen.findByText(/Veterinarlar topilmadi/)).toBeInTheDocument();
   });
 
   it('shows error state with retry', async () => {

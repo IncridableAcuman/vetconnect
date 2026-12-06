@@ -19,7 +19,7 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Textarea } from '@/shared/ui/textarea';
-import { emptyLivestockValues, livestockSchema, type LivestockFormValues } from '../model/livestockSchema';
+import { emptyLivestockValues, livestockSchema, numberInputValue, type LivestockFormValues } from '../model/livestockSchema';
 
 interface LivestockFormProps {
   mode: 'create' | 'edit';
@@ -124,19 +124,19 @@ export function LivestockForm({ mode, existing, onSaved, onCancel }: LivestockFo
           )} />
         </Field>
         <Field label="Yosh (oyda)" htmlFor="ageInMonths" error={errors.ageInMonths?.message}>
-          <Input id="ageInMonths" type="number" min={0} {...register('ageInMonths', { valueAsNumber: true })} />
+          <Input id="ageInMonths" type="number" min={0} {...register('ageInMonths', { setValueAs: numberInputValue })} />
         </Field>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Vazn (kg)" htmlFor="weightKg" error={errors.weightKg?.message}>
-          <Input id="weightKg" type="number" min={0} step="0.01" {...register('weightKg', { valueAsNumber: true })} />
+          <Input id="weightKg" type="number" min={0} step="0.01" {...register('weightKg', { setValueAs: numberInputValue })} />
         </Field>
         <Field label="Soni" htmlFor="quantity" error={errors.quantity?.message}>
-          <Input id="quantity" type="number" min={1} {...register('quantity', { valueAsNumber: true })} />
+          <Input id="quantity" type="number" min={1} {...register('quantity', { setValueAs: numberInputValue })} />
         </Field>
         <Field label="Narx (UZS)" htmlFor="price" error={errors.price?.message}>
-          <Input id="price" type="number" min={0} step="0.01" {...register('price', { valueAsNumber: true })} />
+          <Input id="price" type="number" min={0} step="0.01" {...register('price', { setValueAs: numberInputValue })} />
         </Field>
       </div>
 

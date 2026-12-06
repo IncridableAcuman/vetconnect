@@ -8,8 +8,12 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { VeterinarianCard } from '@/widgets/veterinarian-card';
+import { Search, Stethoscope } from 'lucide-react';
 
 const PAGE_SIZE = 12;
+
+const selectClassName =
+  'flex h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
 
 export function VeterinariansPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -59,139 +63,188 @@ export function VeterinariansPage() {
     setSearchParams(next);
   };
 
+  const resetFilters = () => {
+    setNameInput('');
+    setSearchParams(new URLSearchParams());
+  };
+
   const totalPages = veterinariansQuery.data?.totalPages ?? 0;
+  const totalElements = veterinariansQuery.data?.totalElements ?? 0;
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 py-8">
-      <header className="mb-6">
-        <h1 className="text-2xl font-bold">Veterinarlar katalogi</h1>
-        <p className="text-muted-foreground">
-          Tasdiqlangan veterinar mutaxassislarini qidiring va filtrlang.
-        </p>
-      </header>
-
-      <section aria-label="Filtrlar" className="mb-6 grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="space-y-1.5">
-          <Label htmlFor="vet-name">Ism yoki familiya</Label>
-          <Input
-            id="vet-name"
-            value={nameInput}
-            onChange={(e) => {
-              setNameInput(e.target.value);
-              // keep URL in sync without resetting controlled input
-              const next = new URLSearchParams(searchParams);
-              if (e.target.value) next.set('name', e.target.value);
-              else next.delete('name');
-              next.delete('page');
-              setSearchParams(next, { replace: true });
-            }}
-            placeholder="Qidirish…"
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="vet-specialization">Mutaxassislik</Label>
-          <select
-            id="vet-specialization"
-            className={selectClassName}
-            value={specialization}
-            onChange={(e) => updateParam('specialization', e.target.value)}
-          >
-            <option value="">Barchasi</option>
-            {SPECIALIZATION_OPTIONS.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="vet-region">Viloyat</Label>
-          <select
-            id="vet-region"
-            className={selectClassName}
-            value={regionId}
-            onChange={(e) => {
-              const next = new URLSearchParams(searchParams);
-              if (e.target.value) next.set('regionId', e.target.value);
-              else next.delete('regionId');
-              next.delete('districtId');
-              next.delete('page');
-              setSearchParams(next);
-            }}
-          >
-            <option value="">Barchasi</option>
-            {(regionsQuery.data ?? []).map((r) => (
-              <option key={r.id} value={r.id}>{r.nameUz}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="vet-district">Tuman</Label>
-          <select
-            id="vet-district"
-            className={selectClassName}
-            value={districtId}
-            onChange={(e) => updateParam('districtId', e.target.value)}
-            disabled={!regionId}
-          >
-            <option value="">Barchasi</option>
-            {(districtsQuery.data ?? []).map((d) => (
-              <option key={d.id} value={d.id}>{d.nameUz}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="vet-min-experience">Min. tajriba (yil)</Label>
-          <Input
-            id="vet-min-experience"
-            type="number"
-            min={0}
-            value={minExperienceParam}
-            onChange={(e) => updateParam('minExperience', e.target.value)}
-            placeholder="0"
-          />
+    <div className="min-h-screen bg-[#F6F8F7]">
+      <section className="border-b border-[#E4EAE6] bg-white">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 py-12 md:grid-cols-2 md:py-16">
+          <div>
+            <p className="mb-3 text-xs font-semibold tracking-[0.2em] text-[#16845B]">
+              VETERINARY PROFESSIONAL NETWORK
+            </p>
+            <h1 className="text-3xl font-bold tracking-tight text-[#172923] md:text-4xl">
+              Veterinariya mutaxassislari
+            </h1>
+            <p className="mt-4 max-w-xl text-base text-[#718078]">
+              Hayvonlar salomatligi uchun ishonchli va malakali veterinariya mutaxassislarini toping.
+            </p>
+          </div>
+          <div className="flex justify-center md:justify-end">
+            <div className="relative flex h-44 w-44 items-center justify-center rounded-3xl bg-[#EAF5EF]">
+              <Stethoscope className="h-20 w-20 text-[#16845B]" aria-hidden="true" />
+            </div>
+          </div>
         </div>
       </section>
 
-      {veterinariansQuery.isLoading ? (
-        <p role="status" className="py-12 text-center text-muted-foreground">Yuklanmoqda…</p>
-      ) : veterinariansQuery.isError ? (
-        <div role="alert" className="py-12 text-center">
-          <p className="text-destructive">Ma'lumotlarni yuklashda xatolik yuz berdi.</p>
-          <Button variant="outline" className="mt-4" onClick={() => veterinariansQuery.refetch()}>
-            Qayta urinish
-          </Button>
-        </div>
-      ) : (veterinariansQuery.data?.items.length ?? 0) === 0 ? (
-        <p className="py-12 text-center text-muted-foreground">
-          Hech qanday veterinar topilmadi. Filtrlarni o'zgartirib ko'ring.
-        </p>
-      ) : (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {veterinariansQuery.data!.items.map((v) => (
-              <VeterinarianCard key={v.id} veterinarian={v} />
-            ))}
-          </div>
+      <main className="mx-auto max-w-7xl px-4 py-8">
+        <section aria-label="Filtrlar" className="mb-8 rounded-2xl border border-[#E4EAE6] bg-white p-5 shadow-sm">
+          <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="vet-name">Ism yoki familiya</Label>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#718078]" aria-hidden="true" />
+                <Input
+                  id="vet-name"
+                  className="pl-9"
+                  value={nameInput}
+                  onChange={(e) => {
+                    setNameInput(e.target.value);
+                    const next = new URLSearchParams(searchParams);
+                    if (e.target.value) next.set('name', e.target.value);
+                    else next.delete('name');
+                    next.delete('page');
+                    setSearchParams(next, { replace: true });
+                  }}
+                  placeholder="Veterinar ismini kiriting..."
+                />
+              </div>
+            </div>
 
-          <nav aria-label="Sahifalash" className="mt-6 flex items-center justify-between">
-            <Button variant="outline" disabled={!veterinariansQuery.data?.hasPrevious} onClick={() => setPage(page - 1)}>
-              Oldingi
-            </Button>
-            <span className="text-sm text-muted-foreground">
-              {page + 1} / {Math.max(totalPages, 1)}
+            <div className="space-y-1.5">
+              <Label htmlFor="vet-specialization">Mutaxassislik</Label>
+              <select
+                id="vet-specialization"
+                className={selectClassName}
+                value={specialization}
+                onChange={(e) => updateParam('specialization', e.target.value)}
+              >
+                <option value="">Barchasi</option>
+                {SPECIALIZATION_OPTIONS.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="vet-region">Viloyat</Label>
+              <select
+                id="vet-region"
+                className={selectClassName}
+                value={regionId}
+                onChange={(e) => {
+                  const next = new URLSearchParams(searchParams);
+                  if (e.target.value) next.set('regionId', e.target.value);
+                  else next.delete('regionId');
+                  next.delete('districtId');
+                  next.delete('page');
+                  setSearchParams(next);
+                }}
+              >
+                <option value="">Barchasi</option>
+                {(regionsQuery.data ?? []).map((r) => (
+                  <option key={r.id} value={r.id}>{r.nameUz}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="vet-district">Tuman</Label>
+              <select
+                id="vet-district"
+                className={selectClassName}
+                value={districtId}
+                onChange={(e) => updateParam('districtId', e.target.value)}
+                disabled={!regionId}
+              >
+                <option value="">Barchasi</option>
+                {(districtsQuery.data ?? []).map((d) => (
+                  <option key={d.id} value={d.id}>{d.nameUz}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="vet-min-exp">Min. tajriba (yil)</Label>
+              <Input
+                id="vet-min-exp"
+                type="number"
+                min={0}
+                value={minExperienceParam}
+                onChange={(e) => updateParam('minExperience', e.target.value)}
+                placeholder="0"
+              />
+            </div>
+          </div>
+        </section>
+
+        <header className="mb-4 flex items-center justify-between">
+          <div>
+            <h2 className="text-xl font-semibold text-[#172923]">Veterinarlar</h2>
+            <p className="text-sm text-[#718078]">O'zbekiston bo'ylab tasdiqlangan veterinariya mutaxassislari.</p>
+          </div>
+          {!veterinariansQuery.isLoading && !veterinariansQuery.isError && (
+            <span className="rounded-full bg-[#EAF5EF] px-3 py-1 text-sm font-medium text-[#0B3D2E]">
+              {totalElements} ta mutaxassis
             </span>
-            <Button variant="outline" disabled={!veterinariansQuery.data?.hasNext} onClick={() => setPage(page + 1)}>
-              Keyingi
+          )}
+        </header>
+
+        {veterinariansQuery.isLoading ? (
+          <div role="status" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="h-44 animate-pulse rounded-2xl bg-white" />
+            ))}
+            <span className="sr-only">Yuklanmoqda…</span>
+          </div>
+        ) : veterinariansQuery.isError ? (
+          <div role="alert" className="rounded-2xl border border-[#E4EAE6] bg-white py-12 text-center">
+            <p className="text-lg font-semibold text-[#172923]">Ma'lumotlarni yuklab bo'lmadi</p>
+            <p className="mt-2 text-[#718078]">Veterinarlar ro'yxatini olishda xatolik yuz berdi. Qayta urinib ko'ring.</p>
+            <Button variant="outline" className="mt-4" onClick={() => veterinariansQuery.refetch()}>
+              Qayta urinish
             </Button>
-          </nav>
-        </>
-      )}
+          </div>
+        ) : (veterinariansQuery.data?.items.length ?? 0) === 0 ? (
+          <div className="rounded-2xl border border-[#E4EAE6] bg-white py-12 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF5EF]">
+              <Stethoscope className="h-8 w-8 text-[#16845B]" aria-hidden="true" />
+            </div>
+            <p className="text-lg font-semibold text-[#172923]">Veterinarlar topilmadi</p>
+            <p className="mt-2 text-[#718078]">Boshqa mutaxassislik yoki hududni tanlang, yoxud qidiruv parametrlarini o'zgartirib ko'ring.</p>
+            <Button variant="outline" className="mt-4" onClick={resetFilters}>
+              Filtrlarni tozalash
+            </Button>
+          </div>
+        ) : (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {veterinariansQuery.data!.items.map((v) => (
+                <VeterinarianCard key={v.id} veterinarian={v} />
+              ))}
+            </div>
+
+            <nav aria-label="Sahifalash" className="mt-6 flex items-center justify-between">
+              <Button variant="outline" disabled={!veterinariansQuery.data?.hasPrevious} onClick={() => setPage(page - 1)}>
+                Oldingi
+              </Button>
+              <span className="text-sm text-[#718078]">
+                {page + 1} / {Math.max(totalPages, 1)}
+              </span>
+              <Button variant="outline" disabled={!veterinariansQuery.data?.hasNext} onClick={() => setPage(page + 1)}>
+                Keyingi
+              </Button>
+            </nav>
+          </>
+        )}
+      </main>
     </div>
   );
 }
-
-const selectClassName =
-  'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
