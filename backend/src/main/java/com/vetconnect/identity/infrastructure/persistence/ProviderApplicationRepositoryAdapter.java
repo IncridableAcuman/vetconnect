@@ -64,4 +64,9 @@ class ProviderApplicationRepositoryAdapter implements ProviderApplicationReposit
     public long countByStatus(ProviderApplicationStatus status) {
         return repository.countByStatus(status);
     }
+
+    @Override
+    public long countAll() {
+        return repository.count();
+    }
 }

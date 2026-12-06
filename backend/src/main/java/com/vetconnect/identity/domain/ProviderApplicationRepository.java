@@ -24,4 +24,6 @@ public interface ProviderApplicationRepository {
     );
 
     long countByStatus(ProviderApplicationStatus status);
+
+    long countAll();
 }

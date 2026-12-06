@@ -21,4 +21,6 @@ public interface SpringDataProviderApplicationRepository
     );
 
     long countByStatus(ProviderApplicationStatus status);
+
+    long count();
 }

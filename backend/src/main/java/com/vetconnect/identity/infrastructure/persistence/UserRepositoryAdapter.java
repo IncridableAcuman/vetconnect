@@ -1,5 +1,7 @@
 package com.vetconnect.identity.infrastructure.persistence;
 
+import com.vetconnect.identity.domain.AccountStatus;
+import com.vetconnect.identity.domain.RoleName;
 import com.vetconnect.identity.domain.User;
 import com.vetconnect.identity.domain.UserRepository;
 import java.util.Optional;
@@ -43,5 +45,20 @@ class UserRepositoryAdapter implements UserRepository {
     @Override
     public boolean existsByEmailIgnoreCase(String email) {
         return repository.existsByEmailIgnoreCase(email);
+    }
+
+    @Override
+    public long countAll() {
+        return repository.count();
+    }
+
+    @Override
+    public long countByRoleName(RoleName roleName) {
+        return repository.countByRolesName(roleName);
+    }
+
+    @Override
+    public long countByAccountStatus(AccountStatus status) {
+        return repository.countByAccountStatus(status);
     }
 }

@@ -19,4 +19,10 @@ public interface UserRepository {
     boolean existsByPhoneNumber(String normalizedPhoneNumber);
 
     boolean existsByEmailIgnoreCase(String email);
+
+    long countAll();
+
+    long countByRoleName(RoleName roleName);
+
+    long countByAccountStatus(AccountStatus status);
 }
