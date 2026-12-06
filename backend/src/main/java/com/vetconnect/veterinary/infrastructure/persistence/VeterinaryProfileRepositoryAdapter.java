@@ -119,6 +119,16 @@ class VeterinaryProfileRepositoryAdapter implements VeterinaryProfileRepository 
         return new VeterinaryProfilePage(result.getContent(), result.getTotalElements());
     }
 
+    @Override
+    public long countTotal() {
+        return repository.countTotal();
+    }
+
+    @Override
+    public long countByApprovalStatus(ApprovalStatus status) {
+        return repository.countByApprovalStatus(status);
+    }
+
     private static Sort toSort(VeterinarySort sort) {
         VeterinarySort effective = sort == null ? VeterinarySort.DEFAULT : sort;
         Sort.Direction direction = effective.ascending() ? Sort.Direction.ASC : Sort.Direction.DESC;

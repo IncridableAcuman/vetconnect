@@ -1,5 +1,6 @@
 package com.vetconnect.livestock.infrastructure.persistence;
 
+import com.vetconnect.livestock.domain.ApprovalStatus;
 import com.vetconnect.livestock.domain.LivestockListing;
 import com.vetconnect.livestock.domain.LivestockListingStatus;
 import java.util.List;
@@ -37,4 +38,13 @@ public interface SpringDataLivestockListingRepository
     long countByOwnerAndModerationStatus(
             UUID ownerUserId,
             com.vetconnect.livestock.domain.ApprovalStatus status);
+
+    @Query("SELECT count(l) FROM LivestockListing l WHERE l.deletedAt IS NULL")
+    long countTotal();
+
+    @Query("SELECT count(l) FROM LivestockListing l WHERE l.deletedAt IS NULL AND l.moderationStatus = :status")
+    long countByModerationStatus(ApprovalStatus status);
+
+    @Query("SELECT count(l) FROM LivestockListing l WHERE l.deletedAt IS NULL AND l.listingStatus = :status")
+    long countByListingStatus(LivestockListingStatus status);
 }

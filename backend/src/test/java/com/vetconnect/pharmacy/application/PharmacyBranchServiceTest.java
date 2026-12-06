@@ -511,6 +511,19 @@ class PharmacyBranchServiceTest {
             return slice(items, page, size);
         }
 
+        @Override
+        public long countTotal() {
+            return store.stream().filter(b -> b.getDeletedAt() == null).count();
+        }
+
+        @Override
+        public long countByApprovalStatus(ApprovalStatus status) {
+            return store.stream()
+                    .filter(b -> b.getDeletedAt() == null)
+                    .filter(b -> b.getApprovalStatus() == status)
+                    .count();
+        }
+
         private static PharmacyBranchPage slice(List<PharmacyBranch> items, int page, int size) {
             int from = Math.min(page * size, items.size());
             int to = Math.min(from + size, items.size());

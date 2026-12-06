@@ -1,5 +1,6 @@
 package com.vetconnect.identity.api;
 
+import com.vetconnect.identity.domain.ProviderApplicationStatus;
 import java.util.List;
 import java.util.UUID;
 

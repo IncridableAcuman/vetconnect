@@ -1,0 +1,72 @@
+package com.vetconnect.moderation.application.dto;
+
+import com.vetconnect.shared.audit.AdminAuditAction;
+import com.vetconnect.shared.audit.AdminAuditTargetType;
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * Dashboard response DTOs.
+ */
+public class AdminDashboardDtos {
+
+    public record AdminDashboardResponse(
+            UserStats users,
+            VeterinaryStats veterinary,
+            PharmacyStats pharmacy,
+            LivestockStats livestock,
+            ProviderApplicationStats providerApplications,
+            RecentActivity recentActivity
+    ) {}
+
+    public record UserStats(
+            long total,
+            long userRole,
+            long providerRole,
+            long adminRole,
+            long blocked
+    ) {}
+
+    public record VeterinaryStats(
+            long total,
+            long pending,
+            long approved,
+            long rejected
+    ) {}
+
+    public record PharmacyStats(
+            long total,
+            long pending,
+            long approved,
+            long rejected
+    ) {}
+
+    public record LivestockStats(
+            long total,
+            long pendingModeration,
+            long active,
+            long rejected
+    ) {}
+
+    public record ProviderApplicationStats(
+            long total,
+            long pending,
+            long approved,
+            long rejected
+    ) {}
+
+    public record RecentActivity(
+            int limit,
+            java.util.List<ModerationActionSummary> actions
+    ) {}
+
+    public record ModerationActionSummary(
+            UUID id,
+            AdminAuditTargetType targetType,
+            UUID targetId,
+            AdminAuditAction actionType,
+            String reason,
+            UUID moderatorId,
+            Instant createdAt
+    ) {}
+}

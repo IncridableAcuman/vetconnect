@@ -41,4 +41,13 @@ public interface LivestockListingRepository {
     LivestockListingPage findForModeration(ApprovalStatus status, int page, int size);
 
     long countPendingReview();
+
+    /**
+     * Dashboard statistics.
+     */
+    long countTotal();
+
+    long countByModerationStatus(ApprovalStatus status);
+
+    long countByListingStatus(LivestockListingStatus status);
 }

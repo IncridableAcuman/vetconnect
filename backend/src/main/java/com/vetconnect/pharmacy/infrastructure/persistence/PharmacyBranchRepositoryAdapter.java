@@ -121,6 +121,16 @@ class PharmacyBranchRepositoryAdapter implements PharmacyBranchRepository {
         return new PharmacyBranchPage(result.getContent(), result.getTotalElements());
     }
 
+    @Override
+    public long countTotal() {
+        return repository.countTotal();
+    }
+
+    @Override
+    public long countByApprovalStatus(ApprovalStatus status) {
+        return repository.countByApprovalStatus(status);
+    }
+
     private static Specification<PharmacyBranch> byProvider(UUID providerUserId) {
         return (root, query, cb) -> cb.and(
                 cb.equal(root.get("providerUserId"), providerUserId),

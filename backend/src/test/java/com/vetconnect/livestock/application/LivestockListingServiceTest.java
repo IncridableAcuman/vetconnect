@@ -370,13 +370,35 @@ class LivestockListingServiceTest {
         @Override public LivestockListingPage findForModeration(ApprovalStatus status, int page, int size) {
             return slice(store.stream().filter(l -> l.getDeletedAt() == null).filter(l -> status == null || l.getModerationStatus() == status).toList(), page, size);
         }
-        @Override public long countPendingReview() { return store.stream().filter(l -> l.getDeletedAt() == null).filter(l -> l.getModerationStatus() == ApprovalStatus.PENDING).count(); }
+        @Override
+        public long countPendingReview() { return store.stream().filter(l -> l.getDeletedAt() == null).filter(l -> l.getModerationStatus() == ApprovalStatus.PENDING).count(); }
+
+        @Override
+        public long countTotal() {
+            return store.stream().filter(l -> l.getDeletedAt() == null).count();
+        }
+
+        @Override
+        public long countByModerationStatus(ApprovalStatus status) {
+            return store.stream()
+                    .filter(l -> l.getDeletedAt() == null)
+                    .filter(l -> l.getModerationStatus() == status)
+                    .count();
+        }
+
+        @Override
+        public long countByListingStatus(LivestockListingStatus status) {
+            return store.stream()
+                    .filter(l -> l.getDeletedAt() == null)
+                    .filter(l -> l.getListingStatus() == status)
+                    .count();
+        }
+
         private static LivestockListingPage slice(List<LivestockListing> items, int page, int size) {
             int from = Math.min(page * size, items.size()); int to = Math.min(from + size, items.size());
             return new LivestockListingPage(items.subList(from, to), items.size());
         }
     }
-
     static class InMemoryPhotoRepo implements LivestockPhotoRepository {
         final List<LivestockPhoto> store = new ArrayList<>();
         @Override public LivestockPhoto save(LivestockPhoto p) { store.removeIf(x -> x.getId().equals(p.getId())); store.add(p); return p; }

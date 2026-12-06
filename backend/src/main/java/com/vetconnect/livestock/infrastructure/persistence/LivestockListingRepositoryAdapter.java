@@ -163,6 +163,21 @@ class LivestockListingRepositoryAdapter implements LivestockListingRepository {
                 cb.isNull(root.get("deletedAt"))));
     }
 
+    @Override
+    public long countTotal() {
+        return repository.countTotal();
+    }
+
+    @Override
+    public long countByModerationStatus(ApprovalStatus status) {
+        return repository.countByModerationStatus(status);
+    }
+
+    @Override
+    public long countByListingStatus(LivestockListingStatus status) {
+        return repository.countByListingStatus(status);
+    }
+
     private static Specification<LivestockListing> byOwner(UUID ownerUserId) {
         return (root, query, cb) -> cb.and(
                 cb.equal(root.get("ownerUserId"), ownerUserId),

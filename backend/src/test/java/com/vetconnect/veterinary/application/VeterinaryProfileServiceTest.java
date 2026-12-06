@@ -467,5 +467,18 @@ class VeterinaryProfileServiceTest {
                     .toList();
             return new VeterinaryProfilePage(items, items.size());
         }
+
+        @Override
+        public long countTotal() {
+            return store.stream().filter(p -> p.getDeletedAt() == null).count();
+        }
+
+        @Override
+        public long countByApprovalStatus(ApprovalStatus status) {
+            return store.stream()
+                    .filter(p -> p.getDeletedAt() == null)
+                    .filter(p -> p.getApprovalStatus() == status)
+                    .count();
+        }
     }
 }

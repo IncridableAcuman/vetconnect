@@ -46,4 +46,11 @@ public interface PharmacyBranchRepository {
      * FIFO ordering (oldest first). When status is null all statuses are returned.
      */
     PharmacyBranchPage findForModeration(ApprovalStatus status, int page, int size);
+
+    /**
+     * Dashboard statistics.
+     */
+    long countTotal();
+
+    long countByApprovalStatus(ApprovalStatus status);
 }
