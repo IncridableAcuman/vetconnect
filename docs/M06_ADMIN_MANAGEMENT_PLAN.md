@@ -705,15 +705,20 @@ New questions for M06.1+:
 
 ## 15. Status
 
-**M06.0 IMPLEMENTED (foundation & audit); M06.1 not started.**
+**M06.0 IMPLEMENTED (foundation & audit); M06.1 IMPLEMENTED (dashboard
+statistics); M06.2 not started.**
 
 - Planning review complete; product decisions D1–D14 documented; security,
   database, API and frontend designs reviewed.
-- M06.0 delivers the audit foundation only: `moderation_actions` migration
-  `008`, append-only trigger, framework-free Moderation domain, shared
+- M06.0 delivers the audit foundation: `moderation_actions` migration `008`,
+  append-only trigger, framework-free Moderation domain, shared
   `AdminAuditPort`, application audit service, persistence adapter, and tests.
-- No dashboard/user-management/provider-detail/unified-moderation/activity-log
-  API or frontend page was implemented (M06.1–M06.5).
+- M06.1 delivers the real admin dashboard: `GET /api/v1/admin/dashboard`
+  aggregating module-owned counts and recent audit activity, plus the connected
+  frontend dashboard; the unimplemented `/admin/settings` link was removed
+  (D9). See `docs/M06_1_ADMIN_DASHBOARD.md`.
+- User management, provider-application detail/unified moderation/activity-log
+  API and UI remain unimplemented (M06.2–M06.5).
 - Known limitation: another agent session was editing the same M06.0 files
   during implementation; the combined state was reconciled and preserved, and
   the full backend suite was re-run.
@@ -732,3 +737,20 @@ New questions for M06.1+:
 | Persistence | `ModerationActionJpaEntity` (`@Immutable`), Spring Data repository, adapter using `EntityManager.persist` only |
 | Pilot wiring | `ProviderApplicationService.approve/reject` records one audit row in the same transaction |
 | Tests | domain/service unit tests; PostgreSQL integration for JSONB persistence, principal-derived actor, required transaction, commit/rollback, UPDATE/DELETE trigger rejection, FK behavior; migration structure; Liquibase up → rollback(1) → re-apply |
+
+### 15.2 M06.1 implementation record
+
+| Item | Detail |
+| :--- | :--- |
+| Endpoint | `GET /api/v1/admin/dashboard` — `ADMIN` only (`SecurityConfig` `/api/v1/admin/**` + class-level `@PreAuthorize`) |
+| Identity stats | `IdentityAdminQueryPort` + `IdentityAdminQueryService`: total users, distinct active `USER`/`PROVIDER` holders (`countActiveUsers`), counts by `USER`/`PROVIDER`/`ADMIN`, blocked users, provider applications by status (`providerApplicationStats()` record keeps Identity enums out of Moderation) |
+| Veterinary stats | `VeterinaryModerationPort.moderationStats()` — total/pending/approved/rejected, implemented by `VeterinaryProfileService` over repository counts |
+| Pharmacy stats | `PharmacyModerationPort.moderationStats()` — total/pending/approved/rejected, implemented by `PharmacyBranchService` |
+| Livestock stats | `LivestockModerationPort.moderationStats()` — total/pending moderation/approved/sold/active/rejected, implemented by `LivestockListingService` |
+| Aggregation | `AdminDashboardService` (Moderation, `@Transactional(readOnly = true)`) depends only on module `api` ports and its own `ModerationActionRepository`; no cross-module JPA entities |
+| Recent activity | Newest 10 rows from `moderation_actions` (`created_at DESC`, `id DESC` tiebreaker) exposed as safe summaries |
+| Frontend | Existing `AdminDashboardPage` connected to `dashboardApi.getDashboard()`; user and per-module stat cards, recent activity table, loading skeleton, error + retry, empty state, responsive grid |
+| Navigation | `/admin/settings` removed from `AdminSidebar` and dashboard module cards (D4/D9); the route/page itself is unchanged |
+| Database | None (read-only aggregation over existing tables) |
+| Tests | `AdminDashboardIntegrationTest` (guest 401, non-admin 403, per-module/status count deltas on PostgreSQL, newest-first 10-row activity); `AdminDashboardM06StatsIntegrationTest` (active-user semantics, approved/sold livestock, PROVIDER 403, metadata-free activity); `AdminDashboardServiceTest` (unit mapping); `AdminDashboardPage.test.tsx`, `AdminDashboardM06.test.tsx` (real stats, active/approved/sold cards, loading, empty, error + retry, no settings link); `AdminRoutes.test.tsx` sidebar updated |
+| Verification | `./backend/gradlew -p backend test --rerun-tasks` green; frontend `npm run test` 275 passing, `npm run typecheck` and `npm run build` green; `git diff --check` clean |

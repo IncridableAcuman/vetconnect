@@ -2,12 +2,15 @@ package com.vetconnect.veterinary.infrastructure.web;
 
 import com.vetconnect.shared.api.ApiResponse;
 import com.vetconnect.shared.api.PageResponse;
+import com.vetconnect.shared.exception.BusinessException;
 import com.vetconnect.shared.security.CurrentUserProvider;
 import com.vetconnect.veterinary.application.VeterinaryProfileService;
 import com.vetconnect.veterinary.application.dto.VeterinaryDtos;
 import com.vetconnect.veterinary.domain.ApprovalStatus;
 import jakarta.validation.Valid;
+import java.util.Locale;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,15 +44,34 @@ public class AdminVeterinaryController {
 
     /**
      * Moderation queue. Defaults to awaiting-review (PENDING); `status` filters by
-     * approval status. Pagination + stable FIFO ordering.
+     * approval status and `ALL` returns every status. Pagination + stable FIFO
+     * ordering.
      */
     @GetMapping
     public ApiResponse<PageResponse<VeterinaryDtos.VeterinaryModerationDto>> listForReview(
-            @RequestParam(defaultValue = "PENDING") ApprovalStatus status,
+            @RequestParam(defaultValue = "PENDING") String status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return ApiResponse.ok(veterinaryProfileService.listForModeration(status, page, size));
+        return ApiResponse.ok(
+                veterinaryProfileService.listForModeration(parseStatus(status), page, size));
+    }
+
+    /** `ALL` (any case) means no status filter; unknown values are a 400. */
+    private static ApprovalStatus parseStatus(String status) {
+        String normalized = status == null ? "" : status.trim();
+        if (normalized.isEmpty() || "ALL".equalsIgnoreCase(normalized)) {
+            return null;
+        }
+        try {
+            return ApprovalStatus.valueOf(normalized.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(
+                    "INVALID_PARAMETER",
+                    HttpStatus.BAD_REQUEST,
+                    "Unknown approval status: " + status
+            );
+        }
     }
 
     @GetMapping("/{id}")

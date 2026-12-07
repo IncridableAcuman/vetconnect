@@ -93,7 +93,7 @@ flowchart LR
 
 ---
 
-## M06 — Admin Management & Moderation *(PLANNED, planning review READY WITH LIMITATIONS; see `docs/M06_ADMIN_MANAGEMENT_PLAN.md`)*
+## M06 — Admin Management & Moderation *(IN PROGRESS: M06.0 and M06.1 implemented; see `docs/M06_ADMIN_MANAGEMENT_PLAN.md`)*
 - **Resolved product decisions (review):** no admin can block another admin through the normal workflow; the last active admin can never be blocked or demoted; `PROVIDER` keeps `USER` capabilities unless blocked; `/admin/settings` is not presented as working; per-module moderation APIs stay backward compatible; unified moderation is a UX/aggregation layer; no fabricated historical audit; audit metadata excludes secrets and unnecessary PII.
 - **Responsibilities:**
   - Implement the `Moderation` module foundation: append-only `moderation_actions` audit (Liquibase `008`, DB append-only trigger), `AdminAuditPort` shared contract, audit read model.
@@ -104,7 +104,7 @@ flowchart LR
   - Admin activity log with filters and pagination.
 - **Sub-milestones:**
   - **M06.0** Moderation foundation & admin audit (DB `008`, aggregate, shared audit port, trigger). *(implemented)*
-  - **M06.1** Admin dashboard statistics (+ recent activity).
+  - **M06.1** Admin dashboard statistics (+ recent activity). *(implemented — `docs/M06_1_ADMIN_DASHBOARD.md`)*
   - **M06.2** User management (list/detail/block/unblock, audit).
   - **M06.3** Provider applications (detail endpoint, admin UI, audit).
   - **M06.4** Unified moderation UX + aggregated pending read model.

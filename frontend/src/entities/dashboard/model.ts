@@ -13,6 +13,8 @@ export interface AdminDashboardResponse {
 
 export interface UserStats {
   total: number;
+  /** M06.1: distinct ACTIVE users holding USER or PROVIDER (ADMIN-only and blocked excluded). */
+  active: number;
   userRole: number;
   providerRole: number;
   adminRole: number;
@@ -36,6 +38,11 @@ export interface PharmacyStats {
 export interface LivestockStats {
   total: number;
   pendingModeration: number;
+  /** M06.1: moderation_status = APPROVED only (not listing status). */
+  approved: number;
+  /** M06.1: listing_status = SOLD only. */
+  sold: number;
+  /** Listing status ACTIVE; kept for backward compatibility. */
   active: number;
   rejected: number;
 }

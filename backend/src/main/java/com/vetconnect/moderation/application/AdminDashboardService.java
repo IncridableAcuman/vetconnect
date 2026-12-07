@@ -1,21 +1,21 @@
 package com.vetconnect.moderation.application;
 
 import com.vetconnect.identity.api.IdentityAdminQueryPort;
-import com.vetconnect.identity.domain.ProviderApplicationStatus;
-import com.vetconnect.livestock.domain.LivestockListingStatus;
+import com.vetconnect.livestock.api.LivestockModerationPort;
 import com.vetconnect.moderation.application.dto.AdminDashboardDtos;
 import com.vetconnect.moderation.domain.ModerationAction;
 import com.vetconnect.moderation.domain.ModerationActionRepository;
-import com.vetconnect.pharmacy.domain.PharmacyBranchRepository;
-import com.vetconnect.veterinary.domain.VeterinaryProfileRepository;
+import com.vetconnect.pharmacy.api.PharmacyModerationPort;
+import com.vetconnect.veterinary.api.VeterinaryModerationPort;
 import java.util.List;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Admin dashboard aggregation service.
- * Coordinates read-only queries across modules.
+ * Coordinates read-only queries across modules exclusively through their
+ * {@code api} ports; it never touches another module's domain types,
+ * application services or repositories.
  */
 @Service
 @Transactional(readOnly = true)
@@ -24,22 +24,22 @@ public class AdminDashboardService {
     private static final int RECENT_ACTIVITY_LIMIT = 10;
 
     private final IdentityAdminQueryPort identityAdminQueryPort;
-    private final VeterinaryProfileRepository veterinaryProfileRepository;
-    private final PharmacyBranchRepository pharmacyBranchRepository;
-    private final com.vetconnect.livestock.domain.LivestockListingRepository livestockListingRepository;
+    private final VeterinaryModerationPort veterinaryModerationPort;
+    private final PharmacyModerationPort pharmacyModerationPort;
+    private final LivestockModerationPort livestockModerationPort;
     private final ModerationActionRepository moderationActionRepository;
 
     public AdminDashboardService(
             IdentityAdminQueryPort identityAdminQueryPort,
-            VeterinaryProfileRepository veterinaryProfileRepository,
-            PharmacyBranchRepository pharmacyBranchRepository,
-            com.vetconnect.livestock.domain.LivestockListingRepository livestockListingRepository,
+            VeterinaryModerationPort veterinaryModerationPort,
+            PharmacyModerationPort pharmacyModerationPort,
+            LivestockModerationPort livestockModerationPort,
             ModerationActionRepository moderationActionRepository
     ) {
         this.identityAdminQueryPort = identityAdminQueryPort;
-        this.veterinaryProfileRepository = veterinaryProfileRepository;
-        this.pharmacyBranchRepository = pharmacyBranchRepository;
-        this.livestockListingRepository = livestockListingRepository;
+        this.veterinaryModerationPort = veterinaryModerationPort;
+        this.pharmacyModerationPort = pharmacyModerationPort;
+        this.livestockModerationPort = livestockModerationPort;
         this.moderationActionRepository = moderationActionRepository;
     }
 
@@ -47,6 +47,7 @@ public class AdminDashboardService {
         // Users
         AdminDashboardDtos.UserStats userStats = new AdminDashboardDtos.UserStats(
                 identityAdminQueryPort.countTotalUsers(),
+                identityAdminQueryPort.countActiveUsers(),
                 identityAdminQueryPort.countUsersWithRole(IdentityAdminQueryPort.RoleName.USER),
                 identityAdminQueryPort.countUsersWithRole(IdentityAdminQueryPort.RoleName.PROVIDER),
                 identityAdminQueryPort.countUsersWithRole(IdentityAdminQueryPort.RoleName.ADMIN),
@@ -54,36 +55,44 @@ public class AdminDashboardService {
         );
 
         // Veterinary
+        VeterinaryModerationPort.ModerationStats veterinary = veterinaryModerationPort.moderationStats();
         AdminDashboardDtos.VeterinaryStats veterinaryStats = new AdminDashboardDtos.VeterinaryStats(
-                veterinaryProfileRepository.countTotal(),
-                veterinaryProfileRepository.countByApprovalStatus(com.vetconnect.veterinary.domain.ApprovalStatus.PENDING),
-                veterinaryProfileRepository.countByApprovalStatus(com.vetconnect.veterinary.domain.ApprovalStatus.APPROVED),
-                veterinaryProfileRepository.countByApprovalStatus(com.vetconnect.veterinary.domain.ApprovalStatus.REJECTED)
+                veterinary.total(),
+                veterinary.pending(),
+                veterinary.approved(),
+                veterinary.rejected()
         );
 
         // Pharmacy
+        PharmacyModerationPort.ModerationStats pharmacy = pharmacyModerationPort.moderationStats();
         AdminDashboardDtos.PharmacyStats pharmacyStats = new AdminDashboardDtos.PharmacyStats(
-                pharmacyBranchRepository.countTotal(),
-                pharmacyBranchRepository.countByApprovalStatus(com.vetconnect.pharmacy.domain.ApprovalStatus.PENDING),
-                pharmacyBranchRepository.countByApprovalStatus(com.vetconnect.pharmacy.domain.ApprovalStatus.APPROVED),
-                pharmacyBranchRepository.countByApprovalStatus(com.vetconnect.pharmacy.domain.ApprovalStatus.REJECTED)
+                pharmacy.total(),
+                pharmacy.pending(),
+                pharmacy.approved(),
+                pharmacy.rejected()
         );
 
         // Livestock
+        LivestockModerationPort.ModerationStats livestock = livestockModerationPort.moderationStats();
         AdminDashboardDtos.LivestockStats livestockStats = new AdminDashboardDtos.LivestockStats(
-                livestockListingRepository.countTotal(),
-                livestockListingRepository.countByModerationStatus(com.vetconnect.livestock.domain.ApprovalStatus.PENDING),
-                livestockListingRepository.countByListingStatus(LivestockListingStatus.ACTIVE),
-                livestockListingRepository.countByModerationStatus(com.vetconnect.livestock.domain.ApprovalStatus.REJECTED)
+                livestock.total(),
+                livestock.pendingReview(),
+                livestock.approved(),
+                livestock.sold(),
+                livestock.active(),
+                livestock.rejected()
         );
 
         // Provider Applications
-        AdminDashboardDtos.ProviderApplicationStats providerAppStats = new AdminDashboardDtos.ProviderApplicationStats(
-                identityAdminQueryPort.countTotalProviderApplications(),
-                identityAdminQueryPort.countProviderApplicationsByStatus(ProviderApplicationStatus.PENDING),
-                identityAdminQueryPort.countProviderApplicationsByStatus(ProviderApplicationStatus.APPROVED),
-                identityAdminQueryPort.countProviderApplicationsByStatus(ProviderApplicationStatus.REJECTED)
-        );
+        IdentityAdminQueryPort.ProviderApplicationStats applications =
+                identityAdminQueryPort.providerApplicationStats();
+        AdminDashboardDtos.ProviderApplicationStats providerAppStats =
+                new AdminDashboardDtos.ProviderApplicationStats(
+                        applications.total(),
+                        applications.pending(),
+                        applications.approved(),
+                        applications.rejected()
+                );
 
         // Recent Activity
         List<ModerationAction> recentActions = moderationActionRepository.findRecent(RECENT_ACTIVITY_LIMIT);

@@ -4,8 +4,17 @@ import com.vetconnect.identity.domain.AccountStatus;
 import com.vetconnect.identity.domain.RoleName;
 import com.vetconnect.identity.domain.User;
 import com.vetconnect.identity.domain.UserRepository;
+import com.vetconnect.identity.domain.UserSearchCriteria;
+import com.vetconnect.identity.domain.UserSortField;
+import com.vetconnect.identity.domain.UzbekPhoneNumber;
+import com.vetconnect.shared.exception.BusinessException;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -60,5 +69,95 @@ class UserRepositoryAdapter implements UserRepository {
     @Override
     public long countByAccountStatus(AccountStatus status) {
         return repository.countByAccountStatus(status);
+    }
+
+    @Override
+    public long countByAccountStatusAndRoleNames(
+            AccountStatus status, Collection<RoleName> roleNames) {
+        return repository.countDistinctByAccountStatusAndRoleNames(status, roleNames);
+    }
+
+    @Override
+    public long countSearch(UserSearchCriteria criteria) {
+        SearchTerm term = SearchTerm.from(criteria.query());
+        return repository.countSearch(
+                term.textPattern(),
+                term.phonePattern(),
+                criteria.role(),
+                criteria.status());
+    }
+
+    @Override
+    public List<UUID> searchIds(
+            UserSearchCriteria criteria,
+            UserSortField sortField,
+            boolean ascending,
+            int offset,
+            int limit) {
+        SearchTerm term = SearchTerm.from(criteria.query());
+        int page = limit <= 0 ? 0 : offset / limit;
+        Sort sort = Sort.by(
+                        ascending ? Sort.Direction.ASC : Sort.Direction.DESC,
+                        propertyOf(sortField))
+                .and(Sort.by(Sort.Direction.ASC, "id"));
+        PageRequest pageRequest = PageRequest.of(page, Math.max(limit, 1), sort);
+        return repository.searchIds(
+                term.textPattern(),
+                term.phonePattern(),
+                criteria.role(),
+                criteria.status(),
+                pageRequest);
+    }
+
+    @Override
+    public List<User> findAllWithRolesByIds(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return repository.findAllWithRolesByIdIn(ids);
+    }
+
+    private static String propertyOf(UserSortField sortField) {
+        return switch (sortField) {
+            case CREATED_AT -> "createdAt";
+            case FIRST_NAME -> "firstName";
+            case LAST_NAME -> "lastName";
+            case PHONE_NUMBER -> "phoneNumber";
+        };
+    }
+
+    /**
+     * LIKE patterns for a free-text query. The escape character is {@code !}, so
+     * user-supplied {@code %}, {@code _} and {@code !} are matched literally and a
+     * backslash carries no special meaning either way. Phone-like terms are
+     * normalized with {@link UzbekPhoneNumber} so local and international formats
+     * match the stored {@code +998...} value.
+     */
+    private record SearchTerm(String textPattern, String phonePattern) {
+
+        static SearchTerm from(String rawQuery) {
+            if (rawQuery == null || rawQuery.isBlank()) {
+                return new SearchTerm(null, null);
+            }
+            String trimmed = rawQuery.trim();
+            return new SearchTerm(likePattern(trimmed), normalizedPhonePattern(trimmed));
+        }
+
+        private static String likePattern(String value) {
+            String escaped = value.toLowerCase(Locale.ROOT)
+                    .replace("!", "!!")
+                    .replace("%", "!%")
+                    .replace("_", "!_");
+            return "%" + escaped + "%";
+        }
+
+        private static String normalizedPhonePattern(String value) {
+            try {
+                return "%" + UzbekPhoneNumber.normalize(value) + "%";
+            } catch (BusinessException ex) {
+                // Not a phone number: fall back to plain text search.
+                return null;
+            }
+        }
     }
 }

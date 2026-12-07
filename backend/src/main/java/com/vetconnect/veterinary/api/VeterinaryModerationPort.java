@@ -34,4 +34,15 @@ public interface VeterinaryModerationPort {
      * Number of profiles awaiting review (for dashboards / moderation queues).
      */
     long countPendingReview();
+
+    /**
+     * Aggregate moderation counts for the admin dashboard. Kept in the api
+     * contract so cross-module callers never depend on this module's domain
+     * enums or repositories.
+     */
+    record ModerationStats(long total, long pending, long approved, long rejected) {
+    }
+
+    /** Aggregate profile counts by approval status. */
+    ModerationStats moderationStats();
 }

@@ -24,4 +24,25 @@ public interface LivestockModerationPort {
 
     /** Number of listings awaiting review (for dashboards / moderation queues). */
     long countPendingReview();
+
+    /**
+     * Aggregate moderation counts for the admin dashboard. Kept in the api
+     * contract so cross-module callers never depend on this module's domain
+     * types or repositories.
+     *
+     * @param total listings in the moderation scope
+     * @param pendingReview listings awaiting review
+     * @param approved listings with APPROVED moderation status (independent
+     *                of listing status)
+     * @param sold listings with SOLD listing status
+     * @param active listings with ACTIVE listing status (kept for backward
+     *                compatibility; overlaps the moderation groups)
+     * @param rejected listings rejected in moderation
+     */
+    record ModerationStats(
+            long total, long pendingReview, long approved, long sold, long active, long rejected) {
+    }
+
+    /** Aggregate listing counts for dashboards. */
+    ModerationStats moderationStats();
 }

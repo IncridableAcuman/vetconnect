@@ -91,7 +91,9 @@ export function fetchModerationVeterinarians(
   const params = new URLSearchParams();
   params.set('page', String(page));
   params.set('size', String(size));
-  if (status !== 'ALL') params.set('status', status);
+  // Always send the status: the backend defaults an absent status to PENDING,
+  // so omitting it for 'ALL' would silently show only pending profiles.
+  params.set('status', status);
   return apiGet<PageResponse<VeterinaryModerationProfile>>(
     `/admin/veterinarians?${params.toString()}`,
   );

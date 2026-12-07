@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ShieldCheck, Users, Stethoscope, Store, PawPrint, Settings, AlertCircle, Clock, UserCheck, UserX, ShieldAlert, TrendingUp, Database } from 'lucide-react';
+import { ShieldCheck, Users, Stethoscope, Store, PawPrint, AlertCircle, Clock, UserCheck, UserX, ShieldAlert, TrendingUp, Database } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { DashboardSkeleton } from '@/shared/ui/loading';
 import { dashboardApi } from '@/entities/dashboard';
@@ -11,7 +11,6 @@ const MODULES = [
   { to: '/admin/pharmacies', label: 'Pharmacies', icon: Store },
   { to: '/admin/livestock', label: 'Livestock', icon: PawPrint },
   { to: '/admin/users', label: 'Users', icon: Users },
-  { to: '/admin/settings', label: 'Settings', icon: Settings },
 ] as const;
 
 interface StatCardProps {
@@ -209,8 +208,9 @@ export function AdminDashboardPage() {
         })}
       </section>
 
-      <section aria-label="Foydalanuvchilar statistikasi" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <section aria-label="Foydalanuvchilar statistikasi" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <StatCard icon={Users} label="Jami foydalanuvchilar" value={d.users.total} />
+        <StatCard icon={UserCheck} label="Faol foydalanuvchilar" value={d.users.active} />
         <StatCard icon={UserCheck} label="USER roli" value={d.users.userRole} />
         <StatCard icon={ShieldCheck} label="PROVIDER roli" value={d.users.providerRole} />
         <StatCard icon={ShieldAlert} label="ADMIN roli" value={d.users.adminRole} />
@@ -240,9 +240,10 @@ export function AdminDashboardPage() {
           <h3 className="text-sm font-semibold text-ink">Livestock</h3>
           <div className="mt-3 grid grid-cols-2 gap-3">
             <StatCard icon={Clock} label="Kutilmoqda" value={d.livestock.pendingModeration} className="p-3" />
-            <StatCard icon={TrendingUp} label="Faol" value={d.livestock.active} className="p-3" />
+            <StatCard icon={UserCheck} label="Tasdiqlangan" value={d.livestock.approved} className="p-3" />
+            <StatCard icon={TrendingUp} label="Sotildi" value={d.livestock.sold} className="p-3" />
             <StatCard icon={UserX} label="Rad etilgan" value={d.livestock.rejected} className="p-3" />
-            <StatCard icon={Database} label="Jami" value={d.livestock.total} className="p-3" />
+            <StatCard icon={Database} label="Jami" value={d.livestock.total} className="col-span-2 p-3" />
           </div>
         </div>
         <div className="rounded-2xl border border-line bg-white p-4">

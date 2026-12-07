@@ -17,10 +17,10 @@ vi.mock('@/shared/api/apiClient', async () => {
 });
 
 const DASHBOARD: AdminDashboardResponse = {
-  users: { total: 27, userRole: 12, providerRole: 11, adminRole: 2, blocked: 3 },
+  users: { total: 27, active: 24, userRole: 12, providerRole: 11, adminRole: 2, blocked: 3 },
   veterinary: { total: 10, pending: 3, approved: 6, rejected: 1 },
   pharmacy: { total: 12, pending: 2, approved: 9, rejected: 1 },
-  livestock: { total: 35, pendingModeration: 6, active: 26, rejected: 3 },
+  livestock: { total: 35, pendingModeration: 6, approved: 20, sold: 4, active: 26, rejected: 3 },
   providerApplications: { total: 14, pending: 4, approved: 9, rejected: 1 },
   recentActivity: { limit: 5, actions: [] },
 };

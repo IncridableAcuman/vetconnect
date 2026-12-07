@@ -226,6 +226,16 @@ public class PharmacyBranchService implements PharmacyModerationPort {
         return branchRepository.findForModeration(ApprovalStatus.PENDING, 0, 1).totalElements();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public ModerationStats moderationStats() {
+        return new ModerationStats(
+                branchRepository.countTotal(),
+                branchRepository.countByApprovalStatus(ApprovalStatus.PENDING),
+                branchRepository.countByApprovalStatus(ApprovalStatus.APPROVED),
+                branchRepository.countByApprovalStatus(ApprovalStatus.REJECTED));
+    }
+
     // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------

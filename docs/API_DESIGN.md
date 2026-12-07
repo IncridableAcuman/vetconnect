@@ -599,12 +599,13 @@ Reviewing an application twice returns `422 INVALID_STATE_TRANSITION`.
 
 ### 4.6 Admin Moderation (`/api/v1/admin/moderation`) — *Moderation Module*
 
-> **Status: PLANNED (M06) — NOT IMPLEMENTED.** The Moderation module is currently
-> an empty placeholder and `moderation_actions` does not exist yet. The final
-> reviewed contract is in `docs/M06_ADMIN_MANAGEMENT_PLAN.md` §7; the rows below
-> are the original design and remain the target surface unless the plan says
-> otherwise (the plan keeps per-module moderation endpoints backward
-> compatible and adds an audit written by the existing admin mutation paths).
+> **Status: M06.0 IMPLEMENTED (audit foundation); M06.1 IMPLEMENTED (dashboard);
+> the endpoints below remain PLANNED for M06.2–M06.5.** The moderation
+> foundation (`moderation_actions`, append-only trigger, `AdminAuditPort`) is
+> live. The final reviewed contract is in
+> `docs/M06_ADMIN_MANAGEMENT_PLAN.md` §7; the rows below remain the target
+> surface unless the plan says otherwise (per-module moderation endpoints stay
+> backward compatible and are audited by the existing admin mutation paths).
 
 All endpoints strictly require `ADMIN` role.
 
@@ -635,6 +636,35 @@ All endpoints strictly require `ADMIN` role.
 | `POST` | `/admin/moderation/users/{id}/unblock` | Unblock user, restore owner content, record action | Optional `{ "reason": "..." }` | `200` ModerationActionResponse |
 
 | `GET` | `/admin/moderation/actions` | Paginated moderation audit history (`targetType`, `targetId`, `moderatorId`) | — | `200` PageResponse |
+
+#### 4.6.1 Admin Dashboard (`/api/v1/admin/dashboard`) — **M06.1 IMPLEMENTED**
+
+All endpoints strictly require `ADMIN` role (`SecurityConfig` +
+`@PreAuthorize`). One request returns every statistic; the frontend must not
+fabricate numbers and must render the real response.
+
+| Method | Path | Responsibility | Success |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/admin/dashboard` | Aggregated dashboard: user/role/blocked counts, veterinarian/pharmacy/livestock/provider-application counts by status, and the 10 most recent moderation actions | `200` `AdminDashboardResponse` |
+
+`AdminDashboardResponse` shape:
+
+```json
+{
+  "users": { "total": 27, "active": 24, "userRole": 12, "providerRole": 11, "adminRole": 2, "blocked": 3 },
+  "veterinary": { "total": 10, "pending": 3, "approved": 6, "rejected": 1 },
+  "pharmacy": { "total": 12, "pending": 2, "approved": 9, "rejected": 1 },
+  "livestock": { "total": 35, "pendingModeration": 6, "approved": 20, "sold": 4, "active": 26, "rejected": 3 },
+  "providerApplications": { "total": 14, "pending": 4, "approved": 9, "rejected": 1 },
+  "recentActivity": { "limit": 10, "actions": [] }
+}
+```
+
+Each module owns its counts: Identity provides user/application totals through
+`IdentityAdminQueryPort`, Veterinary/Pharmacy/Livestock provide
+`moderationStats()` through their `api` ports, and Moderation owns the recent
+activity read from `moderation_actions`. No module's JPA entities are accessed
+across boundaries.
 
 
 

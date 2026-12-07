@@ -48,6 +48,17 @@ public class IdentityAdminQueryService implements IdentityAdminQueryPort {
     }
 
     @Override
+    public long countActiveUsers() {
+        // M06.1 definition: ACTIVE accounts holding USER or PROVIDER.
+        // ADMIN-only users are excluded; ADMIN+USER counts via USER.
+        return userRepository.countByAccountStatusAndRoleNames(
+                AccountStatus.ACTIVE,
+                java.util.List.of(
+                        com.vetconnect.identity.domain.RoleName.USER,
+                        com.vetconnect.identity.domain.RoleName.PROVIDER));
+    }
+
+    @Override
     public long countTotalProviderApplications() {
         return providerApplicationRepository.countAll();
     }
@@ -55,5 +66,14 @@ public class IdentityAdminQueryService implements IdentityAdminQueryPort {
     @Override
     public long countProviderApplicationsByStatus(ProviderApplicationStatus status) {
         return providerApplicationRepository.countByStatus(status);
+    }
+
+    @Override
+    public ProviderApplicationStats providerApplicationStats() {
+        return new ProviderApplicationStats(
+                providerApplicationRepository.countAll(),
+                providerApplicationRepository.countByStatus(ProviderApplicationStatus.PENDING),
+                providerApplicationRepository.countByStatus(ProviderApplicationStatus.APPROVED),
+                providerApplicationRepository.countByStatus(ProviderApplicationStatus.REJECTED));
     }
 }

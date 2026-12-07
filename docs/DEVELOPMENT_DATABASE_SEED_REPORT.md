@@ -1,6 +1,6 @@
 # VetConnect — Development Database Seed Report
 
-Date: 2026-12-06
+Date: 2026-12-07 (re-verified; first seeded 2026-12-06)
 Database: `vetconnect` on PostgreSQL 16.15 (`vetconnect-postgres`, host port `5433`)
 Seeder: `SPRING_PROFILES_ACTIVE=dev-seed` (see `backend/src/main/java/com/vetconnect/devseed/`)
 Full audit: [PROJECT_READINESS_AUDIT.md](./PROJECT_READINESS_AUDIT.md)
@@ -12,8 +12,9 @@ Accounts: [DEVELOPMENT_TEST_ACCOUNTS.md](./DEVELOPMENT_TEST_ACCOUNTS.md)
 
 The application is a working MVP. Public directories, marketplace, authentication,
 provider self-service and admin moderation all operate against the database; the
-weighted completion estimate in the audit is **≈ 76%**, with the remaining work
-concentrated in admin breadth, dashboard polish and production hardening.
+weighted completion estimate in the audit is **≈ 80%** (revised 2026-12-07), with the
+remaining work concentrated in admin breadth, dashboard polish and production
+hardening.
 
 | Area | Status | Notes |
 |---|---|---|
@@ -21,13 +22,15 @@ concentrated in admin breadth, dashboard polish and production hardening.
 | Veterinary | COMPLETE | Public directory, provider profile CRUD, admin moderation. Audit row missing on approve/reject. |
 | Pharmacy | COMPLETE | Public directory, multi-branch CRUD, moderation. Audit row missing. |
 | Livestock | COMPLETE | Public marketplace with photos, owner CRUD/stats, moderation. Audit row missing. |
-| Moderation | PARTIALLY COMPLETE | Dashboard + 3 queues + append-only audit table; no user management UI, no unified activity log. |
-| Frontend public | COMPLETE (API-verified) | No browser available for visual verification. |
+| Moderation | PARTIALLY COMPLETE | Dashboard + 3 queues + append-only audit table; `/admin/users` and `/admin/settings` pages exist (stats/read-only); no user directory endpoint, no unified activity log. |
+| Frontend public | COMPLETE (browser-verified) | Headless-Firefox checks of home, directories, marketplace and login on 2026-12-07. |
 | Frontend dashboards | PARTIALLY COMPLETE | `/profile` home still renders placeholder metrics and an empty "recent listings" card. |
 | Production readiness | EARLY | Compose + health checks only; no CI, backups or observability. |
 
-Critical missing functionality: admin user management, moderation audit for three
-modules, admin "Barchasi" veterinary filter, dashboard wiring, green backend test suite.
+Critical missing functionality: admin user directory/blocking, moderation audit for
+three modules, dashboard wiring. (Fixed since the first report: backend ArchUnit
+suite green via `api` ports, admin vet "Barchasi" filter, cleared photo binaries
+restored by the seeder.)
 
 ---
 
@@ -41,7 +44,7 @@ Counts below are actual values read from PostgreSQL after seeding.
 | Veterinary profiles | 10 | 0 | 6 APPROVED, 3 PENDING, 1 REJECTED (publicly visible: 6) |
 | Pharmacy branches | 11 | 1 | 8 APPROVED, 2 PENDING, 1 REJECTED (pre-existing `Markaziy dorixona` untouched; 9 approved total) |
 | Livestock listings | 34 | 1 | 24 APPROVED, 7 PENDING, 3 REJECTED; 4 of the approved are SOLD (pre-existing `Qoramol` listing untouched) |
-| Livestock photos | 28 | 0 | Real PNG files on disk; 28/28 storage keys resolve |
+| Livestock photos | 28 | 0 | Generated PNG fixtures on disk. The temp storage root had been cleared after the first seed (28 DB rows, 0 files); on 2026-12-07 the seeder's `DevSeedPhotoRepair` restored all **28** files, and a second run restored 0. Fixtures are abstract farm landscapes, not photographs of animals. |
 | Provider applications | 12 | 2 | 10 APPROVED (granted PROVIDER), 1 PENDING, 1 REJECTED; 3 pre-existing incl. 2 pending |
 | Moderation actions | 54 | 0 | 10 app approvals + 1 app rejection, 6 vet approvals + 1 rejection, 8 pharmacy approvals + 1 rejection, 24 listing approvals + 3 rejections |
 
@@ -89,9 +92,9 @@ These credentials are for the local development database only.
 | Orphan FK rows (owner, provider, region, district, photo→listing, audit moderator) | **0** |
 | District belongs to selected region (vet / branch / listing) | **0 mismatches** |
 | Publicly visible counts | 6 vets, 9 pharmacies, 21 listings (25 approved − 4 sold) |
-| Photo files present for every DB row | **28/28** |
+| Photo files present for every DB row | **28/28** (after repair run; storage root had been cleared) |
 | Append-only audit trigger | `UPDATE` rejected with `moderation_actions is append-only` |
-| Second and third seed runs | Created **0** users/profiles/branches/listings/photos; totals unchanged |
+| Seed re-runs (2026-12-07) | Run 1: 0 created, **28 photos restored**; run 2: 0 created, 0 restored; totals unchanged (27 users / 10 vets / 12 branches / 35 listings / 28 photos / 14 applications / 54 audit rows) |
 
 ### API verification (live HTTP, backend on `:8080`)
 
@@ -108,44 +111,66 @@ These credentials are for the local development database only.
 | ADMIN login → dashboard | 200; users 27, vets 10, pharmacies 12, listings 35, applications 14, 10 recent actions |
 | ADMIN queues | vet pending 3, pharmacy pending 2, livestock pending 7, applications pending 3 |
 | Refresh flow | 200 with valid Origin + CSRF header; 403 on wrong origin; 403 without CSRF header |
+| Admin vet queue `status=ALL` / `status=FOO` | 200 with 10 items / 400 `INVALID_PARAMETER` (fixed; was 400/silent-pending before) |
 
 ### Automated checks
 
 | Check | Result |
 |---|---|
-| `cd backend && ./gradlew test` | **325 tests, 1 failed** — `ModularArchitectureTest`, pre-existing violation in uncommitted `AdminDashboardService` |
-| `cd frontend && npm run typecheck` | pass (after removing an unused `navigate` that broke `tsc -b`) |
-| `cd frontend && npm test` | **254 tests / 40 files pass** |
+| `cd backend && ./gradlew test` | **325 tests, 0 failed** — ArchUnit green after refactoring `AdminDashboardService` to `api` ports (`moderationStats()`) |
+| `cd frontend && npm run typecheck` | pass |
+| `cd frontend && npm test` | **268 tests / 43 files pass** |
 | `cd frontend && npm run build` | pass |
 
-### Pages that could NOT be verified
+### Browser verification (headless Firefox via Playwright, 2026-12-07)
 
-No browser/Chrome is available in this environment, so **no page was visually
-verified**. API data behind landing, directories, details, login, owner pages, provider
-pages and admin pages was verified; rendering, responsiveness and clicks were not.
-Admin provider-application review also has no dedicated UI route, so it was verified
-only through the API.
+Verified with real seeded data and UI login flows (USER `…01201`, PROVIDER `…01101`,
+ADMIN `…00999`):
+
+| Page/flow | Result |
+|---|---|
+| `/` landing | renders, featured sections load |
+| `/veterinarians` | 6 approved specialists shown; pending/rejected hidden (`?name=Zulfiya` → 0, `?name=Dilshod` → 1 via API) |
+| `/pharmacies` | 9 branches shown |
+| `/livestock` | 21 public listings, 19 with photos; photo endpoint returns real PNG (`89504e47…`) |
+| `/login` → `/profile` | UI login works; dashboard shows placeholder `—` metrics (known gap) |
+| `/provider/pharmacies` | provider sees own branch(es) and counters |
+| `/admin` | dashboard stats correct (27 users, vet 3/6/1, pharmacy 2/9/1, livestock 35, applications 14) |
+| `/admin/veterinarians` + "Barchasi" | ALL shows approved+pending+rejected (10); default PENDING shows 3 |
+| `/admin/users`, `/admin/settings` | render; users table area explicitly states the endpoint is missing, settings are read-only |
+
+### Pages/flows that could NOT be verified
+
+Detail-page click-throughs and approve/reject **button clicks** were not exercised in
+the browser (they would mutate seeded pending rows; the underlying endpoints/services
+are tested). Admin provider-application review has no dedicated UI route, so it was
+verified only through the API.
 
 ---
 
 ## E. Remaining problems (found during this work)
 
-1. **Backend test suite is red.** ArchUnit reports 30 module-boundary violations in
-   `AdminDashboardService` (direct domain-repository injection). Pre-existing and
-   unfixed here because it requires an API/port refactor.
-2. **Admin veterinary "Barchasi" filter is broken.** Frontend omits `status` for `ALL`
-   → backend defaults to PENDING; `status=ALL` returns 400.
-3. **Moderation audit gaps.** Vet/pharmacy/livestock approve/reject do not write
+1. **Moderation audit gaps.** Vet/pharmacy/livestock approve/reject do not write
    `moderation_actions`; only provider applications do. The seeded audit rows were
    written through `AdminAuditPort` so the dashboard activity list is populated — in
    production those actions would currently be missing.
-4. **Dashboard home placeholders.** `ActivityOverview` shows `—` and `RecentListings`
-   shows an empty state despite working owner endpoints.
-5. **No admin user management** endpoints or UI; provider blocking has no HTTP surface.
-6. **Docs drift.** `DEVELOPMENT_ROADMAP.md` still labels M05.1 unimplemented and M06
+2. **Dashboard home placeholders.** `ActivityOverview` shows `—` and `RecentListings`
+   shows an empty state despite working owner endpoints (confirmed visually).
+3. **No admin user directory endpoint** (list/search/block/unblock); the
+   `/admin/users` page shows aggregate stats plus an explicit missing-endpoint state,
+   and provider blocking has no HTTP surface.
+4. **Photo storage fragility.** Seeded photo binaries live in a temp storage root;
+   clearing it left 28 dangling DB rows. The seeder now repairs missing seeded PNGs,
+   but the storage root must be a persistent, backed-up volume outside dev.
+   Generated fixtures are abstract landscapes, not animal photographs.
+5. **Docs drift.** `DEVELOPMENT_ROADMAP.md` still labels M05.1 unimplemented and M06
    planned.
-7. **Seeded timestamps are backdated in SQL** (post-insert) to make ordering realistic;
+6. **Seeded timestamps are backdated in SQL** (post-insert) to make ordering realistic;
    this is intentional and limited to rows the seeder created.
+
+Fixed since the first version of this report: backend ArchUnit suite (red → green via
+`api` ports) and the admin veterinary "Barchasi" filter (backend parses `ALL`,
+frontend always sends `status`; verified in browser).
 
 ---
 
@@ -193,10 +218,10 @@ Notes:
 |---|---|
 | Implemented | Public veterinary/pharmacy/livestock directories and detail pages, auth with refresh rotation, profile management, provider veterinary profile and pharmacy branches, livestock CRUD with photo pipeline, admin dashboard, moderation queues for all three content types, provider application workflow, append-only audit storage |
 | Seeded with sample data | 21 users + 1 dev admin, 10 vet profiles, 11 pharmacy branches, 34 listings, 28 photos, 12 provider applications, 54 audit actions, using only existing regions/districts |
-| Verified working | Every public read endpoint; owner listings and stats; provider profile and branches; admin dashboard and four moderation queues; photo serving; CSRF/refresh controls; database integrity; idempotent re-seeding |
-| Not implemented | Admin user management (block/unblock), unified activity log page, provider-application review UI, password reset, phone verification, 2FA, rate limiting, CI/CD, backups/observability |
-| Not verified | All visual/UI behaviour (no browser): rendering, responsiveness, click-throughs, forms in the browser; moderation approve/reject via HTTP UI (services exercised by the seeder and API role checks only) |
-| Known broken | Backend test suite (ArchUnit), admin vet "ALL" filter, dashboard placeholders, missing audit rows for vet/pharmacy/livestock moderation |
+| Verified working | Every public read endpoint; owner listings and stats; provider profile and branches; admin dashboard and four moderation queues; photo serving; CSRF/refresh controls; database integrity; idempotent re-seeding (incl. photo-binary repair); main pages and UI login flows in a real (headless) browser; 325 backend + 268 frontend tests |
+| Not implemented | Admin user directory/blocking endpoint, unified activity log page, provider-application review UI, platform-settings persistence API, password reset, phone verification, 2FA, rate limiting, CI/CD, backups/observability |
+| Not verified | Detail-page click-throughs and approve/reject button clicks in the browser (would mutate seeded pending rows); create-listing form submission in the browser |
+| Known broken | Dashboard `/profile` placeholder metrics, missing audit rows for vet/pharmacy/livestock moderation via the API |
 
 Seeded data existing does **not** imply a feature is complete: the table above separates
 "has data" from "verified working" and from "not implemented".

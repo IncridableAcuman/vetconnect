@@ -207,6 +207,16 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
         return profileRepository.findForModeration(ApprovalStatus.PENDING, 0, 1).totalElements();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public ModerationStats moderationStats() {
+        return new ModerationStats(
+                profileRepository.countTotal(),
+                profileRepository.countByApprovalStatus(ApprovalStatus.PENDING),
+                profileRepository.countByApprovalStatus(ApprovalStatus.APPROVED),
+                profileRepository.countByApprovalStatus(ApprovalStatus.REJECTED));
+    }
+
     // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------

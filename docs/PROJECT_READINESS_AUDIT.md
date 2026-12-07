@@ -1,11 +1,15 @@
 # VetConnect — Project Readiness Audit
 
-Date: 2026-12-06
+Date: 2026-12-07 (re-audit; first pass 2026-12-06, before commit `17adaef`
+"admin panel refactored")
 Scope: full repository (`backend/`, `frontend/`, `docs/`, `infrastructure/`), running
-PostgreSQL database, live HTTP checks against the backend, and both test suites.
-Audit was read-only; the only source change made while auditing was removing an
-unused `navigate` declaration in `frontend/src/pages/admin-dashboard/AdminDashboardPage.tsx`
-that made `tsc -b` fail.
+PostgreSQL database, live HTTP checks against the backend, both test suites, and
+headless-browser checks of the main pages.
+Changes made during this re-audit (working tree, not yet committed):
+`AdminDashboardService` now aggregates through cross-module `api` ports
+(`moderationStats()`), the admin-veterinarian `ALL` filter is fixed on both
+backend and frontend, and the seed runner can restore cleared photo binaries
+(`DevSeedPhotoRepair`).
 
 Status vocabulary used throughout: **COMPLETE**, **PARTIALLY COMPLETE**,
 **BACKEND ONLY**, **FRONTEND ONLY**, **NOT IMPLEMENTED**, **BLOCKED**,
@@ -19,10 +23,10 @@ Status vocabulary used throughout: **COMPLETE**, **PARTIALLY COMPLETE**,
 |---|---|
 | Source inspection | 177 backend Java files, 223 frontend TS/TSX files, 15 Liquibase changeSets |
 | Database | PostgreSQL 16.15 (`vetconnect-postgres`, port 5433); all 15 changeSets EXECUTED |
-| Backend tests | `./gradlew test` → **325 tests, 1 failed** |
-| Frontend checks | `npm run typecheck` (pass), `npm test` → **254 tests / 40 files pass**, `npm run build` (pass) |
-| Live API | Backend started on `:8080`; 25+ requests with guest, USER, PROVIDER and ADMIN tokens |
-| UI rendering | **Not verified** — no browser/Chrome available in the environment |
+| Backend tests | `./gradlew test` → **325 tests, 0 failed** (ArchUnit green after the port refactor) |
+| Frontend checks | `npm run typecheck` (pass), `npm test` → **268 tests / 43 files pass**, `npm run build` (pass) |
+| Live API | Backend started on `:8080`; guest/USER/PROVIDER/ADMIN requests incl. admin queues, `status=ALL`, owner stats and photo serving |
+| UI rendering | **Verified** with headless Firefox (Playwright): `/`, `/veterinarians` (6), `/pharmacies` (9), `/livestock` (21), `/login`, `/profile`, `/provider/pharmacies`, `/admin`, `/admin/users`, `/admin/settings`, `/admin/veterinarians` incl. the "Barchasi" (ALL) filter |
 
 A feature is only called COMPLETE when request → business rules → database → response
 was exercised. Where only source reading was possible, the item says so.
@@ -39,12 +43,14 @@ MVP importance, not line count; each score is backed by the evidence sections be
 | Public directories & marketplace (UI + API) | 20% | 90% | 6/9/21 public records returned with correct filtering; detail pages and photos work; no browser verification |
 | Identity & authentication | 15% | 95% | register/login/refresh rotation/logout/profile/provider application; no password reset or phone verification |
 | Provider self-service | 15% | 90% | vet profile + pharmacy branch CRUD, moderation states, resubmit flows exist and serve owner data |
-| Moderation & admin | 20% | 55% | dashboard + 3 queues + audit table work; no user management, no unified activity log, audit gaps, broken "ALL" vet filter |
+| Moderation & admin | 20% | 60% | dashboard + 3 queues + audit table work, vet "ALL" filter fixed; still no user management directory, no unified activity log, and approve/reject audit gaps in 3 modules |
 | Data model & migrations | 10% | 95% | 12 domain tables, FKs, check constraints, partial indexes, append-only trigger all applied |
-| Automated tests | 10% | 75% | 325 backend tests but suite is **red** (ArchUnit); 254 frontend tests green |
+| Automated tests | 10% | 100% | 325 backend tests green incl. ArchUnit and Testcontainers integration; 268 frontend tests green |
 | Production/ops readiness | 10% | 25% | Docker Compose + health checks + profiles; no CI, backups, observability or migration verification |
 
-Weighted result: **≈ 76%**.
+Weighted result: **≈ 80%** (revised from ≈76% on 2026-12-06: backend suite now fully
+green, the admin vet "ALL" filter works end to end, and the main pages were verified
+in a real browser).
 
 Interpretation: the MVP's user-facing product is largely built and works end to end.
 What is missing clusters in **admin breadth**, **dashboard polish**, and **production
@@ -111,9 +117,11 @@ were found in application code.
 | Provider application | real API | COMPLETE |
 | Provider vet profile + status | real API | COMPLETE |
 | Provider pharmacies | real API | COMPLETE |
-| Admin dashboard | real API (`/admin/dashboard`) | PARTIALLY COMPLETE — activity tables fine |
-| Admin veterinarians / pharmacies / livestock | real API | COMPLETE except vet "Barchasi" filter (defect #2) |
-| User dashboard home (`/profile`) | **placeholder widgets** | PARTIALLY COMPLETE |
+| Admin dashboard | real API (`/admin/dashboard`) | COMPLETE (browser-verified 2026-12-07) |
+| Admin veterinarians / pharmacies / livestock | real API | COMPLETE — vet "Barchasi" filter fixed on both sides and browser-verified |
+| Admin users (`/admin/users`) | real aggregate stats; table area shows explicit "endpoint missing" state | FRONTEND ONLY (partial) |
+| Admin settings (`/admin/settings`) | session profile + i18n; platform section read-only, no save API | FRONTEND ONLY (read-only) |
+| User dashboard home (`/profile`) | **placeholder widgets** (`—` metrics) | PARTIALLY COMPLETE |
 
 `ActivityOverview` still renders `—` for every metric and `RecentListings` renders a
 "no listings" empty state, although `/my/livestock/stats` and `/my/livestock` exist and
@@ -121,7 +129,10 @@ are already used by `MyLivestockPage`. Their comments ("the API does not exist y
 are stale.
 
 Responsive layouts, loading skeletons, error states with retry, and empty states are
-present on public and admin pages. Not visually inspected in a browser.
+present on public and admin pages. Main pages were visually inspected in headless
+Firefox on 2026-12-07 (screenshots taken); detail-page click-throughs and
+approve/reject button clicks were **not** exercised in the browser (they would mutate
+seeded pending rows).
 
 ---
 
@@ -178,7 +189,7 @@ token → owner endpoints OK; admin token → all queues OK.
 | Identity: user management for admins (list/search/block/unblock) | BACKEND ONLY | `UserModerationService` exists, no controller/endpoints/UI (M06.2) |
 | Veterinary: public directory + filters + detail | COMPLETE | 6 approved returned; pending/rejected hidden (verified: name search = 0) |
 | Veterinary: provider CRUD + resubmit | COMPLETE | Domain re-approval on sensitive edit |
-| Veterinary: admin moderation | COMPLETE | Queue 3 pending; **no audit row written** |
+| Veterinary: admin moderation | COMPLETE | Queue 3 pending; "ALL" filter fixed; **no audit row written** on approve/reject |
 | Pharmacy: public directory + detail | COMPLETE | 9 approved returned |
 | Pharmacy: multi-branch provider CRUD | COMPLETE | Provider with 1 branch verified |
 | Pharmacy: admin moderation | COMPLETE | Queue 2 pending; **no audit row written** |
@@ -216,58 +227,58 @@ method mismatches were found. Live contract checks:
 | PROVIDER → `/provider/pharmacies` | 200, 1 branch |
 | ADMIN → `/admin/dashboard` | 200 with all stat blocks + recent activity |
 | ADMIN → vet/pharmacy/livestock/application queues | 200, 3/2/7/3 pending |
-| ADMIN vet `status=ALL` | **400** (defect) |
+| ADMIN vet `status=ALL` / `status=FOO` | 200 (10 items) / 400 `INVALID_PARAMETER` (fixed; frontend now always sends `status`) |
 
 ---
 
 ## 9. Tests: actual results
 
 ### Backend
-`./gradlew test` → **325 tests completed, 1 failed**.
+`./gradlew test` → **325 tests completed, 0 failed** (2026-12-07 re-run).
 
-Failing test: `com.vetconnect.architecture.ModularArchitectureTest`
-(rule: `com.vetconnect.moderation..` must not depend on other modules'
-`domain`/`application`/`infrastructure` packages), 30 violations, all in the
-**uncommitted** `AdminDashboardService`. It injects
-`VeterinaryProfileRepository`, `PharmacyBranchRepository`,
-`LivestockListingRepository` and `ProviderApplicationStatus` directly instead of using
-cross-module query ports.
+The previously failing `ModularArchitectureTest` is now green: `AdminDashboardService`
+was refactored to use only cross-module `api` ports. Each module port gained a
+`moderationStats()` aggregate (identity: `providerApplicationStats()`), so Moderation
+no longer imports other modules' domain repositories or enums.
 
 ### Frontend
-`npm test` → **40 files / 254 tests passed**. `npm run typecheck` and `npm run build`
-pass after removing the unused `navigate` declaration described above.
+`npm test` → **43 files / 268 tests passed**; `npm run typecheck` and `npm run build`
+pass.
 
 ---
 
 ## 10. Broken or incomplete workflows
 
-1. **Admin veterinary "Barchasi" tab** returns only PENDING. The client omits the
-   `status` param for `ALL`, so the backend default `PENDING` applies; sending
-   `status=ALL` is rejected with 400 because the endpoint binds the enum directly.
-   *Fix:* send `status=ALL` and parse `ALL` → `null` server-side (as livestock does).
-2. **User dashboard home** shows placeholder metrics and an empty "recent listings"
-   card although the owner stats and listings endpoints exist.
-3. **Admin moderation audit** is only recorded for provider applications. Approving or
+1. **User dashboard home** shows placeholder metrics (`—`) and an empty "recent listings"
+   card although the owner stats and listings endpoints exist (confirmed in browser
+   screenshot 2026-12-07).
+2. **Admin moderation audit** is only recorded for provider applications. Approving or
    rejecting a veterinarian, pharmacy branch or livestock listing leaves no
    `moderation_actions` row, so the activity log does not reflect most admin work.
-4. **Admin user management** has no HTTP surface: no list, search, block or unblock.
-5. **Provider blocking**: `suspendByOwner`/`restoreByOwner` ports exist and are called
+3. **Admin user management** has no HTTP surface: no list, search, block or unblock
+   (the `/admin/users` page shows real aggregate stats plus an explicit
+   "endpoint missing" state).
+4. **Provider blocking**: `suspendByOwner`/`restoreByOwner` ports exist and are called
    by `UserModerationService`, but no admin endpoint exposes them.
+5. **Seed photo storage is fragile**: photo binaries live in a temp storage root;
+   when it is cleared, DB rows remain and URLs 404. The dev seeder now repairs
+   missing seeded PNGs (`DevSeedPhotoRepair`, verified) but production must use a
+   persistent volume/backup for the storage root.
 
 ## 11. Critical bugs
 
 | Severity | Bug |
 |---|---|
-| High (build gate) | Backend test suite fails: ArchUnit module-boundary violation in `AdminDashboardService` (uncommitted). Prevents a green `./gradlew build`. |
-| Medium | Admin veterinary status filter: "ALL" silently shows pending-only / 400 on explicit ALL. |
 | Medium | Moderation audit gaps for vet/pharmacy/livestock approve/reject. |
 | Low | Dashboard widgets ignore available APIs. |
-| Low (fixed) | `AdminDashboardPage.tsx` unused `navigate` broke `tsc -b` / production build. |
+| Fixed (2026-12-07) | Backend ArchUnit suite was red (`AdminDashboardService` direct repository injection) — refactored to `api` ports, suite green. |
+| Fixed (2026-12-07) | Admin veterinary status filter: "ALL" showed pending-only / 400 on explicit ALL — backend parses `ALL`, frontend always sends `status`. |
+| Fixed (2026-12-06) | `AdminDashboardPage.tsx` unused `navigate` broke `tsc -b` / production build. |
 
 ## 12. Technical debt
 
-- `AdminDashboardService` bypasses module ports; needs `veterinary.api` /
-  `pharmacy.api` / `livestock.api` count ports or a read-model query.
+- (Resolved 2026-12-07) `AdminDashboardService` no longer bypasses module ports;
+  each port exposes a `moderationStats()` aggregate.
 - Three separate `ApprovalStatus` enums duplicate the same values.
 - `docs/DEVELOPMENT_ROADMAP.md` still marks M05.1 "not implemented" and M06 "planned"
   even though both are largely built — documentation drift.
@@ -280,7 +291,9 @@ pass after removing the unused `navigate` declaration described above.
 
 ## 13. Missing features (relative to the documented M06–M08 plan)
 
-- Admin user management (list/search/filter/block/unblock) and its UI.
+- Admin user management backend (list/search/filter/block/unblock); the
+  `/admin/users` page shell exists and shows real aggregate stats only.
+- Admin platform settings persistence (`/admin/settings` is read-only by design).
 - Unified moderation activity log page with filters.
 - Provider application management UI is limited to the applicant's own view; review is
   API-only (no admin page in the router).
@@ -292,13 +305,15 @@ pass after removing the unused `navigate` declaration described above.
 
 ## 14. Recommended next milestones
 
-1. **Green the build**: replace the repository injections in `AdminDashboardService`
-   with query ports; make `./gradlew test` pass.
+1. ~~**Green the build**~~ — done 2026-12-07 (ports refactor; `./gradlew test` passes).
 2. **Close moderation audit gaps**: record `AdminAuditPort` events from veterinary,
    pharmacy and livestock approve/reject (same transaction), then add an activity-log
    read endpoint.
-3. **Fix the admin vet filter** and finish admin user management (endpoints + UI).
+3. ~~**Fix the admin vet filter**~~ — done 2026-12-07. Next: finish admin user
+   management (paginated endpoint + block/unblock) behind the existing page shell.
 4. **Wire the user dashboard** to `/my/livestock/stats` and `/my/livestock`.
-5. **Add end-to-end tests** for the seeded public/owner/admin flows and a browser smoke
-   test for landing, directories, login and dashboards.
-6. **M08**: CI, staging compose, backup/restore, structured logging and rate limiting.
+5. **Keep the browser smoke checks** (landing, directories, login, dashboards, admin
+   queues) in CI once a CI pipeline exists; approve/reject click-throughs are still
+   not covered (would mutate seeded pending rows).
+6. **M08**: CI, staging compose, backup/restore (incl. photo storage volume),
+   structured logging and rate limiting.

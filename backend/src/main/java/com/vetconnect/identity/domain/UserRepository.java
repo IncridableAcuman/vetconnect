@@ -1,5 +1,7 @@
 package com.vetconnect.identity.domain;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,4 +27,33 @@ public interface UserRepository {
     long countByRoleName(RoleName roleName);
 
     long countByAccountStatus(AccountStatus status);
+
+    /**
+     * Distinct users with the given account status holding at least one of
+     * the given roles. A user holding several listed roles counts once.
+     */
+    long countByAccountStatusAndRoleNames(AccountStatus status, Collection<RoleName> roleNames);
+
+    /**
+     * Total users matching the optional filters. The query is matched against
+     * phone, email and names; wildcard characters are treated literally.
+     */
+    long countSearch(UserSearchCriteria criteria);
+
+    /**
+     * One page of user ids matching the filters, ordered by the whitelisted sort
+     * field with the id as a deterministic tiebreaker.
+     */
+    List<UUID> searchIds(
+            UserSearchCriteria criteria,
+            UserSortField sortField,
+            boolean ascending,
+            int offset,
+            int limit);
+
+    /**
+     * Loads the given users with their roles in a single query, avoiding N+1
+     * loads on the shared EAGER role association.
+     */
+    List<User> findAllWithRolesByIds(Collection<UUID> ids);
 }

@@ -387,6 +387,18 @@ public class LivestockListingService implements LivestockModerationPort {
         return listingRepository.countPendingReview();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public ModerationStats moderationStats() {
+        return new ModerationStats(
+                listingRepository.countTotal(),
+                listingRepository.countByModerationStatus(ApprovalStatus.PENDING),
+                listingRepository.countByModerationStatus(ApprovalStatus.APPROVED),
+                listingRepository.countByListingStatus(LivestockListingStatus.SOLD),
+                listingRepository.countByListingStatus(LivestockListingStatus.ACTIVE),
+                listingRepository.countByModerationStatus(ApprovalStatus.REJECTED));
+    }
+
     // ---------------- helpers ----------------
 
     private LivestockListing findActiveOwned(UUID ownerUserId, UUID listingId) {

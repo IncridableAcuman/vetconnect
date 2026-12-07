@@ -78,6 +78,7 @@ public class DevSeedRunner implements ApplicationRunner {
     private final VeterinaryProfileRepository veterinaryProfileRepository;
     private final PharmacyBranchService pharmacyBranchService;
     private final LivestockListingService livestockListingService;
+    private final DevSeedPhotoRepair photoRepair;
     private final AdminAuditPort adminAuditPort;
 
     public DevSeedRunner(
@@ -92,6 +93,7 @@ public class DevSeedRunner implements ApplicationRunner {
             VeterinaryProfileRepository veterinaryProfileRepository,
             PharmacyBranchService pharmacyBranchService,
             LivestockListingService livestockListingService,
+            DevSeedPhotoRepair photoRepair,
             AdminAuditPort adminAuditPort
     ) {
         this.environment = environment;
@@ -105,6 +107,7 @@ public class DevSeedRunner implements ApplicationRunner {
         this.veterinaryProfileRepository = veterinaryProfileRepository;
         this.pharmacyBranchService = pharmacyBranchService;
         this.livestockListingService = livestockListingService;
+        this.photoRepair = photoRepair;
         this.adminAuditPort = adminAuditPort;
     }
 
@@ -288,6 +291,7 @@ public class DevSeedRunner implements ApplicationRunner {
             );
             if (existing != null && existing > 0) {
                 counts.listingsReused++;
+                counts.photosRestored += repairExistingListing(ownerId, spec);
                 continue;
             }
 
@@ -311,6 +315,7 @@ public class DevSeedRunner implements ApplicationRunner {
                     )
             );
             counts.listingsCreated++;
+            counts.photosRestored += photoRepair.repair(created.id(), spec.title());
 
             // Photos must be attached before approval: a photo change returns an
             // approved listing to PENDING by domain rule.
@@ -352,6 +357,26 @@ public class DevSeedRunner implements ApplicationRunner {
                     created.id()
             );
         }
+    }
+
+    /**
+     * Restores missing photo binaries for a listing that already exists from a
+     * previous seed run, so a cleared development storage root does not leave
+     * dangling photo URLs.
+     */
+    private int repairExistingListing(UUID ownerId, DevSeedPersonas.ListingSpec spec) {
+        List<UUID> ids = jdbcTemplate.queryForList(
+                "select id from livestock_listings "
+                        + "where owner_user_id = ? and title = ? and deleted_at is null",
+                UUID.class,
+                ownerId,
+                spec.title()
+        );
+        int restored = 0;
+        for (UUID id : ids) {
+            restored += photoRepair.repair(id, spec.title());
+        }
+        return restored;
     }
 
     // ------------------------------------------------------------------
@@ -514,7 +539,8 @@ public class DevSeedRunner implements ApplicationRunner {
 
     private void logSummary(Counts counts) {
         log.info("Dev seed complete (idempotent). Created: users={}, veterinarians={}, "
-                        + "pharmacyBranches={}, livestockListings={}, photos={}. "
+                        + "pharmacyBranches={}, livestockListings={}, photos={}, "
+                        + "photosRestored={}. "
                         + "Reused existing: users={}, veterinarians={}, pharmacyBranches={}, "
                         + "livestockListings={}.",
                 counts.usersCreated,
@@ -522,6 +548,7 @@ public class DevSeedRunner implements ApplicationRunner {
                 counts.pharmaciesCreated,
                 counts.listingsCreated,
                 counts.photosCreated,
+                counts.photosRestored,
                 counts.usersReused,
                 counts.veterinariansReused,
                 counts.pharmaciesReused,
@@ -576,5 +603,6 @@ public class DevSeedRunner implements ApplicationRunner {
         int listingsCreated;
         int listingsReused;
         int photosCreated;
+        int photosRestored;
     }
 }

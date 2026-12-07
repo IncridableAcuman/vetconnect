@@ -21,6 +21,9 @@ public class AdminDashboardDtos {
 
     public record UserStats(
             long total,
+            // M06.1: ACTIVE accounts holding USER or PROVIDER (distinct users;
+            // ADMIN-only excluded, blocked excluded). See IdentityAdminQueryPort.
+            long active,
             long userRole,
             long providerRole,
             long adminRole,
@@ -44,6 +47,11 @@ public class AdminDashboardDtos {
     public record LivestockStats(
             long total,
             long pendingModeration,
+            // M06.1: moderation APPROVED only (not listing status).
+            long approved,
+            // M06.1: listing status SOLD only.
+            long sold,
+            // Listing status ACTIVE; kept for backward compatibility.
             long active,
             long rejected
     ) {}

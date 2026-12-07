@@ -224,6 +224,13 @@ class VeterinaryApiIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(queue.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(((List<?>) data(queue).get("items")).size()).isGreaterThanOrEqualTo(1);
 
+        // 1b. admin "ALL" filter returns every status (used by the admin UI)
+        ResponseEntity<Map> allStatuses = restTemplate.exchange(
+                "/api/v1/admin/veterinarians?status=ALL", HttpMethod.GET,
+                new HttpEntity<>(authJson(admin.token)), Map.class);
+        assertThat(allStatuses.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(((List<?>) data(allStatuses).get("items")).size()).isGreaterThanOrEqualTo(1);
+
         // 2. admin detail
         ResponseEntity<Map> adminDetail = restTemplate.exchange(
                 "/api/v1/admin/veterinarians/" + profileId, HttpMethod.GET,

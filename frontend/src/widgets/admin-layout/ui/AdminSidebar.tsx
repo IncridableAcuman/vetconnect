@@ -5,7 +5,6 @@ import {
   Stethoscope,
   Store,
   PawPrint,
-  Settings,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
@@ -17,7 +16,6 @@ const ITEMS = [
   { to: '/admin/veterinarians', label: 'Veterinarians', icon: Stethoscope, end: false },
   { to: '/admin/pharmacies', label: 'Pharmacies', icon: Store, end: false },
   { to: '/admin/livestock', label: 'Livestock', icon: PawPrint, end: false },
-  { to: '/admin/settings', label: 'Settings', icon: Settings, end: false },
 ] as const;
 
 interface AdminSidebarProps {
