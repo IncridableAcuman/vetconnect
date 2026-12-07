@@ -170,6 +170,16 @@ export interface AuthMessages {
   emailLabel: string;
   emailOptionalLabel: string;
   confirmPasswordLabel: string;
+  firstNamePlaceholder: string;
+  lastNamePlaceholder: string;
+  phonePlaceholder: string;
+  emailPlaceholder: string;
+  passwordPlaceholder: string;
+  passwordStrengthLabel: string;
+  passwordStrengthWeak: string;
+  passwordStrengthMedium: string;
+  passwordStrengthGood: string;
+  passwordStrengthStrong: string;
   loginButton: string;
   registerButton: string;
   loggingIn: string;
@@ -246,6 +256,16 @@ const uz: Messages = {
     emailLabel: 'Elektron pochta',
     emailOptionalLabel: 'Elektron pochta (ixtiyoriy)',
     confirmPasswordLabel: 'Parolni tasdiqlash',
+    firstNamePlaceholder: 'Masalan, Ali',
+    lastNamePlaceholder: 'Masalan, Valiyev',
+    phonePlaceholder: '+998901234567',
+    emailPlaceholder: 'ali@misol.uz',
+    passwordPlaceholder: 'Kamida 8 ta belgi kiriting',
+    passwordStrengthLabel: 'Parol kuchi',
+    passwordStrengthWeak: 'Zaif',
+    passwordStrengthMedium: 'O‘rtacha',
+    passwordStrengthGood: 'Yaxshi',
+    passwordStrengthStrong: 'Kuchli',
     loginButton: 'Kirish',
     registerButton: 'Ro‘yxatdan o‘tish',
     loggingIn: 'Kirilmoqda...',
@@ -451,6 +471,16 @@ const ru: Messages = {
     emailLabel: 'Электронная почта',
     emailOptionalLabel: 'Электронная почта (необязательно)',
     confirmPasswordLabel: 'Подтвердите пароль',
+    firstNamePlaceholder: 'Например, Али',
+    lastNamePlaceholder: 'Например, Валиев',
+    phonePlaceholder: '+998901234567',
+    emailPlaceholder: 'ali@example.uz',
+    passwordPlaceholder: 'Минимум 8 символов',
+    passwordStrengthLabel: 'Надёжность пароля',
+    passwordStrengthWeak: 'Слабый',
+    passwordStrengthMedium: 'Средний',
+    passwordStrengthGood: 'Хороший',
+    passwordStrengthStrong: 'Сильный',
     loginButton: 'Войти',
     registerButton: 'Регистрация',
     loggingIn: 'Вход...',
@@ -652,6 +682,16 @@ const en: Messages = {
     emailLabel: 'Email address',
     emailOptionalLabel: 'Email address (optional)',
     confirmPasswordLabel: 'Confirm password',
+    firstNamePlaceholder: 'e.g. Ali',
+    lastNamePlaceholder: 'e.g. Valiyev',
+    phonePlaceholder: '+998901234567',
+    emailPlaceholder: 'ali@example.com',
+    passwordPlaceholder: 'Enter at least 8 characters',
+    passwordStrengthLabel: 'Password strength',
+    passwordStrengthWeak: 'Weak',
+    passwordStrengthMedium: 'Medium',
+    passwordStrengthGood: 'Good',
+    passwordStrengthStrong: 'Strong',
     loginButton: 'Log in',
     registerButton: 'Sign up',
     loggingIn: 'Logging in...',

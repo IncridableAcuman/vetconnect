@@ -8,13 +8,22 @@ export function AuthLayout() {
   const { t } = useI18n();
 
   return (
-    <div className="flex min-h-screen flex-col bg-white">
+    <div className="relative flex min-h-screen flex-col overflow-x-clip bg-gradient-to-br from-[#f2f8f3] via-white to-[#e9f3ec]">
+      {/* Soft ambient blobs behind the auth card */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-primary/10 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-40 bottom-0 h-80 w-80 rounded-full bg-emerald-300/20 blur-3xl"
+      />
       <Navbar />
-      
-      <main className="flex flex-1 overflow-hidden">
-        <div className="container flex flex-1 flex-col lg:flex-row lg:gap-12 lg:py-8">
+
+      <main className="relative flex flex-1 overflow-hidden">
+        <div className="container flex flex-1 flex-col lg:flex-row lg:gap-16 lg:py-10">
           {/* Left Side: Hero Panel */}
-          <div className="hidden flex-1 flex-col justify-center space-y-10 lg:flex">
+          <div className="hidden min-w-0 flex-1 flex-col justify-center space-y-10 lg:flex">
             <div className="space-y-6">
               <div className="inline-flex items-center gap-2 rounded-full bg-mint px-4 py-1.5 text-sm font-semibold text-primary">
                 <BrandMark className="h-4 w-4" />
@@ -70,8 +79,8 @@ export function AuthLayout() {
           </div>
 
           {/* Right Side: Auth Card */}
-          <div className="flex flex-1 items-center justify-center py-10 lg:justify-end lg:py-0">
-            <div className="w-full max-w-[480px]">
+          <div className="flex min-w-0 flex-1 items-center justify-center py-10 lg:justify-end lg:py-0">
+            <div className="w-full max-w-[600px]">
               <Outlet />
             </div>
           </div>

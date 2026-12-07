@@ -1,12 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { AlertCircle, ArrowRight, Loader2, Lock, Phone } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { ApiClientError } from '@/shared/api/apiClient';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
-import { Label } from '@/shared/ui/label';
 import { useI18n } from '@/shared/i18n';
+import { AuthField, AUTH_INPUT_CLASS } from '@/features/auth-shared/ui/AuthField';
+import { PasswordInput } from '@/features/auth-shared/ui/PasswordInput';
 import { loginSchema, type LoginFormValues } from '../model/loginSchema';
 
 interface LoginFormProps {
@@ -43,64 +45,72 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-5">
+    <form onSubmit={onSubmit} noValidate className="space-y-6">
       {formError ? (
-        <p
+        <div
           role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+          className="flex items-start gap-2.5 rounded-xl border border-destructive/25 bg-destructive/5 px-4 py-3.5 text-[15px] font-medium text-destructive"
         >
-          {formError}
-        </p>
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          <span>{formError}</span>
+        </div>
       ) : null}
 
-      <div className="space-y-1.5">
-        <Label htmlFor="login-phone">{t.auth.phoneLabel}</Label>
+      <AuthField
+        id="login-phone"
+        label={t.auth.phoneLabel}
+        icon={<Phone />}
+        error={errors.phoneNumber?.message}
+      >
         <Input
           id="login-phone"
           type="tel"
           autoComplete="tel"
-          placeholder="+998901234567"
+          inputMode="tel"
+          placeholder={t.auth.phonePlaceholder}
           aria-invalid={errors.phoneNumber ? 'true' : 'false'}
           aria-describedby={errors.phoneNumber ? 'login-phone-error' : undefined}
           {...register('phoneNumber')}
+          className={AUTH_INPUT_CLASS}
         />
-        {errors.phoneNumber ? (
-          <p id="login-phone-error" role="alert" className="text-sm text-destructive">
-            {errors.phoneNumber.message}
-          </p>
-        ) : null}
-      </div>
+      </AuthField>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="login-password">{t.auth.passwordLabel}</Label>
-        <div className="relative">
-          <Input
-            id="login-password"
-            type={showPassword ? 'text' : 'password'}
-            autoComplete="current-password"
-            aria-invalid={errors.password ? 'true' : 'false'}
-            aria-describedby={errors.password ? 'login-password-error' : undefined}
-            {...register('password')}
-            className="pr-10"
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
-          >
-            {showPassword ? '🙈' : '👁️'}
-          </button>
-        </div>
-        {errors.password ? (
-          <p id="login-password-error" role="alert" className="text-sm text-destructive">
-            {errors.password.message}
-          </p>
-        ) : null}
-      </div>
+      <AuthField
+        id="login-password"
+        label={t.auth.passwordLabel}
+        icon={<Lock />}
+        error={errors.password?.message}
+      >
+        <PasswordInput
+          id="login-password"
+          autoComplete="current-password"
+          placeholder={t.auth.passwordPlaceholder}
+          aria-invalid={errors.password ? 'true' : 'false'}
+          aria-describedby={errors.password ? 'login-password-error' : undefined}
+          showPassword={showPassword}
+          onTogglePassword={() => setShowPassword((value) => !value)}
+          {...register('password')}
+          className={AUTH_INPUT_CLASS}
+        />
+      </AuthField>
 
-      <Button type="submit" className="w-full" disabled={isSubmitting}>
-        {isSubmitting ? t.auth.loggingIn : t.auth.loginButton}
+      <Button
+        type="submit"
+        size="lg"
+        disabled={isSubmitting}
+        className="h-[54px] w-full rounded-xl bg-gradient-to-r from-primary to-[#127a4a] text-base font-bold shadow-lg shadow-primary/30 transition-all duration-200 hover:shadow-xl hover:shadow-primary/40 hover:brightness-105 active:scale-[0.99]"
+      >
+        {isSubmitting ? (
+          <>
+            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+            {t.auth.loggingIn}
+          </>
+        ) : (
+          <>
+            {t.auth.loginButton}
+            <ArrowRight className="h-5 w-5" aria-hidden="true" />
+          </>
+        )}
       </Button>
     </form>
   );

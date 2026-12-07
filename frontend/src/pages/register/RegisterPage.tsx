@@ -14,12 +14,12 @@ export function RegisterPage() {
   }
 
   return (
-    <section className="container flex min-h-[70vh] items-center justify-center py-12">
+    <section className="flex min-h-[70vh] w-full items-center justify-center py-6 lg:py-8">
       <AuthCard>
         <RegisterForm onSuccess={() => navigate('/profile', { replace: true })} />
-        <p className="text-center text-sm text-muted-foreground">
+        <p className="text-center text-[15px] text-muted-foreground sm:text-base">
           {t.auth.hasAccount}{' '}
-          <Link to="/login" className="font-medium text-primary hover:underline">
+          <Link to="/login" className="font-bold text-primary underline-offset-4 hover:underline">
             {t.auth.loginButton}
           </Link>
         </p>

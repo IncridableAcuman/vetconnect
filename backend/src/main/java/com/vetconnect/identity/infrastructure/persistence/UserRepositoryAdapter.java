@@ -140,7 +140,10 @@ class UserRepositoryAdapter implements UserRepository {
                 return new SearchTerm(null, null);
             }
             String trimmed = rawQuery.trim();
-            return new SearchTerm(likePattern(trimmed), normalizedPhonePattern(trimmed));
+            SearchTerm computed = new SearchTerm(likePattern(trimmed), normalizedPhonePattern(trimmed));
+            System.out.println("DEBUG_TERM raw=[" + rawQuery + "] text=" + computed.textPattern()
+                    + " phone=" + computed.phonePattern());
+            return computed;
         }
 
         private static String likePattern(String value) {
