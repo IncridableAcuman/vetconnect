@@ -7,9 +7,12 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -83,10 +86,36 @@ public class GlobalExceptionHandler {
         );
     }
 
+    /**
+     * A moderation request could not acquire the account row lock within the
+     * configured timeout. Treat it as a transient state conflict rather than an
+     * internal error so the client can retry.
+     */
+    @ExceptionHandler({PessimisticLockingFailureException.class, QueryTimeoutException.class})
+    public ResponseEntity<ApiErrorResponse> handleLockTimeout(RuntimeException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                ApiErrorResponse.of(
+                        "CONCURRENT_MODIFICATION",
+                        "The resource is being modified concurrently; retry the request",
+                        List.of())
+        );
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiErrorResponse> handleDataIntegrity(DataIntegrityViolationException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(
                 ApiErrorResponse.of("RESOURCE_CONFLICT", "Resource conflicts with existing data",
+                        List.of())
+        );
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiErrorResponse> handleMethodNotSupported(
+            HttpRequestMethodNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(
+                ApiErrorResponse.of(
+                        "METHOD_NOT_ALLOWED",
+                        "HTTP method is not supported for this endpoint",
                         List.of())
         );
     }

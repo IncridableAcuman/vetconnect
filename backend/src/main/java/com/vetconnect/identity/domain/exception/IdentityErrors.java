@@ -36,6 +36,31 @@ public final class IdentityErrors {
         );
     }
 
+
+    public static BusinessException cannotBlockSelf() {
+        return new BusinessException(
+                "CANNOT_BLOCK_SELF",
+                HttpStatus.FORBIDDEN,
+                "Admin cannot block themselves"
+        );
+    }
+
+    public static BusinessException adminAccountProtected() {
+        return new BusinessException(
+                "ADMIN_ACCOUNT_PROTECTED",
+                HttpStatus.FORBIDDEN,
+                "Admin account cannot be blocked"
+        );
+    }
+
+    public static BusinessException invalidUserStateTransition() {
+        return new BusinessException(
+                "INVALID_STATE_TRANSITION",
+                HttpStatus.CONFLICT,
+                "Invalid account status transition"
+        );
+    }
+
     public static BusinessException invalidRefreshToken() {
         return new BusinessException(
                 "INVALID_REFRESH_TOKEN",
@@ -87,8 +112,16 @@ public final class IdentityErrors {
     public static BusinessException invalidProviderApplicationTransition() {
         return new BusinessException(
                 "INVALID_STATE_TRANSITION",
-                HttpStatus.UNPROCESSABLE_ENTITY,
+                HttpStatus.CONFLICT,
                 "Provider application has already been reviewed"
+        );
+    }
+
+    public static BusinessException cannotReviewOwnProviderApplication() {
+        return new BusinessException(
+                "CANNOT_REVIEW_OWN_APPLICATION",
+                HttpStatus.FORBIDDEN,
+                "An administrator cannot review their own provider application"
         );
     }
 

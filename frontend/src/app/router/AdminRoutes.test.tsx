@@ -88,9 +88,12 @@ beforeEach(() => {
     'POST /api/v1/auth/refresh': () => ok(SESSION),
     'GET /api/v1/users/me': () => ok(ADMIN),
     'GET /api/v1/admin/dashboard': () => ok(DASHBOARD),
+    'GET /api/v1/admin/users': () => ok(EMPTY_PAGE),
     'GET /api/v1/admin/veterinarians': () => ok(EMPTY_PAGE),
     'GET /api/v1/admin/pharmacies': () => ok(EMPTY_PAGE),
     'GET /api/v1/admin/livestock': () => ok(EMPTY_PAGE),
+    'GET /api/v1/admin/identity/provider-applications': () => ok(EMPTY_PAGE),
+    'GET /api/v1/admin/activity-log': () => ok(EMPTY_PAGE),
   };
   stubFetch();
 });
@@ -99,6 +102,9 @@ describe('admin routing', () => {
   it.each([
     ['/admin', 'Xush kelibsiz!'],
     ['/admin/users', 'Foydalanuvchilar'],
+    ['/admin/provider-applications', 'Provayder arizalari'],
+    ['/admin/moderation', 'Moderatsiya'],
+    ['/admin/activity-log', 'Faoliyat jurnali'],
     ['/admin/veterinarians', 'Veterinar profillarini moderatsiya qilish'],
     ['/admin/pharmacies', 'Dorixona filiallarini moderatsiya qilish'],
     ['/admin/livestock', 'Chorva e’lonlarini moderatsiya qilish'],
@@ -119,6 +125,9 @@ describe('admin routing', () => {
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/admin',
       '/admin/users',
+      '/admin/provider-applications',
+      '/admin/moderation',
+      '/admin/activity-log',
       '/admin/veterinarians',
       '/admin/pharmacies',
       '/admin/livestock',

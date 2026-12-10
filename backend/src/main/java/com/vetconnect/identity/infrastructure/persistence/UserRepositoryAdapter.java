@@ -37,6 +37,11 @@ class UserRepositoryAdapter implements UserRepository {
     }
 
     @Override
+    public Optional<User> findByIdForUpdate(UUID id) {
+        return repository.findByIdForUpdate(id);
+    }
+
+    @Override
     public Optional<User> findByPhoneNumber(String normalizedPhoneNumber) {
         return repository.findByPhoneNumber(normalizedPhoneNumber);
     }
@@ -117,6 +122,20 @@ class UserRepositoryAdapter implements UserRepository {
         return repository.findAllWithRolesByIdIn(ids);
     }
 
+    @Override
+    public List<com.vetconnect.identity.domain.UserDisplayName> findDisplayNamesByIds(
+            Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return repository.findDisplayNamesByIdIn(ids).stream()
+                .map(projection -> new com.vetconnect.identity.domain.UserDisplayName(
+                        projection.getId(),
+                        projection.getFirstName(),
+                        projection.getLastName()))
+                .toList();
+    }
+
     private static String propertyOf(UserSortField sortField) {
         return switch (sortField) {
             case CREATED_AT -> "createdAt";
@@ -140,10 +159,7 @@ class UserRepositoryAdapter implements UserRepository {
                 return new SearchTerm(null, null);
             }
             String trimmed = rawQuery.trim();
-            SearchTerm computed = new SearchTerm(likePattern(trimmed), normalizedPhonePattern(trimmed));
-            System.out.println("DEBUG_TERM raw=[" + rawQuery + "] text=" + computed.textPattern()
-                    + " phone=" + computed.phonePattern());
-            return computed;
+            return new SearchTerm(likePattern(trimmed), normalizedPhonePattern(trimmed));
         }
 
         private static String likePattern(String value) {

@@ -5,6 +5,9 @@ const AdminVeterinariansPage = lazy(() => import('@/pages/admin-veterinarians').
 const AdminLivestockPage = lazy(() => import('@/pages/admin-livestock').then(m => ({ default: m.AdminLivestockPage })));
 const AdminPharmaciesPage = lazy(() => import('@/pages/admin-pharmacies').then(m => ({ default: m.AdminPharmaciesPage })));
 const AdminUsersPage = lazy(() => import('@/pages/admin-users').then(m => ({ default: m.AdminUsersPage })));
+const AdminProviderApplicationsPage = lazy(() => import('@/pages/admin-provider-applications').then(m => ({ default: m.AdminProviderApplicationsPage })));
+const AdminModerationPage = lazy(() => import('@/pages/admin-moderation').then(m => ({ default: m.AdminModerationPage })));
+const AdminActivityLogPage = lazy(() => import('@/pages/admin-activity-log').then(m => ({ default: m.AdminActivityLogPage })));
 const AdminSettingsPage = lazy(() => import('@/pages/admin-settings').then(m => ({ default: m.AdminSettingsPage })));
 
 import { HomePage } from '@/pages/home/HomePage';
@@ -177,6 +180,9 @@ export function AppRouter() {
         <Route path="/admin/livestock" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminLivestockPage /></Suspense>} />
         <Route path="/admin/pharmacies" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminPharmaciesPage /></Suspense>} />
         <Route path="/admin/users" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminUsersPage /></Suspense>} />
+        <Route path="/admin/provider-applications" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminProviderApplicationsPage /></Suspense>} />
+        <Route path="/admin/moderation" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminModerationPage /></Suspense>} />
+        <Route path="/admin/activity-log" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminActivityLogPage /></Suspense>} />
         <Route path="/admin/settings" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminSettingsPage /></Suspense>} />
         {/* Unknown admin URLs stay inside the admin shell (no public 404 shell). */}
         <Route

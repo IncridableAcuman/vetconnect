@@ -11,12 +11,17 @@ import com.vetconnect.pharmacy.domain.PharmacyBranchRepository;
 import com.vetconnect.pharmacy.domain.PharmacyErrors;
 import com.vetconnect.pharmacy.domain.PharmacySort;
 import com.vetconnect.shared.api.PageResponse;
+import com.vetconnect.shared.audit.AdminAuditAction;
+import com.vetconnect.shared.audit.AdminAuditEvent;
+import com.vetconnect.shared.audit.AdminAuditPort;
+import com.vetconnect.shared.audit.AdminAuditTargetType;
 import com.vetconnect.shared.exception.BusinessException;
 import com.vetconnect.shared.location.api.DistrictDto;
 import com.vetconnect.shared.location.api.LocationQueryPort;
 import com.vetconnect.shared.location.api.RegionDto;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -38,13 +43,16 @@ public class PharmacyBranchService implements PharmacyModerationPort {
 
     private final PharmacyBranchRepository branchRepository;
     private final LocationQueryPort locationQueryPort;
+    private final AdminAuditPort adminAuditPort;
 
     public PharmacyBranchService(
             PharmacyBranchRepository branchRepository,
-            LocationQueryPort locationQueryPort
+            LocationQueryPort locationQueryPort,
+            AdminAuditPort adminAuditPort
     ) {
         this.branchRepository = branchRepository;
         this.locationQueryPort = locationQueryPort;
+        this.adminAuditPort = adminAuditPort;
     }
 
     // ------------------------------------------------------------------
@@ -171,8 +179,11 @@ public class PharmacyBranchService implements PharmacyModerationPort {
     @Transactional
     public PharmacyDtos.PharmacyModerationDto approve(UUID branchId, UUID reviewerId) {
         PharmacyBranch branch = loadActive(branchId);
+        String previousStatus = branch.getApprovalStatus().name();
         branch.approve(reviewerId, Instant.now());
-        return toModerationDto(branchRepository.save(branch));
+        PharmacyBranch saved = branchRepository.save(branch);
+        recordAudit(reviewerId, saved, AdminAuditAction.APPROVE, null, previousStatus);
+        return toModerationDto(saved);
     }
 
     @Transactional
@@ -182,8 +193,31 @@ public class PharmacyBranchService implements PharmacyModerationPort {
             String reason
     ) {
         PharmacyBranch branch = loadActive(branchId);
+        String previousStatus = branch.getApprovalStatus().name();
         branch.reject(reviewerId, reason, Instant.now());
-        return toModerationDto(branchRepository.save(branch));
+        PharmacyBranch saved = branchRepository.save(branch);
+        recordAudit(reviewerId, saved, AdminAuditAction.REJECT, saved.getRejectionReason(), previousStatus);
+        return toModerationDto(saved);
+    }
+
+    private void recordAudit(
+            UUID reviewerId,
+            PharmacyBranch branch,
+            AdminAuditAction action,
+            String reason,
+            String previousStatus
+    ) {
+        adminAuditPort.record(new AdminAuditEvent(
+                reviewerId,
+                AdminAuditTargetType.PHARMACY_PROFILE,
+                branch.getId(),
+                action,
+                reason,
+                Map.of(
+                        "previousStatus", previousStatus,
+                        "newStatus", branch.getApprovalStatus().name()
+                )
+        ));
     }
 
     // ------------------------------------------------------------------
@@ -206,17 +240,23 @@ public class PharmacyBranchService implements PharmacyModerationPort {
     @Transactional
     public void suspendByOwner(UUID userId) {
         for (PharmacyBranch branch : branchRepository.findAllActiveByProviderUserId(userId)) {
-            branch.markOwnerBlocked();
-            branchRepository.save(branch);
+            if (!branch.isOwnerBlocked()) {
+                branch.markOwnerBlocked();
+                branchRepository.save(branch);
+            }
         }
     }
 
     @Override
     @Transactional
     public void restoreByOwner(UUID userId) {
+        // Only undo a suspension caused by an account block. Branch approval
+        // status and soft-deletion are never touched here.
         for (PharmacyBranch branch : branchRepository.findAllActiveByProviderUserId(userId)) {
-            branch.markOwnerUnblocked();
-            branchRepository.save(branch);
+            if (branch.isOwnerBlocked()) {
+                branch.markOwnerUnblocked();
+                branchRepository.save(branch);
+            }
         }
     }
 

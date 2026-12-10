@@ -366,10 +366,14 @@ shows an empty state.
 
 | Method | URL | Request DTO | Response DTO | Auth | Status codes | Audit |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/admin/moderation/users` | query: `q?` (≤100), `role?` ∈ USER/PROVIDER/ADMIN, `status?` ∈ ACTIVE/BLOCKED, `page`, `size`, `sort?` | `PageResponse<AdminUserSummaryDto>` | ADMIN | `200`, `400`, `401`, `403` | none |
-| `GET` | `/api/v1/admin/moderation/users/{id}` | path UUID | `AdminUserDetailDto` | ADMIN | `200`, `401`, `403`, `404` | none |
-| `POST` | `/api/v1/admin/moderation/users/{id}/block` | `{ "reason": "..." }` (required, trimmed 3..2000) | `ModerationActionDto` | ADMIN | `200`, `400`, `401`, `403`, `404`, `409` | `BLOCK_USER` |
-| `POST` | `/api/v1/admin/moderation/users/{id}/unblock` | `{ "reason": "..." }` (optional, ≤2000) | `ModerationActionDto` | ADMIN | `200`, `400`, `401`, `403`, `404`, `409` | `UNBLOCK_USER` |
+> **Path decision (M06.2A, approved):** the user-management base path is
+> `/api/v1/admin/users` (see `docs/audit/M06_2_USER_MANAGEMENT_AUDIT.md` D-1).
+> This section previously used `/api/v1/admin/moderation/users`.
+
+| `GET` | `/api/v1/admin/users` | query: `q?` (≤100), `role?` ∈ USER/PROVIDER/ADMIN, `status?` ∈ ACTIVE/BLOCKED, `page`, `size`, `sort?` | `PageResponse<AdminUserSummaryDto>` | ADMIN | `200`, `400`, `401`, `403` | none |
+| `GET` | `/api/v1/admin/users/{id}` | path UUID | `AdminUserDetailDto` | ADMIN | `200`, `401`, `403`, `404` | none |
+| `POST` | `/api/v1/admin/users/{id}/block` | `{ "reason": "..." }` (required, trimmed 3..2000) | `ModerationActionDto` | ADMIN | `200`, `400`, `401`, `403`, `404`, `409` | `BLOCK_USER` |
+| `POST` | `/api/v1/admin/users/{id}/unblock` | `{ "reason": "..." }` (optional, ≤2000) | `ModerationActionDto` | ADMIN | `200`, `400`, `401`, `403`, `404`, `409` | `UNBLOCK_USER` |
 
 ```text
 AdminUserSummaryDto  { id, phoneNumber, email, firstName, lastName,
@@ -394,8 +398,8 @@ ModerationActionDto  { id, moderatorId, targetType, targetId, actionType,
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/admin/identity/provider-applications?status=&page=&size=` | existing | existing `PageResponse<ProviderApplicationResponse>` | ADMIN | `200`, `400`, `401`, `403` | none |
 | `GET` | `/api/v1/admin/identity/provider-applications/{id}` | path UUID | `ProviderApplicationDetailResponse` | ADMIN | `200`, `401`, `403`, `404` | none |
-| `POST` | `.../{id}/approve` | — | existing response | ADMIN | `200`, `401`, `403`, `404`, `422` | `APPROVE` |
-| `POST` | `.../{id}/reject` | `{ reason }` | existing response | ADMIN | `200`, `400`, `401`, `403`, `404`, `422` | `REJECT` |
+| `POST` | `.../{id}/approve` | — | existing response | ADMIN | `200`, `401`, `403`, `404`, `409` | `APPROVE` |
+| `POST` | `.../{id}/reject` | `{ reason }` | existing response | ADMIN | `200`, `400`, `401`, `403`, `404`, `409` | `REJECT` |
 
 `ProviderApplicationDetailResponse` = existing `ProviderApplicationResponse`
 fields + `applicant: { phoneNumber, firstName, lastName, accountStatus, roles }`.
@@ -524,14 +528,14 @@ Each milestone is independently testable and keeps all previous suites green.
 
 - **Scope:** admin user list/detail/block/unblock.
 - **Database:** none.
-- **Backend:** `UserRepository` search/page/count (Specification or JPQL,
-  escaped LIKE, role/status filters, `distinct` join); `IdentityAdminQueryPort`;
-  `UserModerationService` hardening (self-block, admin-protection, last-admin
-  advisory lock, idempotency); `AdminUserModerationController`
-  (`/admin/moderation/users/**`) orchestrating Identity + three
-  `suspendByOwner`/`restoreByOwner` ports in one transaction and recording audit.
-- **Frontend:** `/admin/users`, `/admin/users/:id`,
-  `features/admin-user-blocking`.
+- **Backend (M06.2A/B, implemented):** `UserRepository` search/page/count
+  (escaped LIKE, role/status filters); `AdminUserQueryService`;
+  `UserModerationService` hardening (self-block, admin-protection, row lock,
+  state conflicts); Moderation `AdminUserModerationService` orchestrating
+  Identity + three `suspendByOwner`/`restoreByOwner` ports in one transaction
+  and recording audit at `/api/v1/admin/users/**`.
+- **Frontend (M06.2C, implemented):** `/admin/users` with directory, filters,
+  pagination, detail drawer and `features/admin-user-moderation` dialog.
 - **Security:** S2, S3, S4, S5, S6, S7, S8, S10, S11 + §5.2 concurrency tests.
 - **Tests:** backend integration (401/403/404, self-block, admin-protection,
   last-admin, block revokes refresh + access token, content hidden/restored,
@@ -706,7 +710,8 @@ New questions for M06.1+:
 ## 15. Status
 
 **M06.0 IMPLEMENTED (foundation & audit); M06.1 IMPLEMENTED (dashboard
-statistics); M06.2 not started.**
+statistics); M06.2A IMPLEMENTED (admin user read API); M06.2B IMPLEMENTED
+(backend block/unblock); M06.2C IMPLEMENTED (admin user-management UI).**
 
 - Planning review complete; product decisions D1–D14 documented; security,
   database, API and frontend designs reviewed.
@@ -717,8 +722,15 @@ statistics); M06.2 not started.**
   aggregating module-owned counts and recent audit activity, plus the connected
   frontend dashboard; the unimplemented `/admin/settings` link was removed
   (D9). See `docs/M06_1_ADMIN_DASHBOARD.md`.
-- User management, provider-application detail/unified moderation/activity-log
-  API and UI remain unimplemented (M06.2–M06.5).
+- M06.2A delivers the read-only admin user directory:
+  `GET /api/v1/admin/users` and `GET /api/v1/admin/users/{id}` (search with
+  phone normalization, role/status filters, pagination, sort whitelist).
+- M06.2B delivers the backend block/unblock path
+  (`POST /api/v1/admin/users/{id}/block|unblock`) with self/admin protection,
+  last-active-admin invariant, token revocation, owner-content suspension and
+  audit. M06.2C connects it to the admin UI. Provider-application detail, the
+  unified moderation surface and the activity log remain for M06.3–M06.5.
+
 - Known limitation: another agent session was editing the same M06.0 files
   during implementation; the combined state was reconciled and preserved, and
   the full backend suite was re-run.
@@ -754,3 +766,23 @@ statistics); M06.2 not started.**
 | Database | None (read-only aggregation over existing tables) |
 | Tests | `AdminDashboardIntegrationTest` (guest 401, non-admin 403, per-module/status count deltas on PostgreSQL, newest-first 10-row activity); `AdminDashboardM06StatsIntegrationTest` (active-user semantics, approved/sold livestock, PROVIDER 403, metadata-free activity); `AdminDashboardServiceTest` (unit mapping); `AdminDashboardPage.test.tsx`, `AdminDashboardM06.test.tsx` (real stats, active/approved/sold cards, loading, empty, error + retry, no settings link); `AdminRoutes.test.tsx` sidebar updated |
 | Verification | `./backend/gradlew -p backend test --rerun-tasks` green; frontend `npm run test` 275 passing, `npm run typecheck` and `npm run build` green; `git diff --check` clean |
+
+### 15.3 M06.2C implementation record — admin user-management UI
+
+| Item | Detail |
+| :--- | :--- |
+| Endpoints used | `GET /api/v1/admin/users` (`q`, `role`, `status`, `page`, `size`, `sort`), `GET /api/v1/admin/users/{id}`, `POST /api/v1/admin/users/{id}/block`, `POST /api/v1/admin/users/{id}/unblock` |
+| Response contracts | `PageResponse<AdminUserSummaryResponse>` (id, firstName, lastName, phoneNumber, email, roles, accountStatus, createdAt); `AdminUserDetailResponse` adds `updatedAt`; block/unblock return `{ userId, action, accountStatus }` |
+| API layer | `entities/admin-user` — typed `AdminUserSummary`/`AdminUserDetail`/`AdminUsersFilters`/`AdminModerationActionResponse`, `adminUserQueryKeys`, `fetchAdminUsers`, `fetchAdminUser`, `blockAdminUser`, `unblockAdminUser`; reuses `shared/api/apiClient` (in-memory access token, single-flight refresh, no localStorage) and TanStack Query |
+| Page header | Title and description; total count from the API (`Jami N ta foydalanuvchi`, or `N ta natija` when filtered); no invented statistics |
+| Directory | Full name, phone, email, roles (Uzbek labels, backend enum values internally), account status, registration date, actions; desktop table + mobile card list (no page-level horizontal overflow) |
+| Search | Server-side `q` across name/email/phone, 300 ms debounce plus explicit submit, resets to page 0, preserves the term across pagination |
+| Filters | `role`, `status` and whitelisted `sort` sent to the backend; combine with search; single `Filtrlarni tozalash` action; filtering is never client-side over one page |
+| Pagination | Server-side `page`/`size` (10/20/50), total elements, total pages, first/last page handling with `hasNext`/`hasPrevious` |
+| Detail | Drawer at the same route (no new route): name, id, phone, email, roles, status, created/updated dates; no credentials or tokens; dedicated 404 state |
+| Moderation | Reason dialog with required 3–2000 char block reason (trimmed), optional ≤2000 char unblock reason, explicit confirmation, pending state, duplicate-submit prevention, Escape/backdrop close |
+| Error handling | Friendly messages for 400/403 (`CANNOT_BLOCK_SELF`, `ADMIN_ACCOUNT_PROTECTED`)/404/409/network; 401 is handled globally by the existing refresh-then-logout flow |
+| After success | Success notification, list and detail query invalidation, status refreshed in place (no full-page reload) |
+| Tests | `AdminUsersPage.test.tsx` (19 tests: loading, list, empty, error+retry, debounced search, role/status/combined filters, filter reset, pagination, page size, detail loading/404, block validation/success/invalidation, unblock, 403, 409, Escape, over-long reason); full frontend suite 302 tests / 46 files pass |
+| Quality gates | `npm run typecheck` and `npm run build` pass; `git diff --check` clean; no backend change required for this milestone |
+| Known limitations | Detail DTO has no moderation history (not fabricated); 401 messaging is the global session flow; search is a leading-wildcard SQL `LIKE` (no index); no real-browser QA was performed (no browser available in the environment) |

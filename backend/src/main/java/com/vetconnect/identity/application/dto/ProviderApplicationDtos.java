@@ -3,6 +3,7 @@ package com.vetconnect.identity.application.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -36,6 +37,51 @@ public final class ProviderApplicationDtos {
             String rejectionReason,
             Instant createdAt,
             Instant updatedAt
+    ) {
+    }
+
+    /**
+     * Non-sensitive applicant context for administrators. Never contains the
+     * password hash, tokens or other authentication secrets.
+     */
+    public record ApplicantSummary(
+            UUID userId,
+            String firstName,
+            String lastName,
+            String phoneNumber,
+            String email,
+            String accountStatus,
+            List<String> roles
+    ) {
+    }
+
+    /** Admin queue row: application state plus applicant identity. */
+    public record AdminProviderApplicationSummaryResponse(
+            UUID id,
+            UUID userId,
+            String status,
+            String applicationNote,
+            UUID reviewedBy,
+            Instant reviewedAt,
+            String rejectionReason,
+            Instant createdAt,
+            Instant updatedAt,
+            ApplicantSummary applicant
+    ) {
+    }
+
+    /** Admin detail: the queue row is already complete, kept as a named contract. */
+    public record AdminProviderApplicationDetailResponse(
+            UUID id,
+            UUID userId,
+            String status,
+            String applicationNote,
+            UUID reviewedBy,
+            Instant reviewedAt,
+            String rejectionReason,
+            Instant createdAt,
+            Instant updatedAt,
+            ApplicantSummary applicant
     ) {
     }
 }

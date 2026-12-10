@@ -47,6 +47,38 @@ public final class AuditMetadata {
         return Collections.unmodifiableMap(validated);
     }
 
+    /**
+     * Read-side defense for legacy rows written before the write allowlist
+     * existed. Unsafe keys and values are omitted (never mutated in storage);
+     * long values are truncated. This method never throws.
+     */
+    public static Map<String, String> sanitizeForRead(Map<String, String> raw) {
+        if (raw == null || raw.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, String> safe = new TreeMap<>();
+        raw.forEach((key, value) -> {
+            if (key == null || value == null || !ALLOWED_KEYS.contains(key)) {
+                return;
+            }
+            String trimmed = value.trim();
+            if (trimmed.isEmpty()) {
+                return;
+            }
+            if (trimmed.length() > MAX_VALUE_LENGTH) {
+                trimmed = trimmed.substring(0, MAX_VALUE_LENGTH);
+            }
+            String lower = trimmed.toLowerCase(Locale.ROOT);
+            for (String fragment : FORBIDDEN_VALUE_FRAGMENTS) {
+                if (lower.contains(fragment)) {
+                    return;
+                }
+            }
+            safe.put(key, trimmed);
+        });
+        return Collections.unmodifiableMap(safe);
+    }
+
     private static String validateKey(String key) {
         if (key == null || !ALLOWED_KEYS.contains(key)) {
             throw new IllegalArgumentException("Unsupported audit metadata field: " + key);

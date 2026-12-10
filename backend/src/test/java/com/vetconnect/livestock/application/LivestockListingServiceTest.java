@@ -47,6 +47,7 @@ class LivestockListingServiceTest {
     private InMemoryPhotoRepo photoRepo;
     private FakeStorage storage;
     private FakeLocation location;
+    private final List<com.vetconnect.shared.audit.AdminAuditEvent> auditEvents = new ArrayList<>();
     private LivestockListingService service;
 
     @BeforeEach
@@ -55,7 +56,9 @@ class LivestockListingServiceTest {
         photoRepo = new InMemoryPhotoRepo();
         storage = new FakeStorage();
         location = new FakeLocation();
-        service = new LivestockListingService(listingRepo, photoRepo, storage, location);
+        auditEvents.clear();
+        service = new LivestockListingService(
+                listingRepo, photoRepo, storage, location, auditEvents::add);
     }
 
     @Test
@@ -148,6 +151,14 @@ class LivestockListingServiceTest {
         assertThat(listingRepo.findActiveById(c.id()).orElseThrow().getModerationStatus()).isEqualTo(ApprovalStatus.APPROVED);
         service.rejectListing(c.id(), ADMIN, "license issue");
         assertThat(listingRepo.findActiveById(c.id()).orElseThrow().getModerationStatus()).isEqualTo(ApprovalStatus.REJECTED);
+        assertThat(auditEvents)
+                .extracting(com.vetconnect.shared.audit.AdminAuditEvent::action)
+                .contains(
+                        com.vetconnect.shared.audit.AdminAuditAction.APPROVE,
+                        com.vetconnect.shared.audit.AdminAuditAction.REJECT);
+        assertThat(auditEvents)
+                .allSatisfy(event -> assertThat(event.targetType())
+                        .isEqualTo(com.vetconnect.shared.audit.AdminAuditTargetType.LIVESTOCK_LISTING));
     }
 
     @Test
@@ -276,8 +287,8 @@ class LivestockListingServiceTest {
                 throw new IllegalStateException("metadata persistence failed");
             }
         };
-        LivestockListingService failingService =
-                new LivestockListingService(listingRepo, failingRepo, failingStorage, location);
+        LivestockListingService failingService = new LivestockListingService(
+                listingRepo, failingRepo, failingStorage, location, auditEvents::add);
         LivestockDtos.LivestockOwnerDto c = failingService.createListing(OWNER, createCmd("Qoramol"));
 
         assertThatThrownBy(() -> failingService.addPhoto(OWNER, c.id(), "image/png", png()))
@@ -291,6 +302,37 @@ class LivestockListingServiceTest {
         LivestockDtos.LivestockOwnerDto c = service.createListing(OWNER, createCmd("Qoramol"));
         assertThatThrownBy(() -> service.addPhoto(OWNER, c.id(), "image/png", new byte[] {1, 2, 3}))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void restorePreservesSoldRejectedAndDeletedListings() {
+        LivestockDtos.LivestockOwnerDto active = service.createListing(OWNER, createCmd("Active"));
+        service.approve(active.id(), ADMIN);
+        LivestockDtos.LivestockOwnerDto sold = service.createListing(OWNER, createCmd("Sold"));
+        service.approve(sold.id(), ADMIN);
+        service.updateMyListingStatus(OWNER, sold.id(), LivestockListingStatus.SOLD);
+        LivestockDtos.LivestockOwnerDto rejected = service.createListing(OWNER, createCmd("Rejected"));
+        service.reject(rejected.id(), ADMIN, "not acceptable");
+        LivestockDtos.LivestockOwnerDto deleted = service.createListing(OWNER, createCmd("Deleted"));
+        service.approve(deleted.id(), ADMIN);
+        service.deleteMyListing(OWNER, deleted.id());
+
+        service.suspendByOwner(OWNER);
+        assertThatThrownBy(() -> service.getPublicById(active.id()))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        service.restoreByOwner(OWNER);
+
+        assertThat(service.getPublicById(active.id())).isNotNull();
+        assertThat(listingRepo.findActiveById(sold.id()).orElseThrow().getListingStatus())
+                .isEqualTo(LivestockListingStatus.SOLD);
+        assertThatThrownBy(() -> service.getPublicById(sold.id()))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThat(listingRepo.findActiveById(rejected.id()).orElseThrow().getModerationStatus())
+                .isEqualTo(ApprovalStatus.REJECTED);
+        assertThatThrownBy(() -> service.getPublicById(rejected.id()))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThat(listingRepo.findActiveById(deleted.id())).isEmpty();
     }
 
     // ---- helpers ----

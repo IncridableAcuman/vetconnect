@@ -14,6 +14,13 @@ public interface UserRepository {
 
     Optional<User> findById(UUID id);
 
+    /**
+     * Loads a user under a {@code SELECT ... FOR UPDATE} row lock. Used by
+     * account moderation so concurrent block/unblock operations on the same
+     * account serialize instead of racing on the status transition.
+     */
+    Optional<User> findByIdForUpdate(UUID id);
+
     Optional<User> findByPhoneNumber(String normalizedPhoneNumber);
 
     Optional<User> findByEmailIgnoreCase(String email);
@@ -56,4 +63,10 @@ public interface UserRepository {
      * loads on the shared EAGER role association.
      */
     List<User> findAllWithRolesByIds(Collection<UUID> ids);
+
+    /**
+     * Lightweight display-name projection for the given users, used when a
+     * caller only needs to label an actor and must not load full aggregates.
+     */
+    List<UserDisplayName> findDisplayNamesByIds(Collection<UUID> ids);
 }

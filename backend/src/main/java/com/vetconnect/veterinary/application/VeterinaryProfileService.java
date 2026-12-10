@@ -1,6 +1,10 @@
 package com.vetconnect.veterinary.application;
 
 import com.vetconnect.shared.api.PageResponse;
+import com.vetconnect.shared.audit.AdminAuditAction;
+import com.vetconnect.shared.audit.AdminAuditEvent;
+import com.vetconnect.shared.audit.AdminAuditPort;
+import com.vetconnect.shared.audit.AdminAuditTargetType;
 import com.vetconnect.shared.location.api.DistrictDto;
 import com.vetconnect.shared.location.api.LocationQueryPort;
 import com.vetconnect.shared.location.api.RegionDto;
@@ -16,6 +20,7 @@ import com.vetconnect.veterinary.domain.VeterinaryProfileRepository;
 import com.vetconnect.veterinary.domain.VeterinarySort;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -36,13 +41,16 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
 
     private final VeterinaryProfileRepository profileRepository;
     private final LocationQueryPort locationQueryPort;
+    private final AdminAuditPort adminAuditPort;
 
     public VeterinaryProfileService(
             VeterinaryProfileRepository profileRepository,
-            LocationQueryPort locationQueryPort
+            LocationQueryPort locationQueryPort,
+            AdminAuditPort adminAuditPort
     ) {
         this.profileRepository = profileRepository;
         this.locationQueryPort = locationQueryPort;
+        this.adminAuditPort = adminAuditPort;
     }
 
     // ------------------------------------------------------------------
@@ -156,15 +164,41 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
     @Transactional
     public VeterinaryDtos.VeterinaryModerationDto approve(UUID profileId, UUID reviewerId) {
         VeterinaryProfile profile = loadActive(profileId);
+        String previousStatus = profile.getApprovalStatus().name();
         profile.approve(reviewerId, Instant.now());
-        return toModerationDto(profileRepository.save(profile));
+        VeterinaryProfile saved = profileRepository.save(profile);
+        recordAudit(reviewerId, saved, AdminAuditAction.APPROVE, null, previousStatus);
+        return toModerationDto(saved);
     }
 
     @Transactional
     public VeterinaryDtos.VeterinaryModerationDto reject(UUID profileId, UUID reviewerId, String reason) {
         VeterinaryProfile profile = loadActive(profileId);
+        String previousStatus = profile.getApprovalStatus().name();
         profile.reject(reviewerId, reason, Instant.now());
-        return toModerationDto(profileRepository.save(profile));
+        VeterinaryProfile saved = profileRepository.save(profile);
+        recordAudit(reviewerId, saved, AdminAuditAction.REJECT, saved.getRejectionReason(), previousStatus);
+        return toModerationDto(saved);
+    }
+
+    private void recordAudit(
+            UUID reviewerId,
+            VeterinaryProfile profile,
+            AdminAuditAction action,
+            String reason,
+            String previousStatus
+    ) {
+        adminAuditPort.record(new AdminAuditEvent(
+                reviewerId,
+                AdminAuditTargetType.VETERINARIAN_PROFILE,
+                profile.getId(),
+                action,
+                reason,
+                Map.of(
+                        "previousStatus", previousStatus,
+                        "newStatus", profile.getApprovalStatus().name()
+                )
+        ));
     }
 
     // ------------------------------------------------------------------
@@ -187,17 +221,23 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
     @Transactional
     public void suspendByOwner(UUID userId) {
         profileRepository.findActiveByProviderUserId(userId).ifPresent(profile -> {
-            profile.markOwnerBlocked();
-            profileRepository.save(profile);
+            if (!profile.isOwnerBlocked()) {
+                profile.markOwnerBlocked();
+                profileRepository.save(profile);
+            }
         });
     }
 
     @Override
     @Transactional
     public void restoreByOwner(UUID userId) {
+        // Only undo a suspension caused by an account block. A profile that was
+        // never owner-blocked (or was hidden for another reason) is left alone.
         profileRepository.findActiveByProviderUserId(userId).ifPresent(profile -> {
-            profile.markOwnerUnblocked();
-            profileRepository.save(profile);
+            if (profile.isOwnerBlocked()) {
+                profile.markOwnerUnblocked();
+                profileRepository.save(profile);
+            }
         });
     }
 

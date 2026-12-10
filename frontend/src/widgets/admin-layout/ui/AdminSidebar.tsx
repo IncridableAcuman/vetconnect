@@ -5,6 +5,9 @@ import {
   Stethoscope,
   Store,
   PawPrint,
+  FileCheck2,
+  ClipboardList,
+  History,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
@@ -13,6 +16,9 @@ import { cn } from '@/shared/lib/cn';
 const ITEMS = [
   { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/admin/users', label: 'Users', icon: Users, end: false },
+  { to: '/admin/provider-applications', label: 'Applications', icon: FileCheck2, end: false },
+  { to: '/admin/moderation', label: 'Moderation', icon: ClipboardList, end: false },
+  { to: '/admin/activity-log', label: 'Activity', icon: History, end: false },
   { to: '/admin/veterinarians', label: 'Veterinarians', icon: Stethoscope, end: false },
   { to: '/admin/pharmacies', label: 'Pharmacies', icon: Store, end: false },
   { to: '/admin/livestock', label: 'Livestock', icon: PawPrint, end: false },

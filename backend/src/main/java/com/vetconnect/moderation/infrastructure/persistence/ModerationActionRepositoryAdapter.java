@@ -2,12 +2,17 @@ package com.vetconnect.moderation.infrastructure.persistence;
 
 import com.vetconnect.moderation.domain.ModerationAction;
 import com.vetconnect.moderation.domain.ModerationActionRepository;
+import com.vetconnect.moderation.domain.ModerationActionSearchCriteria;
+import com.vetconnect.moderation.domain.ModerationActionSortField;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.Predicate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
 
 /**
@@ -48,6 +53,70 @@ class ModerationActionRepositoryAdapter implements ModerationActionRepository {
         return repository.findAll(PageRequest.of(0, limit, sort))
                 .map(this::toDomain)
                 .getContent();
+    }
+
+    @Override
+    public List<ModerationAction> search(
+            ModerationActionSearchCriteria criteria,
+            ModerationActionSortField sortField,
+            boolean ascending,
+            int offset,
+            int limit
+    ) {
+        int page = limit <= 0 ? 0 : offset / limit;
+        PageRequest pageRequest = PageRequest.of(
+                page,
+                Math.max(limit, 1),
+                Sort.by(ascending ? Sort.Direction.ASC : Sort.Direction.DESC, propertyOf(sortField))
+                        .and(Sort.by(Sort.Direction.ASC, "id"))
+        );
+        return repository.findAll(specification(criteria), pageRequest)
+                .map(this::toDomain)
+                .getContent();
+    }
+
+    @Override
+    public long countSearch(ModerationActionSearchCriteria criteria) {
+        return repository.count(specification(criteria));
+    }
+
+    /**
+     * Builds predicates only for the filters that are present, so absent
+     * filters never reach SQL as untyped {@code ? IS NULL} parameters.
+     */
+    private static Specification<ModerationActionJpaEntity> specification(
+            ModerationActionSearchCriteria criteria
+    ) {
+        return (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (criteria.actorId() != null) {
+                predicates.add(cb.equal(root.get("moderatorId"), criteria.actorId()));
+            }
+            if (criteria.action() != null) {
+                predicates.add(cb.equal(root.get("action"), criteria.action()));
+            }
+            if (criteria.targetType() != null) {
+                predicates.add(cb.equal(root.get("targetType"), criteria.targetType()));
+            }
+            if (criteria.targetId() != null) {
+                predicates.add(cb.equal(root.get("targetId"), criteria.targetId()));
+            }
+            if (criteria.from() != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), criteria.from()));
+            }
+            if (criteria.to() != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("createdAt"), criteria.to()));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+    }
+
+    private static String propertyOf(ModerationActionSortField sortField) {
+        return switch (sortField) {
+            case CREATED_AT -> "createdAt";
+            case ACTION -> "action";
+            case TARGET_TYPE -> "targetType";
+        };
     }
 
     private ModerationActionJpaEntity toEntity(ModerationAction action) {

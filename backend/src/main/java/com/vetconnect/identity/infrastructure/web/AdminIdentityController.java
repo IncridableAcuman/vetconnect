@@ -38,15 +38,24 @@ public class AdminIdentityController {
     }
 
     @GetMapping
-    public ApiResponse<PageResponse<ProviderApplicationDtos.ProviderApplicationResponse>>
+    public ApiResponse<PageResponse<ProviderApplicationDtos.AdminProviderApplicationSummaryResponse>>
     listApplications(
-            @RequestParam(defaultValue = "PENDING") ProviderApplicationStatus status,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) ProviderApplicationStatus status,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String sort
     ) {
         return ApiResponse.ok(
-                providerApplicationService.listForReview(status, page, size)
+                providerApplicationService.listForReview(q, status, page, size, sort)
         );
+    }
+
+    @GetMapping("/{id}")
+    public ApiResponse<ProviderApplicationDtos.AdminProviderApplicationDetailResponse> getApplication(
+            @PathVariable("id") UUID applicationId
+    ) {
+        return ApiResponse.ok(providerApplicationService.getForReview(applicationId));
     }
 
     @PostMapping("/{id}/approve")

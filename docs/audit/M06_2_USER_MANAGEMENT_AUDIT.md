@@ -1,8 +1,14 @@
 # M06.2 — Admin User Management: Read-Only Architecture & Security Audit
 
 Date: 2026-12-07
-Status: **AUDIT COMPLETE — API CONTRACT AWAITING OWNER APPROVAL**
-Scope: `docs/audit/` only. **No production code, migration, test, fixture or configuration was changed.**
+Status: **M06.2A IMPLEMENTED — read contract approved as Option A (`/api/v1/admin/users`).**
+M06.2A delivers `GET /api/v1/admin/users` and `GET /api/v1/admin/users/{id}`
+as specified in §5, with one deliberate scope difference: the detail response
+contains the summary fields plus `updatedAt` and does **not** include
+`lastBlockAction`/`moderationHistory`, because no block action exists until
+M06.2B. Those fields and §6/§7 (guards, locks, block/unblock) are still
+pending for M06.2B.
+Scope of the original audit document: `docs/audit/` only. **No production code, migration, test, fixture or configuration was changed by the audit itself.**
 
 Legend for every finding:
 

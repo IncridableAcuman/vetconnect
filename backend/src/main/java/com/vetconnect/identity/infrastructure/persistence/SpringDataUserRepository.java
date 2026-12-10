@@ -3,6 +3,7 @@ package com.vetconnect.identity.infrastructure.persistence;
 import com.vetconnect.identity.domain.AccountStatus;
 import com.vetconnect.identity.domain.RoleName;
 import com.vetconnect.identity.domain.User;
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -10,10 +11,15 @@ import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface SpringDataUserRepository extends JpaRepository<User, UUID> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.id = :id")
+    Optional<User> findByIdForUpdate(@Param("id") UUID id);
 
     Optional<User> findByPhoneNumber(String phoneNumber);
 
@@ -42,9 +48,10 @@ public interface SpringDataUserRepository extends JpaRepository<User, UUID> {
             WHERE (:textPattern IS NULL
                    OR LOWER(u.firstName) LIKE :textPattern ESCAPE '!'
                    OR LOWER(u.lastName) LIKE :textPattern ESCAPE '!'
-                   OR LOWER(u.email) LIKE :textPattern ESCAPE '!'
-                   OR LOWER(u.phoneNumber) LIKE :textPattern ESCAPE '!')
-              AND (:phonePattern IS NULL OR u.phoneNumber LIKE :phonePattern ESCAPE '!')
+                   OR LOWER(COALESCE(u.email, '')) LIKE :textPattern ESCAPE '!'
+                   OR LOWER(u.phoneNumber) LIKE :textPattern ESCAPE '!'
+                   OR (:phonePattern IS NOT NULL
+                       AND u.phoneNumber LIKE :phonePattern ESCAPE '!'))
               AND (:roleName IS NULL
                    OR EXISTS (SELECT 1 FROM u.roles r WHERE r.name = :roleName))
               AND (:status IS NULL OR u.accountStatus = :status)
@@ -60,9 +67,10 @@ public interface SpringDataUserRepository extends JpaRepository<User, UUID> {
             WHERE (:textPattern IS NULL
                    OR LOWER(u.firstName) LIKE :textPattern ESCAPE '!'
                    OR LOWER(u.lastName) LIKE :textPattern ESCAPE '!'
-                   OR LOWER(u.email) LIKE :textPattern ESCAPE '!'
-                   OR LOWER(u.phoneNumber) LIKE :textPattern ESCAPE '!')
-              AND (:phonePattern IS NULL OR u.phoneNumber LIKE :phonePattern ESCAPE '!')
+                   OR LOWER(COALESCE(u.email, '')) LIKE :textPattern ESCAPE '!'
+                   OR LOWER(u.phoneNumber) LIKE :textPattern ESCAPE '!'
+                   OR (:phonePattern IS NOT NULL
+                       AND u.phoneNumber LIKE :phonePattern ESCAPE '!'))
               AND (:roleName IS NULL
                    OR EXISTS (SELECT 1 FROM u.roles r WHERE r.name = :roleName))
               AND (:status IS NULL OR u.accountStatus = :status)
@@ -77,4 +85,18 @@ public interface SpringDataUserRepository extends JpaRepository<User, UUID> {
     @Query("SELECT DISTINCT u FROM User u WHERE u.id IN :ids")
     @EntityGraph(attributePaths = "roles")
     List<User> findAllWithRolesByIdIn(@Param("ids") Collection<UUID> ids);
+
+    @Query("""
+            SELECT u.id AS id, u.firstName AS firstName, u.lastName AS lastName
+            FROM User u WHERE u.id IN :ids
+            """)
+    List<UserDisplayNameProjection> findDisplayNamesByIdIn(@Param("ids") Collection<UUID> ids);
+
+    interface UserDisplayNameProjection {
+        UUID getId();
+
+        String getFirstName();
+
+        String getLastName();
+    }
 }

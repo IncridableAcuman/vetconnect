@@ -329,7 +329,62 @@ All endpoints require `ADMIN` at both the URL and method-security layers.
 
 
 
-Reviewing an application twice returns `422 INVALID_STATE_TRANSITION`.
+Reviewing an application twice returns `409 INVALID_STATE_TRANSITION`.
+
+
+
+### 4.2.2 Admin User Directory (`/api/v1/admin/users`) — *Identity Module*, **M06.2A IMPLEMENTED**
+
+Read-only administrative user directory. Both endpoints require `ADMIN` at the
+URL rule (`/api/v1/admin/**`) and at the controller's class-level
+`@PreAuthorize("hasRole('ADMIN')")`.
+
+| Method | Path | Request | Success |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/admin/users` | query: `q?` (≤100 chars), `role?` ∈ `USER\|PROVIDER\|ADMIN`, `status?` ∈ `ACTIVE\|BLOCKED`, `page` (default 0), `size` (default 20, clamped 1–50), `sort?` | `200` `ApiResponse<PageResponse<AdminUserSummaryResponse>>` |
+| `GET` | `/admin/users/{id}` | path `UUID` | `200` `ApiResponse<AdminUserDetailResponse>` |
+
+`AdminUserSummaryResponse`:
+
+```json
+{
+  "id": "uuid",
+  "firstName": "Aziza",
+  "lastName": "Karimova",
+  "phoneNumber": "+998901234567",
+  "email": "aziza@example.com",
+  "roles": ["USER", "PROVIDER"],
+  "accountStatus": "ACTIVE",
+  "createdAt": "2026-12-07T10:15:30Z"
+}
+```
+
+`AdminUserDetailResponse` adds `updatedAt`. Neither response contains
+`passwordHash`, password, access/refresh tokens or any other credential.
+
+Rules:
+
+- `q` is matched case-insensitively against phone number, email, first name and
+  last name. `%`, `_` and `\` are matched literally (`ESCAPE '!'`), and every
+  value is a bound parameter.
+- Phone-like input is normalized with `UzbekPhoneNumber`, so `90XXXXXXX`,
+  `+998 90 XXX XX XX` and `+99890XXXXXXX` match the same stored value. Input that
+  is not a phone number falls back to plain text search.
+- `sort` accepts only `createdAt`, `firstName`, `lastName`, `phoneNumber` with
+  optional `,asc|,desc` (default `createdAt,desc`); `id` is the deterministic
+  tiebreaker. Unknown field or direction → `400 INVALID_PARAMETER`.
+- Unknown `role`/`status` → `400 INVALID_PARAMETER`; `q` over 100 characters →
+  `400 VALIDATION_ERROR`; unknown UUID → `404 RESOURCE_NOT_FOUND`; guest → `401`;
+  `USER`/`PROVIDER` → `403`.
+- Pagination runs in the database: one count query, one id page query, then one
+  entity query with roles fetched in the same statement (no N+1). Roles and
+  status are filtered with `EXISTS`/equality predicates, so no row duplication.
+- Search uses `%term%` (`LIKE`), which cannot use the existing phone/email
+  indexes; it is a sequential scan on `users`. Acceptable at current scale; a
+  trigram index is deliberately deferred (no migration in M06.2A).
+
+Block/unblock of users (M06.2B) uses the same base path
+(`POST /admin/users/{id}/block`, `POST /admin/users/{id}/unblock`).
 
 
 
@@ -600,7 +655,8 @@ Reviewing an application twice returns `422 INVALID_STATE_TRANSITION`.
 ### 4.6 Admin Moderation (`/api/v1/admin/moderation`) — *Moderation Module*
 
 > **Status: M06.0 IMPLEMENTED (audit foundation); M06.1 IMPLEMENTED (dashboard);
-> the endpoints below remain PLANNED for M06.2–M06.5.** The moderation
+> M06.2A IMPLEMENTED (admin user read API at `/api/v1/admin/users`); the
+> remaining M06.2B–M06.5 moderation endpoints stay PLANNED.** The moderation
 > foundation (`moderation_actions`, append-only trigger, `AdminAuditPort`) is
 > live. The final reviewed contract is in
 > `docs/M06_ADMIN_MANAGEMENT_PLAN.md` §7; the rows below remain the target
@@ -629,11 +685,11 @@ All endpoints strictly require `ADMIN` role.
 
 | `POST` | `/admin/moderation/livestock/{id}/reject` | Reject livestock listing + record `ModerationAction` | Required `{ "reason": "..." }` | `200` ModerationActionResponse |
 
-| `GET` | `/admin/moderation/users` | Search/list users (`q`, `status`, pagination) for user moderation | — | `200` PageResponse |
+| `GET` | `/admin/users` | **M06.2A IMPLEMENTED** — user directory (`q`, `role`, `status`, pagination, sort); see §4.2.2 | — | `200` PageResponse<AdminUserSummaryResponse> |
 
-| `POST` | `/admin/moderation/users/{id}/block` | Block user, revoke tokens, hide owner content, record action | Required `{ "reason": "..." }` | `200` ModerationActionResponse |
+| `POST` | `/admin/users/{id}/block` | Block user, revoke tokens, hide owner content, record action (M06.2B) | Required `{ "reason": "..." }` | `200` |
 
-| `POST` | `/admin/moderation/users/{id}/unblock` | Unblock user, restore owner content, record action | Optional `{ "reason": "..." }` | `200` ModerationActionResponse |
+| `POST` | `/admin/users/{id}/unblock` | Unblock user, restore owner content, record action (M06.2B) | Optional `{ "reason": "..." }` | `200` |
 
 | `GET` | `/admin/moderation/actions` | Paginated moderation audit history (`targetType`, `targetId`, `moderatorId`) | — | `200` PageResponse |
 

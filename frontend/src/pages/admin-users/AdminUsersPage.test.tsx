@@ -1,10 +1,11 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AdminDashboardResponse } from '@/entities/dashboard';
+import { ApiClientError } from '@/shared/api/apiClient';
 import { renderWithProviders } from '@/shared/lib/test-utils';
 import { AdminUsersPage } from './AdminUsersPage';
 
 const apiGet = vi.fn();
+const apiPost = vi.fn();
 
 vi.mock('@/shared/api/apiClient', async () => {
   const actual = await vi.importActual<typeof import('@/shared/api/apiClient')>(
@@ -13,62 +14,369 @@ vi.mock('@/shared/api/apiClient', async () => {
   return {
     ...actual,
     apiGet: (...args: unknown[]) => apiGet(...args),
+    apiPost: (...args: unknown[]) => apiPost(...args),
   };
 });
 
-const DASHBOARD: AdminDashboardResponse = {
-  users: { total: 27, active: 24, userRole: 12, providerRole: 11, adminRole: 2, blocked: 3 },
-  veterinary: { total: 10, pending: 3, approved: 6, rejected: 1 },
-  pharmacy: { total: 12, pending: 2, approved: 9, rejected: 1 },
-  livestock: { total: 35, pendingModeration: 6, approved: 20, sold: 4, active: 26, rejected: 3 },
-  providerApplications: { total: 14, pending: 4, approved: 9, rejected: 1 },
-  recentActivity: { limit: 5, actions: [] },
+const ACTIVE_USER = {
+  id: '11111111-1111-1111-1111-111111111111',
+  firstName: 'Ali',
+  lastName: 'Valiyev',
+  phoneNumber: '+998901112233',
+  email: 'ali@example.uz',
+  roles: ['USER'],
+  accountStatus: 'ACTIVE',
+  createdAt: '2026-01-05T10:00:00Z',
 };
+
+const BLOCKED_USER = {
+  id: '22222222-2222-2222-2222-222222222222',
+  firstName: 'Zarina',
+  lastName: 'Karimova',
+  phoneNumber: '+998902223344',
+  email: null,
+  roles: ['PROVIDER'],
+  accountStatus: 'BLOCKED',
+  createdAt: '2026-01-06T10:00:00Z',
+};
+
+const PAGE = {
+  items: [ACTIVE_USER, BLOCKED_USER],
+  page: 0,
+  size: 10,
+  totalElements: 12,
+  totalPages: 2,
+  hasNext: true,
+  hasPrevious: false,
+};
+
+const DETAIL = { ...ACTIVE_USER, updatedAt: '2026-02-01T12:00:00Z' };
 
 beforeEach(() => {
   apiGet.mockReset();
-  apiGet.mockResolvedValue(DASHBOARD);
+  apiPost.mockReset();
+  apiGet.mockImplementation((path: string) => {
+    if (path.startsWith('/admin/users?')) return Promise.resolve(PAGE);
+    if (path.startsWith('/admin/users/')) return Promise.resolve(DETAIL);
+    return Promise.resolve(null);
+  });
+  apiPost.mockResolvedValue({
+    userId: ACTIVE_USER.id,
+    action: 'BLOCK',
+    accountStatus: 'BLOCKED',
+  });
 });
 
+function renderPage() {
+  return renderWithProviders(<AdminUsersPage />, { route: '/admin/users' });
+}
+
+function listCalls(): string[] {
+  return apiGet.mock.calls
+    .map((call) => call[0] as string)
+    .filter((path) => path.startsWith('/admin/users?'));
+}
+
+function tableRow(name: string): HTMLElement {
+  const cell = screen.getAllByText(name).find((node) => node.closest('tr'));
+  if (!cell) throw new Error(`No table row for ${name}`);
+  return cell.closest('tr') as HTMLElement;
+}
+
+async function openBlockDialog(name: string) {
+  const row = tableRow(name);
+  fireEvent.click(within(row).getByRole('button', { name: /^Bloklash$/ }));
+  return screen.findByRole('dialog', { name: 'Foydalanuvchini bloklash' });
+}
+
 describe('AdminUsersPage', () => {
-  it('renders the page header and real identity statistics', async () => {
-    renderWithProviders(<AdminUsersPage />, { route: '/admin/users' });
+  it('renders the user table from the real directory endpoint', async () => {
+    renderPage();
 
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Foydalanuvchilar' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Platformada ro'yxatdan o'tgan foydalanuvchilarni boshqaring."),
-    ).toBeInTheDocument();
-
-    expect(await screen.findByText('27')).toBeInTheDocument();
-    expect(apiGet).toHaveBeenCalledWith('/admin/dashboard');
+    const activeNameNodes = await screen.findAllByText('Ali Valiyev');
+    // Both responsive layouts render (CSS hides one at runtime): the desktop
+    // table row and the mobile card list item.
+    expect(activeNameNodes.some((node) => node.closest('table'))).toBe(true);
+    expect(activeNameNodes.some((node) => node.closest('ul'))).toBe(true);
+    expect(screen.getAllByText('Zarina Karimova')).not.toHaveLength(0);
+    expect(screen.getAllByText('+998901112233')).not.toHaveLength(0);
+    const table = screen.getByRole('table');
+    expect(within(table).getByText('Bloklangan')).toBeInTheDocument();
+    expect(within(table).getAllByText('Foydalanuvchi').length).toBeGreaterThan(0);
+    expect(within(table).getAllByText('Provayder').length).toBeGreaterThan(0);
+    expect(apiGet).toHaveBeenCalledWith(
+      expect.stringContaining('/admin/users?page=0&size=10'),
+    );
+    expect(screen.getByText('Jami 12 ta foydalanuvchi')).toBeInTheDocument();
   });
 
-  it('documents the missing users endpoint instead of fabricating rows', async () => {
-    renderWithProviders(<AdminUsersPage />, { route: '/admin/users' });
+  it('shows a loading state while the list is pending', async () => {
+    let resolve: (value: unknown) => void = () => {};
+    apiGet.mockImplementation(
+      () => new Promise((resolvePromise) => {
+        resolve = resolvePromise;
+      }),
+    );
+    renderPage();
 
-    expect(await screen.findByText(/Endpoint mavjud emas/)).toBeInTheDocument();
-    expect(
-      screen.getByText(/Foydalanuvchilar ro'yxati hozircha ko'rsatilmaydi/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('GET /api/v1/admin/users?page=0&size=20'),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('row')).not.toBeInTheDocument();
+    expect(await screen.findByRole('status')).toBeInTheDocument();
+    resolve(PAGE);
+    expect(await screen.findAllByText('Ali Valiyev')).not.toHaveLength(0);
   });
 
   it('shows an error state with a working retry', async () => {
-    apiGet.mockRejectedValue(new Error('boom'));
-    renderWithProviders(<AdminUsersPage />, { route: '/admin/users' });
+    apiGet.mockRejectedValueOnce(new Error('boom'));
+    renderPage();
 
-    expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
-      /yuklab bo'lmadi/,
+    expect(await screen.findByRole('alert')).toHaveTextContent(/yuklab bo'lmadi/i);
+
+    fireEvent.click(screen.getByRole('button', { name: /Qayta urinish/ }));
+    expect(await screen.findAllByText('Ali Valiyev')).not.toHaveLength(0);
+  });
+
+  it('shows an empty state when no user matches', async () => {
+    apiGet.mockResolvedValue({
+      ...PAGE,
+      items: [],
+      totalElements: 0,
+      totalPages: 0,
+      hasNext: false,
+    });
+    renderPage();
+
+    expect(await screen.findByText('Foydalanuvchi topilmadi.')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('debounces the search term and sends it to the server without submitting', async () => {
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    fireEvent.change(screen.getByLabelText('Qidirish'), { target: { value: 'zarina' } });
+
+    await waitFor(
+      () => expect(apiGet).toHaveBeenCalledWith(expect.stringContaining('q=zarina')),
+      { timeout: 1500 },
+    );
+    expect(screen.getByText('12 ta natija')).toBeInTheDocument();
+  });
+
+  it('sends the search term immediately on submit', async () => {
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    fireEvent.change(screen.getByLabelText('Qidirish'), { target: { value: 'ali' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Qidirish' }));
+
+    await waitFor(() => expect(apiGet).toHaveBeenCalledWith(expect.stringContaining('q=ali')));
+  });
+
+  it('sends role and status filters to the server together with the search term', async () => {
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    fireEvent.change(screen.getByLabelText('Rol'), { target: { value: 'PROVIDER' } });
+    fireEvent.change(screen.getByLabelText('Holat'), { target: { value: 'BLOCKED' } });
+    fireEvent.change(screen.getByLabelText('Qidirish'), { target: { value: 'zarina' } });
+
+    await waitFor(() => {
+      const lastCall = listCalls().at(-1) ?? '';
+      expect(lastCall).toContain('role=PROVIDER');
+      expect(lastCall).toContain('status=BLOCKED');
+      expect(lastCall).toContain('q=zarina');
+      expect(lastCall).toContain('page=0');
+    });
+  });
+
+  it('clears every filter with the reset action', async () => {
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    fireEvent.change(screen.getByLabelText('Rol'), { target: { value: 'PROVIDER' } });
+    fireEvent.change(screen.getByLabelText('Holat'), { target: { value: 'BLOCKED' } });
+    await waitFor(() => expect(listCalls().at(-1)).toContain('role=PROVIDER'));
+
+    fireEvent.click(screen.getByRole('button', { name: /Filtrlarni tozalash/ }));
+
+    await waitFor(() => {
+      const lastCall = listCalls().at(-1) ?? '';
+      expect(lastCall).not.toContain('role=');
+      expect(lastCall).not.toContain('status=');
+    });
+  });
+
+  it('requests the next page from the server', async () => {
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    fireEvent.click(screen.getByRole('button', { name: /Keyingi/ }));
+
+    await waitFor(() => expect(apiGet).toHaveBeenCalledWith(expect.stringContaining('page=1')));
+  });
+
+  it('changes the server page size and resets to the first page', async () => {
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    fireEvent.click(screen.getByRole('button', { name: /Keyingi/ }));
+    await waitFor(() => expect(listCalls().at(-1)).toContain('page=1'));
+
+    fireEvent.change(screen.getByLabelText('Sahifa hajmi'), { target: { value: '20' } });
+
+    await waitFor(() => {
+      const lastCall = listCalls().at(-1) ?? '';
+      expect(lastCall).toContain('size=20');
+      expect(lastCall).toContain('page=0');
+    });
+  });
+
+  it('loads user details into the drawer', async () => {
+    let resolveDetail: (value: unknown) => void = () => {};
+    apiGet.mockImplementation((path: string) => {
+      if (path.startsWith('/admin/users?')) return Promise.resolve(PAGE);
+      return new Promise((resolvePromise) => {
+        resolveDetail = resolvePromise;
+      });
+    });
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    fireEvent.click(within(tableRow('Ali Valiyev')).getByRole('button', { name: 'Batafsil' }));
+
+    const drawer = await screen.findByRole('dialog', { name: "Foydalanuvchi ma'lumotlari" });
+    expect(within(drawer).getByRole('status')).toBeInTheDocument();
+
+    resolveDetail(DETAIL);
+    expect(await within(drawer).findByText('ali@example.uz')).toBeInTheDocument();
+    expect(apiGet).toHaveBeenCalledWith(`/admin/users/${ACTIVE_USER.id}`);
+  });
+
+  it('shows a dedicated not-found state for a missing detail record', async () => {
+    apiGet.mockImplementation((path: string) => {
+      if (path.startsWith('/admin/users?')) return Promise.resolve(PAGE);
+      return Promise.reject(new ApiClientError(404, 'RESOURCE_NOT_FOUND', 'User not found'));
+    });
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    fireEvent.click(within(tableRow('Ali Valiyev')).getByRole('button', { name: 'Batafsil' }));
+
+    const drawer = await screen.findByRole('dialog', { name: "Foydalanuvchi ma'lumotlari" });
+    expect(await within(drawer).findByText('Foydalanuvchi topilmadi.')).toBeInTheDocument();
+  });
+
+  it('requires a reason before blocking and then calls the API', async () => {
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    const dialog = await openBlockDialog('Ali Valiyev');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Bloklash' }));
+
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/kamida 3 belgi/);
+    expect(apiPost).not.toHaveBeenCalled();
+
+    fireEvent.change(within(dialog).getByLabelText('Sabab (majburiy)'), {
+      target: { value: 'firibgarlik belgilari' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Bloklash' }));
+
+    await waitFor(() =>
+      expect(apiPost).toHaveBeenCalledWith(`/admin/users/${ACTIVE_USER.id}/block`, {
+        reason: 'firibgarlik belgilari',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await screen.findByText('Ali Valiyev bloklandi.')).toBeInTheDocument();
+  });
+
+  it('refreshes the list after a successful block', async () => {
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+    const before = listCalls().length;
+
+    const dialog = await openBlockDialog('Ali Valiyev');
+    fireEvent.change(within(dialog).getByLabelText('Sabab (majburiy)'), {
+      target: { value: 'qoidabuzarlik' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Bloklash' }));
+
+    await waitFor(() => expect(listCalls().length).toBeGreaterThan(before));
+  });
+
+  it('unblocks with an optional reason and notifies the admin', async () => {
+    apiPost.mockResolvedValue({
+      userId: BLOCKED_USER.id,
+      action: 'UNBLOCK',
+      accountStatus: 'ACTIVE',
+    });
+    renderPage();
+    await screen.findAllByText('Zarina Karimova');
+
+    fireEvent.click(
+      within(tableRow('Zarina Karimova')).getByRole('button', { name: /Blokdan chiqarish/ }),
     );
 
-    apiGet.mockResolvedValue(DASHBOARD);
-    fireEvent.click(screen.getByRole('button', { name: /Qayta urinish/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Blokdan chiqarish' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Blokdan chiqarish' }));
 
-    expect(await screen.findByText('27')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(apiPost).toHaveBeenCalledWith(`/admin/users/${BLOCKED_USER.id}/unblock`, {}),
+    );
+    expect(await screen.findByText('Zarina Karimova blokdan chiqarildi.')).toBeInTheDocument();
+  });
+
+  it('shows a friendly message when the admin lacks permission', async () => {
+    apiPost.mockRejectedValue(new ApiClientError(403, 'FORBIDDEN', 'Forbidden'));
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    const dialog = await openBlockDialog('Ali Valiyev');
+    fireEvent.change(within(dialog).getByLabelText('Sabab (majburiy)'), {
+      target: { value: 'sababli urinish' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Bloklash' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/ruxsat yo'q/i);
+  });
+
+  it('shows a friendly message for a state conflict', async () => {
+    apiPost.mockRejectedValue(
+      new ApiClientError(409, 'INVALID_STATE_TRANSITION', 'Invalid account status transition'),
+    );
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    const dialog = await openBlockDialog('Ali Valiyev');
+    fireEvent.change(within(dialog).getByLabelText('Sabab (majburiy)'), {
+      target: { value: 'sababli urinish' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Bloklash' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/konfliktga uchradi/i);
+  });
+
+  it('closes the moderation dialog with Escape without submitting', async () => {
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    await openBlockDialog('Ali Valiyev');
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('rejects an over-long block reason before calling the API', async () => {
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    const dialog = await openBlockDialog('Ali Valiyev');
+    fireEvent.change(within(dialog).getByLabelText('Sabab (majburiy)'), {
+      target: { value: 'x'.repeat(2001) },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Bloklash' }));
+
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/2000 belgidan oshmasligi/);
+    expect(apiPost).not.toHaveBeenCalled();
   });
 });

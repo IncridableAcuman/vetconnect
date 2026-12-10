@@ -34,13 +34,15 @@ class VeterinaryProfileServiceTest {
 
     private InMemoryVeterinaryProfileRepository repository;
     private FakeLocationQueryPort locationPort;
+    private final List<com.vetconnect.shared.audit.AdminAuditEvent> auditEvents = new ArrayList<>();
     private VeterinaryProfileService service;
 
     @BeforeEach
     void setUp() {
         repository = new InMemoryVeterinaryProfileRepository();
         locationPort = new FakeLocationQueryPort();
-        service = new VeterinaryProfileService(repository, locationPort);
+        auditEvents.clear();
+        service = new VeterinaryProfileService(repository, locationPort, auditEvents::add);
     }
 
     // ---------------- creation ----------------
@@ -242,6 +244,15 @@ class VeterinaryProfileServiceTest {
         assertThat(result.approvalStatus()).isEqualTo(ApprovalStatus.APPROVED);
         assertThat(result.reviewedBy()).isEqualTo(ADMIN);
         assertThat(result.reviewedAt()).isNotNull();
+        assertThat(auditEvents).singleElement().satisfies(event -> {
+            assertThat(event.targetType())
+                    .isEqualTo(com.vetconnect.shared.audit.AdminAuditTargetType.VETERINARIAN_PROFILE);
+            assertThat(event.action())
+                    .isEqualTo(com.vetconnect.shared.audit.AdminAuditAction.APPROVE);
+            assertThat(event.metadata())
+                    .containsEntry("previousStatus", "PENDING")
+                    .containsEntry("newStatus", "APPROVED");
+        });
     }
 
     @Test
@@ -339,6 +350,38 @@ class VeterinaryProfileServiceTest {
 
         service.restoreByOwner(PROVIDER);
         assertThat(service.getPublicById(profile.getId())).isNotNull();
+    }
+
+    @Test
+    void restoreDoesNotApproveRejectedProfile() {
+        VeterinaryProfile rejected = VeterinaryProfile.create(PROVIDER, validDetails());
+        repository.save(rejected);
+        rejected.reject(ADMIN, "not a veterinarian", java.time.Instant.now());
+        repository.save(rejected);
+
+        service.suspendByOwner(PROVIDER);
+        service.restoreByOwner(PROVIDER);
+
+        VeterinaryProfile after = repository.findActiveByProviderUserId(PROVIDER).orElseThrow();
+        assertThat(after.getApprovalStatus()).isEqualTo(ApprovalStatus.REJECTED);
+        assertThatThrownBy(() -> service.getPublicById(rejected.getId()))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void restoreSkipsSoftDeletedProfile() {
+        VeterinaryProfile profile = approvedProfileFor(PROVIDER);
+        service.suspendByOwner(PROVIDER);
+        profile.softDelete(java.time.Instant.now());
+        repository.save(profile);
+
+        service.restoreByOwner(PROVIDER);
+
+        assertThat(repository.findActiveByProviderUserId(PROVIDER)).isEmpty();
+        // The deleted row was not even loaded, so its block marker is untouched.
+        assertThat(repository.findById(profile.getId()).orElseThrow().isOwnerBlocked()).isTrue();
+        assertThatThrownBy(() -> service.getPublicById(profile.getId()))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     // ---------------- helpers ----------------

@@ -2,8 +2,11 @@ package com.vetconnect.identity.infrastructure.persistence;
 
 import com.vetconnect.identity.domain.ProviderApplication;
 import com.vetconnect.identity.domain.ProviderApplicationRepository;
+import com.vetconnect.identity.domain.ProviderApplicationSearchCriteria;
+import com.vetconnect.identity.domain.ProviderApplicationSortField;
 import com.vetconnect.identity.domain.ProviderApplicationStatus;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -68,5 +71,52 @@ class ProviderApplicationRepositoryAdapter implements ProviderApplicationReposit
     @Override
     public long countAll() {
         return repository.count();
+    }
+
+    @Override
+    public List<ProviderApplication> search(
+            ProviderApplicationSearchCriteria criteria,
+            ProviderApplicationSortField sortField,
+            boolean ascending,
+            int offset,
+            int limit
+    ) {
+        int page = limit <= 0 ? 0 : offset / limit;
+        PageRequest pageRequest = PageRequest.of(
+                page,
+                Math.max(limit, 1),
+                Sort.by(ascending ? Sort.Direction.ASC : Sort.Direction.DESC, propertyOf(sortField))
+                        .and(Sort.by(Sort.Direction.ASC, "id"))
+        );
+        return repository.search(criteria.status(), likePattern(criteria.query()), pageRequest)
+                .getContent();
+    }
+
+    @Override
+    public long countSearch(ProviderApplicationSearchCriteria criteria) {
+        return repository.countSearch(criteria.status(), likePattern(criteria.query()));
+    }
+
+    private static String propertyOf(ProviderApplicationSortField sortField) {
+        return switch (sortField) {
+            case CREATED_AT -> "createdAt";
+            case REVIEWED_AT -> "reviewedAt";
+            case STATUS -> "status";
+        };
+    }
+
+    /**
+     * Escapes LIKE wildcards so user input is matched literally. The escape
+     * character is {@code !}, consistent with the user directory queries.
+     */
+    private static String likePattern(String rawQuery) {
+        if (rawQuery == null || rawQuery.isBlank()) {
+            return null;
+        }
+        String escaped = rawQuery.trim().toLowerCase(Locale.ROOT)
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
+        return "%" + escaped + "%";
     }
 }

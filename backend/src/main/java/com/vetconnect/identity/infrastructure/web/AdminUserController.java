@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Administrative user directory. Restricted to ADMIN at both the URL-security rule
  * ({@code /api/v1/admin/**}) and the method-security layer.
  */
-@RestController
+@RestController("adminUserDirectoryController")
 @RequestMapping("/api/v1/admin/users")
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminUserController {

@@ -18,6 +18,10 @@ import com.vetconnect.livestock.domain.LivestockPhotoRepository;
 import com.vetconnect.livestock.domain.LivestockSort;
 import com.vetconnect.livestock.domain.LivestockType;
 import com.vetconnect.shared.api.PageResponse;
+import com.vetconnect.shared.audit.AdminAuditAction;
+import com.vetconnect.shared.audit.AdminAuditEvent;
+import com.vetconnect.shared.audit.AdminAuditPort;
+import com.vetconnect.shared.audit.AdminAuditTargetType;
 import com.vetconnect.shared.exception.BusinessException;
 import com.vetconnect.shared.location.api.DistrictDto;
 import com.vetconnect.shared.location.api.LocationQueryPort;
@@ -58,17 +62,20 @@ public class LivestockListingService implements LivestockModerationPort {
     private final LivestockPhotoRepository photoRepository;
     private final LivestockPhotoStoragePort photoStorage;
     private final LocationQueryPort locationQueryPort;
+    private final AdminAuditPort adminAuditPort;
 
     public LivestockListingService(
             LivestockListingRepository listingRepository,
             LivestockPhotoRepository photoRepository,
             LivestockPhotoStoragePort photoStorage,
-            LocationQueryPort locationQueryPort
+            LocationQueryPort locationQueryPort,
+            AdminAuditPort adminAuditPort
     ) {
         this.listingRepository = listingRepository;
         this.photoRepository = photoRepository;
         this.photoStorage = photoStorage;
         this.locationQueryPort = locationQueryPort;
+        this.adminAuditPort = adminAuditPort;
     }
 
     // ---------------- owner use cases ----------------
@@ -338,15 +345,41 @@ public class LivestockListingService implements LivestockModerationPort {
     @Transactional
     public LivestockDtos.LivestockModerationDto approve(UUID listingId, UUID reviewerId) {
         LivestockListing listing = loadActive(listingId);
+        String previousStatus = listing.getModerationStatus().name();
         listing.approve(reviewerId, Instant.now());
-        return toModerationDto(listingRepository.save(listing));
+        LivestockListing saved = listingRepository.save(listing);
+        recordAudit(reviewerId, saved, AdminAuditAction.APPROVE, null, previousStatus);
+        return toModerationDto(saved);
     }
 
     @Transactional
     public LivestockDtos.LivestockModerationDto reject(UUID listingId, UUID reviewerId, String reason) {
         LivestockListing listing = loadActive(listingId);
+        String previousStatus = listing.getModerationStatus().name();
         listing.reject(reviewerId, reason, Instant.now());
-        return toModerationDto(listingRepository.save(listing));
+        LivestockListing saved = listingRepository.save(listing);
+        recordAudit(reviewerId, saved, AdminAuditAction.REJECT, saved.getRejectionReason(), previousStatus);
+        return toModerationDto(saved);
+    }
+
+    private void recordAudit(
+            UUID reviewerId,
+            LivestockListing listing,
+            AdminAuditAction action,
+            String reason,
+            String previousStatus
+    ) {
+        adminAuditPort.record(new AdminAuditEvent(
+                reviewerId,
+                AdminAuditTargetType.LIVESTOCK_LISTING,
+                listing.getId(),
+                action,
+                reason,
+                Map.of(
+                        "previousStatus", previousStatus,
+                        "newStatus", listing.getModerationStatus().name()
+                )
+        ));
     }
 
     // ---------------- LivestockModerationPort (M06; transactional) ----------------
@@ -367,17 +400,24 @@ public class LivestockListingService implements LivestockModerationPort {
     @Transactional
     public void suspendByOwner(UUID ownerUserId) {
         for (LivestockListing listing : listingRepository.findAllActiveByOwner(ownerUserId)) {
-            listing.markOwnerBlocked();
-            listingRepository.save(listing);
+            if (!listing.isOwnerBlocked()) {
+                listing.markOwnerBlocked();
+                listingRepository.save(listing);
+            }
         }
     }
 
     @Override
     @Transactional
     public void restoreByOwner(UUID ownerUserId) {
+        // Only undo a suspension caused by an account block. Listing status
+        // (SOLD/ACTIVE), moderation status (REJECTED) and soft-deletion are
+        // never changed by restore.
         for (LivestockListing listing : listingRepository.findAllActiveByOwner(ownerUserId)) {
-            listing.markOwnerUnblocked();
-            listingRepository.save(listing);
+            if (listing.isOwnerBlocked()) {
+                listing.markOwnerUnblocked();
+                listingRepository.save(listing);
+            }
         }
     }
 

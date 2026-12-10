@@ -26,4 +26,18 @@ public interface ProviderApplicationRepository {
     long countByStatus(ProviderApplicationStatus status);
 
     long countAll();
+
+    /**
+     * One page of applications matching the optional filters, ordered by the
+     * whitelisted sort field with the id as a deterministic tiebreaker.
+     */
+    List<ProviderApplication> search(
+            ProviderApplicationSearchCriteria criteria,
+            ProviderApplicationSortField sortField,
+            boolean ascending,
+            int offset,
+            int limit);
+
+    /** Total applications matching the optional filters. */
+    long countSearch(ProviderApplicationSearchCriteria criteria);
 }

@@ -87,10 +87,6 @@ class AdminUserReadApiIntegrationTest extends AbstractPostgresIntegrationTest {
         ResponseEntity<Map> guest = restTemplate.getForEntity(uri, Map.class);
         assertThat(guest.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 
-        ResponseEntity<Map> user = restTemplate.exchange(
-                uri, HttpMethod.GET, new HttpEntity<>(IdentityApiTestSupport.jsonHeaders()), Map.class);
-        assertThat(user.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-
         String plainToken = registerToken("USER");
         ResponseEntity<Map> userResponse = restTemplate.exchange(
                 uri, HttpMethod.GET,
@@ -141,12 +137,10 @@ class AdminUserReadApiIntegrationTest extends AbstractPostgresIntegrationTest {
 
         assertThat(ids(list(adminToken, params("q", "90" + digits))))
                 .containsExactly(userId.toString());
-        System.out.println("DEBUG_PHONE " + phone + " formatted=" + formatted);
-        System.out.println("DEBUG_FULL " + list(adminToken, params("q", phone)).getBody());
-        System.out.println("DEBUG_GROUPED " + list(adminToken, params("q",
+        assertThat(ids(list(adminToken, params("q",
                 "90 " + digits.substring(0, 3) + " " + digits.substring(3, 5)
-                        + " " + digits.substring(5, 7))).getBody());
-        System.out.println("DEBUG_NORM " + list(adminToken, params("q", "+998" + "90" + digits)).getBody());
+                        + " " + digits.substring(5, 7)))))
+                .containsExactly(userId.toString());
         assertThat(ids(list(adminToken, params("q", formatted))))
                 .containsExactly(userId.toString());
         assertThat(ids(list(adminToken, params("q", phone))))

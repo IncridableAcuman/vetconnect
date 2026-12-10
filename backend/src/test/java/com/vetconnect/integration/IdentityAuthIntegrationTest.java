@@ -345,7 +345,7 @@ class IdentityAuthIntegrationTest extends AbstractPostgresIntegrationTest {
                 new HttpEntity<>(bearer(adminToken)),
                 Map.class
         );
-        assertThat(repeatedReview.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(repeatedReview.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(error(repeatedReview))
                 .containsEntry("code", "INVALID_STATE_TRANSITION");
 

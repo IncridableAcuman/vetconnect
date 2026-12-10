@@ -37,13 +37,15 @@ class PharmacyBranchServiceTest {
 
     private InMemoryPharmacyBranchRepository repository;
     private FakeLocationQueryPort locationPort;
+    private final List<com.vetconnect.shared.audit.AdminAuditEvent> auditEvents = new ArrayList<>();
     private PharmacyBranchService service;
 
     @BeforeEach
     void setUp() {
         repository = new InMemoryPharmacyBranchRepository();
         locationPort = new FakeLocationQueryPort();
-        service = new PharmacyBranchService(repository, locationPort);
+        auditEvents.clear();
+        service = new PharmacyBranchService(repository, locationPort, auditEvents::add);
     }
 
     // ---------------- creation ----------------
@@ -250,6 +252,15 @@ class PharmacyBranchServiceTest {
         assertThat(result.approvalStatus()).isEqualTo(ApprovalStatus.APPROVED);
         assertThat(result.reviewedBy()).isEqualTo(ADMIN);
         assertThat(result.reviewedAt()).isNotNull();
+        assertThat(auditEvents).singleElement().satisfies(event -> {
+            assertThat(event.targetType())
+                    .isEqualTo(com.vetconnect.shared.audit.AdminAuditTargetType.PHARMACY_PROFILE);
+            assertThat(event.action())
+                    .isEqualTo(com.vetconnect.shared.audit.AdminAuditAction.APPROVE);
+            assertThat(event.metadata())
+                    .containsEntry("previousStatus", "PENDING")
+                    .containsEntry("newStatus", "APPROVED");
+        });
     }
 
     @Test
@@ -329,6 +340,26 @@ class PharmacyBranchServiceTest {
         service.restoreByOwner(PROVIDER);
         assertThat(service.getPublicById(first.getId())).isNotNull();
         assertThat(service.getPublicById(second.getId())).isNotNull();
+    }
+
+    @Test
+    void restoreKeepsRejectedAndSoftDeletedBranchesHidden() {
+        PharmacyBranch approved = approvedBranchFor(PROVIDER, "Approved");
+        PharmacyBranch rejected = save(PharmacyBranch.create(PROVIDER, validDetails("Rejected")));
+        service.reject(rejected.getId(), ADMIN, "license invalid");
+        PharmacyBranch deleted = approvedBranchFor(PROVIDER, "Deleted");
+        deleted.softDelete(Instant.now());
+        repository.save(deleted);
+
+        service.suspendByOwner(PROVIDER);
+        service.restoreByOwner(PROVIDER);
+
+        assertThat(service.getPublicById(approved.getId())).isNotNull();
+        PharmacyBranch rejectedAfter = repository.findActiveById(rejected.getId()).orElseThrow();
+        assertThat(rejectedAfter.getApprovalStatus()).isEqualTo(ApprovalStatus.REJECTED);
+        assertThatThrownBy(() -> service.getPublicById(rejected.getId()))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThat(repository.findActiveById(deleted.getId())).isEmpty();
     }
 
     @Test
