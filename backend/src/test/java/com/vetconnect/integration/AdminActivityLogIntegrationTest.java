@@ -186,6 +186,49 @@ class AdminActivityLogIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
     }
 
+    @Test
+    void sortingByActionAndTargetTypeIsApplied() {
+        Admin admin = admin();
+        UUID actor = insertUser("SortFields", "Actor");
+        insertEvent(actor, AdminAuditTargetType.USER, UUID.randomUUID(),
+                AdminAuditAction.APPROVE, null, "{}", Instant.parse("2026-01-01T10:00:00Z"));
+        insertEvent(actor, AdminAuditTargetType.LIVESTOCK_LISTING, UUID.randomUUID(),
+                AdminAuditAction.REJECT, "not acceptable", "{}", Instant.parse("2026-02-01T10:00:00Z"));
+        insertEvent(actor, AdminAuditTargetType.USER, UUID.randomUUID(),
+                AdminAuditAction.BLOCK_USER, "policy breach", "{}", Instant.parse("2026-03-01T10:00:00Z"));
+
+        ResponseEntity<Map> actionAsc = get(admin.token(),
+                BASE + "?actorId=" + actor + "&sort=action,asc");
+        assertThat(items(actionAsc).getFirst()).containsEntry("action", "APPROVE");
+        assertThat(items(actionAsc).getLast()).containsEntry("action", "REJECT");
+
+        ResponseEntity<Map> actionDesc = get(admin.token(),
+                BASE + "?actorId=" + actor + "&sort=action,desc");
+        assertThat(items(actionDesc).getFirst()).containsEntry("action", "REJECT");
+
+        ResponseEntity<Map> targetAsc = get(admin.token(),
+                BASE + "?actorId=" + actor + "&sort=targetType,asc");
+        assertThat(items(targetAsc).getFirst()).containsEntry("targetType", "LIVESTOCK_LISTING");
+
+        ResponseEntity<Map> targetDesc = get(admin.token(),
+                BASE + "?actorId=" + actor + "&sort=targetType,desc");
+        assertThat(items(targetDesc).getFirst()).containsEntry("targetType", "USER");
+    }
+
+    @Test
+    void negativePageAndZeroSizeAreClamped() {
+        Admin admin = admin();
+        UUID actor = insertUser("Clamp", "Actor");
+        insertEvent(actor, AdminAuditTargetType.USER, UUID.randomUUID(),
+                AdminAuditAction.APPROVE, null, "{}", Instant.parse("2026-01-01T10:00:00Z"));
+
+        ResponseEntity<Map> clamped = get(admin.token(),
+                BASE + "?actorId=" + actor + "&page=-1&size=0");
+        assertThat(clamped.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(data(clamped)).containsEntry("page", 0).containsEntry("size", 1);
+        assertThat(items(clamped)).hasSize(1);
+    }
+
     // ------------------------------------------------------------- helpers
 
     private record Admin(UUID userId, String token) { }
