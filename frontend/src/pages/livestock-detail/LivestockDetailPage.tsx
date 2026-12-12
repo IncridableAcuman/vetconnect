@@ -32,7 +32,7 @@ export function LivestockDetailPage() {
             {photos.map((p) => <img key={p.id} src={resolvePhotoUrl(p.url)} alt={l.title} className="h-48 w-full rounded-lg object-cover" />)}
           </div>
         ) : null}
-        <header><h1 className="text-2xl font-bold">{l.title}</h1></header>
+        <header><h1 className="text-2xl font-bold break-words">{l.title}</h1></header>
         <p className="text-lg font-medium">{l.price.toLocaleString('uz-UZ')} UZS{l.quantity > 1 ? ` · ${l.quantity} dona` : ''}</p>
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <Detail label="Chorva turi" value={LIVESTOCK_TYPE_LABELS[l.livestockType]} />

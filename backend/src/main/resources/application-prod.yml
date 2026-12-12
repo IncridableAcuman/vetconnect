@@ -3,8 +3,12 @@ spring:
     show-sql: false
 
 vetconnect:
+  # No localhost fallback in production: an unset value fails binding/startup.
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
   security:
     refresh-cookie:
+      # Hard-coded: the prod profile can never silently ship a non-Secure cookie.
       secure: true
 
 management:

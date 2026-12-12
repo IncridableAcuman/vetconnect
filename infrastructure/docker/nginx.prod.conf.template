@@ -1,0 +1,136 @@
+# Production TLS termination for docker-compose.prod.yml.
+#
+# The official nginx image renders this template with envsubst using the
+# container environment. Only SERVER_NAME is substituted; nginx variables such
+# as $host and $request_uri are left intact.
+#
+# Required operator mounts:
+#   /etc/nginx/tls/fullchain.pem  (certificate chain)
+#   /etc/nginx/tls/privkey.pem    (private key)
+#
+# No domain or certificate is assumed here. Set SERVER_NAME/PUBLIC_HOST and
+# provide real certificates before claiming HTTPS is operational.
+
+# ---------------------------------------------------------------------------
+# Edge rate limiting (http context). The application adds identity-aware
+# limits on top; these zones absorb floods before they reach Spring.
+# ---------------------------------------------------------------------------
+limit_req_zone $binary_remote_addr zone=auth_limit:10m rate=10r/m;
+limit_req_zone $binary_remote_addr zone=refresh_limit:10m rate=30r/m;
+limit_req_zone $binary_remote_addr zone=upload_limit:10m rate=20r/m;
+limit_req_zone $binary_remote_addr zone=public_limit:10m rate=5r/s;
+limit_req_status 429;
+
+server {
+    listen 80;
+    server_name ${SERVER_NAME};
+
+    # Liveness probe for the container healthcheck; never redirected.
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${SERVER_NAME};
+
+    ssl_certificate     /etc/nginx/tls/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    # Same limit as the frontend proxy: 5 MB file / 7 MB request backend limits.
+    client_max_body_size 7m;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    location /api/ {
+        proxy_pass http://backend:8080/api/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+    }
+
+    # Stricter edge limits for credential endpoints. Retry-After is emitted by
+    # the application layer for the identity-aware limits; Nginx's own 429 is
+    # intentionally coarse.
+    location = /api/v1/auth/login {
+        limit_req zone=auth_limit burst=5 nodelay;
+        proxy_pass http://backend:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location = /api/v1/auth/register {
+        limit_req zone=auth_limit burst=5 nodelay;
+        proxy_pass http://backend:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location = /api/v1/auth/refresh {
+        limit_req zone=refresh_limit burst=10 nodelay;
+        proxy_pass http://backend:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location ~ ^/api/v1/my/livestock/[^/]+/photos {
+        limit_req zone=upload_limit burst=5 nodelay;
+        proxy_pass http://backend:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location ~ ^/api/v1/(veterinarians|pharmacies|livestock)$ {
+        limit_req zone=public_limit burst=20 nodelay;
+        proxy_pass http://backend:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        proxy_pass http://frontend:80;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+    }
+}

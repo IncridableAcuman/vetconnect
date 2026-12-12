@@ -4,20 +4,33 @@ import {
   approvePharmacy,
   pharmacyQueryKeys,
   rejectPharmacy,
+  type PharmacyApprovalStatus,
   type PharmacyModeration,
 } from '@/entities/pharmacy';
 import { ApiClientError } from '@/shared/api/apiClient';
 import { Button } from '@/shared/ui/button';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Label } from '@/shared/ui/label';
 import { Textarea } from '@/shared/ui/textarea';
 
 interface PharmacyModerationActionsProps {
   branchId: string;
+  approvalStatus: PharmacyApprovalStatus;
   onReviewed?: (branch: PharmacyModeration) => void;
 }
 
-export function PharmacyModerationActions({ branchId, onReviewed }: PharmacyModerationActionsProps) {
+/**
+ * Admin moderation actions for one pharmacy branch. The UI mirrors (but never
+ * replaces) the backend contract: approve only from PENDING, reject from
+ * PENDING/APPROVED, no admin action once REJECTED (the owner resubmits).
+ */
+export function PharmacyModerationActions({
+  branchId,
+  approvalStatus,
+  onReviewed,
+}: PharmacyModerationActionsProps) {
   const queryClient = useQueryClient();
+  const [confirmApprove, setConfirmApprove] = useState(false);
   const [rejectMode, setRejectMode] = useState(false);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string | null>(null);
@@ -30,11 +43,15 @@ export function PharmacyModerationActions({ branchId, onReviewed }: PharmacyMode
   const approveMutation = useMutation({
     mutationFn: () => approvePharmacy(branchId),
     onSuccess: async (branch) => {
+      setConfirmApprove(false);
       setFormError(null);
       await invalidate();
       onReviewed?.(branch);
     },
-    onError: (error) => setFormError(messageOf(error)),
+    onError: (error) => {
+      setConfirmApprove(false);
+      setFormError(messageOf(error));
+    },
   });
 
   const rejectMutation = useMutation({
@@ -60,6 +77,10 @@ export function PharmacyModerationActions({ branchId, onReviewed }: PharmacyMode
     rejectMutation.mutate(trimmed);
   };
 
+  const busy = approveMutation.isPending || rejectMutation.isPending;
+  const canApprove = approvalStatus === 'PENDING';
+  const canReject = approvalStatus === 'PENDING' || approvalStatus === 'APPROVED';
+
   return (
     <div className="space-y-3">
       {formError ? (
@@ -68,26 +89,36 @@ export function PharmacyModerationActions({ branchId, onReviewed }: PharmacyMode
         </p>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          onClick={() => {
-            setFormError(null);
-            approveMutation.mutate();
-          }}
-          disabled={approveMutation.isPending || rejectMutation.isPending}
-        >
-          {approveMutation.isPending ? 'Tasdiqlanmoqda…' : 'Tasdiqlash'}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setRejectMode((v) => !v)}
-          disabled={approveMutation.isPending || rejectMutation.isPending}
-        >
-          Rad etish
-        </Button>
-      </div>
+      {canApprove || canReject ? (
+        <div className="flex flex-wrap gap-2">
+          {canApprove ? (
+            <Button
+              type="button"
+              onClick={() => {
+                setFormError(null);
+                setConfirmApprove(true);
+              }}
+              disabled={busy}
+            >
+              {approveMutation.isPending ? 'Tasdiqlanmoqda…' : 'Tasdiqlash'}
+            </Button>
+          ) : null}
+          {canReject ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRejectMode((v) => !v)}
+              disabled={busy}
+            >
+              Rad etish
+            </Button>
+          ) : null}
+        </div>
+      ) : (
+        <p className="rounded-md border border-input bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
+          Bu holatda moderatsiya amallari mavjud emas. Filial qayta yuborilishini egasi amalga oshiradi.
+        </p>
+      )}
 
       {rejectMode ? (
         <div className="space-y-2 rounded-md border border-input p-3">
@@ -112,11 +143,26 @@ export function PharmacyModerationActions({ branchId, onReviewed }: PharmacyMode
           </Button>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmApprove}
+        title="Ushbu dorixona filialini tasdiqlaysizmi?"
+        description="Tasdiqlangach filial ommaviy katalogda ko‘rinadi."
+        confirmLabel="Tasdiqlash"
+        pending={approveMutation.isPending}
+        onConfirm={() => approveMutation.mutate()}
+        onCancel={() => setConfirmApprove(false)}
+      />
     </div>
   );
 }
 
 function messageOf(error: unknown): string {
-  if (error instanceof ApiClientError) return error.message;
+  if (error instanceof ApiClientError) {
+    if (error.status === 403) return error.message;
+    if (error.status === 404) return 'Filial topilmadi yoki o‘chirilgan.';
+    if (error.status === 422) return `Holat o‘zgarishi mumkin emas: ${error.message}`;
+    return error.message;
+  }
   return 'Amalni bajarishda xatolik yuz berdi.';
 }

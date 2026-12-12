@@ -162,3 +162,11 @@ All backend commands from `backend/`, sequential, with `cleanTest`:
 invariants have passing integration coverage, the full backend suite is green
 (419/419, 0 skipped), architecture tests pass, and `git diff --check` is clean.
 Remaining items are documented non-critical nuances.
+
+---
+
+## 12. Addendum 2026-12-12 — current repository state (reconciliation)
+
+The initial repository state recorded in §1 says HEAD `main @ 1c30953`. Verified current HEAD is `a5d7e62` (`m6.5`). Nothing is staged; no commits were created by the later phases.
+
+The test counts in §9 (baseline 387, final 419, 0 skipped) remain the historically correct values for the time of this report; they were not re-run. The working tree since then contains uncommitted changes from later phases (M06.4.1, Phase A, Phase B, Phase C1, and the M06.6B frontend E2E files). Backend production source files have since been modified by Phase C1 (identity auth/refresh/CSRF hardening, `application*.yml`, and new `ProductionConfigurationGuard` and ratelimit classes); the backend production files recorded as untouched in the original report remain untouched for the M06.6A phase itself.

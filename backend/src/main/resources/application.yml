@@ -7,7 +7,11 @@ spring:
       max-file-size: 5MB
       max-request-size: 7MB
   profiles:
-    active: ${SPRING_PROFILES_ACTIVE:local}
+    # Fail closed: an unset profile means production. Local development must
+    # explicitly set SPRING_PROFILES_ACTIVE=local (docker-compose.yml and
+    # .env.example do this) so development defaults can never be applied
+    # silently to a production deployment.
+    active: ${SPRING_PROFILES_ACTIVE:prod}
     group:
       production: prod
   datasource:
@@ -56,6 +60,23 @@ livestock:
 vetconnect:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    # Only enable behind a single trusted reverse proxy that overwrites/appends
+    # X-Forwarded-For; otherwise the socket peer address is used.
+    trusted-proxy: ${RATE_LIMIT_TRUSTED_PROXY:false}
+    auth:
+      requests: ${RATE_LIMIT_AUTH_REQUESTS:10}
+      window: ${RATE_LIMIT_AUTH_WINDOW:PT1M}
+    refresh:
+      requests: ${RATE_LIMIT_REFRESH_REQUESTS:30}
+      window: ${RATE_LIMIT_REFRESH_WINDOW:PT1M}
+    upload:
+      requests: ${RATE_LIMIT_UPLOAD_REQUESTS:20}
+      window: ${RATE_LIMIT_UPLOAD_WINDOW:PT1M}
+    public-search:
+      requests: ${RATE_LIMIT_PUBLIC_SEARCH_REQUESTS:120}
+      window: ${RATE_LIMIT_PUBLIC_SEARCH_WINDOW:PT1M}
   security:
     jwt:
       issuer: ${JWT_ISSUER:vetconnect}

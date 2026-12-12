@@ -7,9 +7,11 @@ export async function loginViaUi(page: Page, phone: string, password: string): P
   await page.goto('/login');
   await page.getByLabel(/Telefon raqami/i).fill(phone);
   await page.getByLabel(/^Parol$/i).fill(password);
-  await page.getByRole('button', { name: /Kirish/i }).click();
+  await page.locator('form').getByRole('button', { name: /Kirish/i }).click();
   await expect(page).toHaveURL(/\/profile/);
-  await expect(page.getByRole('button', { name: 'Chiqish' }).first()).toBeVisible();
+  // The dashboard heading is present at every viewport (the logout button is
+  // desktop-only; on mobile it lives inside the account menu).
+  await expect(page.getByRole('heading', { name: 'Profil' }).first()).toBeVisible();
 }
 
 export interface RegisterFormValues {
@@ -30,7 +32,7 @@ export async function registerViaUi(
   await page.getByLabel(/Telefon raqami/i).fill(values.phone);
   await page.getByLabel(/^Parol$/i).fill(password);
   await page.getByLabel(/Parolni tasdiqlash/i).fill(password);
-  await page.getByRole('button', { name: /Ro‘yxatdan o‘tish/i }).click();
+  await page.locator('form').getByRole('button', { name: /Ro‘yxatdan o‘tish/i }).click();
   await expect(page).toHaveURL(/\/profile/);
   return { ...values, phone: values.phone, password };
 }
@@ -52,9 +54,37 @@ export async function selectRegionAndDistrict(page: Page): Promise<void> {
 
 /** Fail loudly on horizontal page overflow at the current viewport. */
 export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
-  const overflow = await page.evaluate(() => {
+  const result = await page.evaluate(() => {
     const doc = document.documentElement;
-    return doc.scrollWidth - doc.clientWidth;
+    const overflow = doc.scrollWidth - doc.clientWidth;
+    const describe = (el: HTMLElement) =>
+      `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${
+        typeof el.className === 'string' && el.className.trim()
+          ? `.${el.className.trim().split(/\s+/).slice(0, 3).join('.')}`
+          : ''
+      }`;
+    const offenders =
+      overflow <= 1
+        ? []
+        : Array.from(document.querySelectorAll<HTMLElement>('body *'))
+            .map((el) => ({ el, rect: el.getBoundingClientRect() }))
+            .filter(({ el, rect }) => {
+              const style = getComputedStyle(el);
+              const boxOverflow = rect.right > doc.clientWidth + 1 || rect.left < -1;
+              const contentOverflow =
+                style.overflowX === 'visible' && el.scrollWidth > el.clientWidth + 1;
+              return boxOverflow || contentOverflow;
+            })
+            .slice(0, 5)
+            .map(({ el, rect }) => {
+              return `${describe(el)} [left=${Math.round(rect.left)}, right=${Math.round(
+                rect.right,
+              )}, scrollW=${el.scrollWidth}, clientW=${el.clientWidth}]`;
+            });
+    return { overflow, offenders };
   });
-  expect(overflow, 'page must not overflow horizontally').toBeLessThanOrEqual(1);
+  expect(
+    result.overflow,
+    `page must not overflow horizontally (offenders: ${result.offenders.join('; ') || 'none'})`,
+  ).toBeLessThanOrEqual(1);
 }

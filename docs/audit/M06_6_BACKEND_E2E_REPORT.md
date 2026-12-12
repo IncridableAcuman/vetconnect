@@ -181,3 +181,11 @@ Against spec §9: all critical business workflows have integration coverage (§3
 ### Working-tree footprint of M06.6 (unstaged, uncommitted per instructions)
 
 New: `AuthTokenSecurityE2ETest`, `CrossModuleBlockingE2ETest`, `CrossModuleIndependenceE2ETest`, `CrossModuleInputValidationE2ETest`, `CrossModuleModerationAuditE2ETest`, `PhotoStorageSecurityE2ETest`, `PharmacyLivestockAuditRollbackIntegrationTest`, `ActivityLogQueryServiceTest` (8 test files), +43 lines in `AdminActivityLogIntegrationTest`, + this report. Production code: **0 files changed**.
+
+---
+
+## 13. Addendum 2026-12-12 — current repository state (reconciliation)
+
+The initial repository state recorded in §1 says HEAD `main @ e9a1132`. Verified current HEAD is `a5d7e62` (`m6.5`). Nothing is staged; no commits were created by the later phases.
+
+The test counts (§9: baseline 387, final 419, 0 skipped) remain the historically correct values for the time of this report; they were not re-run. The working tree since then contains uncommitted changes from later phases (M06.4.1, Phase A, Phase B, Phase C1, and the M06.6B frontend E2E files). Backend production source files have since been modified by Phase C1 (identity auth/refresh/CSRF hardening, `application*.yml`, and new `ProductionConfigurationGuard` and ratelimit classes); the backend production files recorded as untouched in the original report remain untouched for the M06.6A phase itself.

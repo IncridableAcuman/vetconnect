@@ -7,6 +7,10 @@ spring:
     show-sql: false
 
 vetconnect:
+  rate-limit:
+    # Dedicated rate-limit tests enable it with low limits; the rest of the
+    # integration suite must not be throttled.
+    enabled: false
   security:
     jwt:
       issuer: vetconnect-test

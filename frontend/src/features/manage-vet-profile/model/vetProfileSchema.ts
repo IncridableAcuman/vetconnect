@@ -22,7 +22,7 @@ export const vetProfileSchema = z.object({
     .min(1, 'Mutaxassislik kiritilishi shart')
     .max(100, 'Mutaxassislik 100 belgidan oshmasligi kerak'),
   experienceYears: z
-    .number({ invalid_type_error: 'Tajriba yillari kiritilishi shart' })
+    .number({ error: 'Tajriba yillari kiritilishi shart' })
     .int('Tajriba yillari butun son bo\'lishi kerak')
     .min(0, 'Tajriba yillari 0 dan kichik bo\'lishi mumkin emas')
     .max(80, 'Tajriba yillari 80 dan katta bo\'lishi mumkin emas'),

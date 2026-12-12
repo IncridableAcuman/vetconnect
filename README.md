@@ -96,10 +96,11 @@ docker compose up -d postgres
 ```
 
 ### 2. Run Backend
-The `local` profile automatically loads `../.env` if present (or you can export variables manually):
+The default Spring profile is now `prod` (fail-closed). For local work explicitly
+activate `local`, which loads `../.env` if present:
 ```bash
 cd backend
-./gradlew bootRun
+SPRING_PROFILES_ACTIVE=local ./gradlew bootRun
 ```
 *(If port `5432` is already occupied on your machine by a local PostgreSQL service, update `POSTGRES_PORT` and `DB_URL` in `.env`, e.g. to `5433`.)*
 

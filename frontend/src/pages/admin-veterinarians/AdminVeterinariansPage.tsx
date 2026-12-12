@@ -148,7 +148,10 @@ function ModerationRow({
             )}
 
             {data.approvalStatus === 'PENDING' || data.approvalStatus === 'APPROVED' ? (
-              <VeterinarianModerationActions profileId={data.id} />
+              <VeterinarianModerationActions
+                profileId={data.id}
+                approvalStatus={data.approvalStatus}
+              />
             ) : null}
           </div>
         ) : null}

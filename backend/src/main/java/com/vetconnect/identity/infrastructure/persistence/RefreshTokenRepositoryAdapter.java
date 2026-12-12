@@ -27,6 +27,11 @@ class RefreshTokenRepositoryAdapter implements RefreshTokenRepository {
     }
 
     @Override
+    public Optional<RefreshToken> findByTokenHashForUpdate(String tokenHash) {
+        return repository.findByTokenHashForUpdate(tokenHash);
+    }
+
+    @Override
     public int revokeFamily(UUID familyId, Instant now) {
         return repository.revokeFamily(familyId, now);
     }

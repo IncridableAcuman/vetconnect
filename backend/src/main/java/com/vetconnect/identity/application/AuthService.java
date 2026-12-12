@@ -113,8 +113,11 @@ public class AuthService {
             throw IdentityErrors.invalidRefreshToken();
         }
 
+        // Row-level lock: concurrent rotations of the same token serialize here.
+        // The second transaction sees the committed revokedAt and is handled as
+        // reuse instead of minting a second valid descendant.
         RefreshToken current = refreshTokenRepository
-                .findByTokenHash(RefreshTokenGenerator.hash(rawRefreshToken))
+                .findByTokenHashForUpdate(RefreshTokenGenerator.hash(rawRefreshToken))
                 .orElseThrow(IdentityErrors::invalidRefreshToken);
 
         Instant now = Instant.now();

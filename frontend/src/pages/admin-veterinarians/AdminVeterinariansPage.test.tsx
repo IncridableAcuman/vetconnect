@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VeterinaryModerationProfile } from '@/entities/veterinarian';
 import { renderWithProviders } from '@/shared/lib/test-utils';
@@ -91,6 +91,8 @@ describe('AdminVeterinariansPage', () => {
     await screen.findByText('Provayder ID');
 
     fireEvent.click(screen.getByRole('button', { name: 'Tasdiqlash' }));
+    const confirmDialog = await screen.findByRole('dialog', { name: /tasdiqlaysizmi/ });
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Tasdiqlash' }));
 
     await waitFor(() => {
       expect(apiPost).toHaveBeenCalledWith(`/admin/veterinarians/${PENDING.id}/approve`);

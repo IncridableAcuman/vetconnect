@@ -245,7 +245,7 @@ export function Navbar() {
 
         <nav
           aria-label={t.nav.ariaLabel}
-          className="hidden items-center gap-7 lg:flex"
+          className="hidden items-center gap-7 xl:flex"
         >
           {NAV_ITEMS.map((item) => {
             const active = isActive(item.hash);
@@ -330,7 +330,7 @@ export function Navbar() {
             aria-controls="mobile-navigation"
             aria-label={mobileOpen ? t.nav.closeMenu : t.nav.openMenu}
             onClick={() => setMobileOpen((value) => !value)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#e3ebe5] text-[#3d4b43] transition-colors hover:bg-mint hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#e3ebe5] text-[#3d4b43] transition-colors hover:bg-mint hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:hidden"
           >
             {mobileOpen ? (
               <X className="h-5 w-5" aria-hidden="true" />
@@ -345,7 +345,7 @@ export function Navbar() {
         <nav
           id="mobile-navigation"
           aria-label={t.nav.ariaLabel}
-          className="animate-fade-up border-t border-[#e8f0ea] bg-white lg:hidden"
+          className="animate-fade-up border-t border-[#e8f0ea] bg-white xl:hidden"
         >
           <div className="container flex flex-col py-3">
             {NAV_ITEMS.map((item) => {

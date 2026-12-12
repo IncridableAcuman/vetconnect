@@ -24,5 +24,9 @@ frontend/dist/
 frontend/.vite/
 frontend/coverage/
 
+# Playwright browser E2E artifacts
+frontend/e2e/test-results/
+frontend/playwright-report/
+
 # Docker local volumes
 infrastructure/docker/data/

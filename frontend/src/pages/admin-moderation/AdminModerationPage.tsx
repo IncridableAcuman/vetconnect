@@ -565,10 +565,22 @@ function ModerationDetailDrawer({
 
 function ModerationActions({ item, onReviewed }: { item: UnifiedItem; onReviewed: () => void }) {
   if (item.category === 'veterinary') {
-    return <VeterinarianModerationActions profileId={item.id} onReviewed={onReviewed} />;
+    return (
+      <VeterinarianModerationActions
+        profileId={item.id}
+        approvalStatus={item.status}
+        onReviewed={onReviewed}
+      />
+    );
   }
   if (item.category === 'pharmacy') {
-    return <PharmacyModerationActions branchId={item.id} onReviewed={onReviewed} />;
+    return (
+      <PharmacyModerationActions
+        branchId={item.id}
+        approvalStatus={item.status}
+        onReviewed={onReviewed}
+      />
+    );
   }
   return (
     <LivestockModerationActions

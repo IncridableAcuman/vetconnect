@@ -47,9 +47,12 @@ export const test = base.extend<{ diagnostics: Diagnostics }>({
       };
 
       page.on('console', (message) => {
-        if (message.type() === 'error') {
-          diag.consoleErrors.push(message.text());
-        }
+        if (message.type() !== 'error') return;
+        const text = message.text();
+        // Chromium also reports HTTP failures as console errors; those are
+        // evaluated precisely (with per-test allowances) via network records.
+        if (text.startsWith('Failed to load resource')) return;
+        diag.consoleErrors.push(text);
       });
       page.on('pageerror', (error) => {
         diag.pageErrors.push(error.message);

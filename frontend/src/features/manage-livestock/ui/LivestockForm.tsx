@@ -19,7 +19,7 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Textarea } from '@/shared/ui/textarea';
-import { emptyLivestockValues, livestockSchema, numberInputValue, type LivestockFormValues } from '../model/livestockSchema';
+import { emptyLivestockValues, livestockSchema, numberInputValue, type LivestockFormInput, type LivestockFormValues } from '../model/livestockSchema';
 
 interface LivestockFormProps {
   mode: 'create' | 'edit';
@@ -52,7 +52,7 @@ export function LivestockForm({ mode, existing, onSaved, onCancel }: LivestockFo
   const [formError, setFormError] = useState<string | null>(null);
 
   const regionsQuery = useQuery({ queryKey: locationQueryKeys.regions, queryFn: fetchRegions });
-  const { register, handleSubmit, control, watch, reset, setValue, formState: { errors } } = useForm<LivestockFormValues>({
+  const { register, handleSubmit, control, watch, reset, setValue, formState: { errors } } = useForm<LivestockFormInput, unknown, LivestockFormValues>({
     resolver: zodResolver(livestockSchema),
     defaultValues: emptyLivestockValues,
   });

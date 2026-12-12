@@ -14,6 +14,8 @@ interface RecordedRequest {
   method: string;
   path: string;
   body?: unknown;
+  headers: Headers;
+  credentials?: RequestCredentials;
 }
 
 let routes: Record<string, MockHandler>;
@@ -83,7 +85,13 @@ function installFetchMock(): void {
     const method = (init?.method ?? 'GET').toUpperCase();
     const body =
       typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
-    requests.push({ method, path, body });
+    requests.push({
+      method,
+      path,
+      body,
+      headers: new Headers(init?.headers),
+      credentials: init?.credentials,
+    });
 
     const handler = routes[`${method} ${path}`];
     if (!handler) {
@@ -313,5 +321,66 @@ describe('authentication flows', () => {
     expect(
       requests.filter((request) => request.path === '/api/v1/auth/refresh'),
     ).toHaveLength(1);
+  });
+
+  it('recovers from 401 via CSRF-protected refresh and retries with rotated bearer token', async () => {
+    const profile = makeUser();
+    let refreshCalls = 0;
+    let applicationsCalls = 0;
+    routes['POST /api/v1/auth/refresh'] = () => {
+      refreshCalls += 1;
+      return ok({
+        ...makeSession(profile),
+        accessToken: refreshCalls === 1 ? 'initial-access-token' : 'rotated-access-token',
+      });
+    };
+    routes['GET /api/v1/users/me/provider-applications'] = (init) => {
+      applicationsCalls += 1;
+      const auth = new Headers(init?.headers).get('Authorization');
+      if (applicationsCalls === 1 && auth === 'Bearer initial-access-token') {
+        return fail('UNAUTHORIZED', 'Access token is invalid or expired', 401);
+      }
+      return ok([]);
+    };
+
+    window.history.pushState({}, '', '/provider-application');
+    render(<App />);
+
+    expect(await screen.findByLabelText(/Ariza izohi/)).toBeInTheDocument();
+
+    const refreshReqs = requests.filter((r) => r.path === '/api/v1/auth/refresh');
+    expect(refreshReqs).toHaveLength(2);
+    expect(refreshReqs[1]?.headers.get('X-CSRF-Protection')).toBe('1');
+    expect(refreshReqs[1]?.credentials).toBe('include');
+
+    const appRequests = requests.filter(
+      (r) => r.path === '/api/v1/users/me/provider-applications',
+    );
+    expect(appRequests).toHaveLength(2);
+    expect(appRequests[0]?.headers.get('Authorization')).toBe('Bearer initial-access-token');
+    expect(appRequests[1]?.headers.get('Authorization')).toBe('Bearer rotated-access-token');
+  });
+
+  it('redirects to login when 401 refresh recovery fails', async () => {
+    const profile = makeUser();
+    let refreshCalls = 0;
+    routes['POST /api/v1/auth/refresh'] = () => {
+      refreshCalls += 1;
+      if (refreshCalls === 1) {
+        return ok(makeSession(profile));
+      }
+      return fail('REFRESH_TOKEN_REUSE_DETECTED', 'Refresh token reuse detected', 401);
+    };
+    routes['GET /api/v1/users/me/provider-applications'] = () =>
+      fail('UNAUTHORIZED', 'Access token is invalid or expired', 401);
+
+    window.history.pushState({}, '', '/provider-application');
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Xush kelibsiz!' }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/login');
+    expect(getAccessToken()).toBeNull();
   });
 });

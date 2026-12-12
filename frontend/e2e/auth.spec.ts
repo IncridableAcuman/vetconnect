@@ -1,7 +1,8 @@
-import { expect, test } from '../support/fixtures';
-import { loginViaApi, registerUserViaApi } from '../support/api';
-import { loginViaUi, logoutViaUi, registerViaUi } from '../support/ui';
-import { API_BASE_URL, USER_PASSWORD, uniquePhone } from '../support/env';
+import { expect, test } from './support/fixtures';
+import { request as apiFactory } from '@playwright/test';
+import { registerUserViaApi } from './support/api';
+import { loginViaUi, logoutViaUi, registerViaUi } from './support/ui';
+import { API_BASE_URL, uniquePhone } from './support/env';
 
 test.describe('Authentication', () => {
   test('registration via UI lands on the authenticated dashboard', async ({ page }) => {
@@ -25,7 +26,7 @@ test.describe('Authentication', () => {
     await page.goto('/login');
     await page.getByLabel(/Telefon raqami/i).fill(uniquePhone());
     await page.getByLabel(/^Parol$/i).fill('WrongPassword1');
-    await page.getByRole('button', { name: /Kirish/i }).click();
+    await page.locator('form').getByRole('button', { name: /Kirish/i }).click();
     await expect(page).toHaveURL(/\/login/);
     await expect(page.getByRole('alert')).toBeVisible();
   });
@@ -51,24 +52,38 @@ test.describe('Authentication', () => {
     // The refresh cookie exists in the browser jar but is HttpOnly:
     // it must not be readable from JavaScript.
     const cookies = await page.context().cookies();
-    expect(cookies.some((cookie) => cookie.name === 'vetconnect_refresh')).toBeTruthy();
+    const refreshCookie = cookies.find((cookie) => cookie.name === 'vetconnect_refresh');
+    expect(refreshCookie).toBeTruthy();
+    expect(refreshCookie!.httpOnly).toBe(true);
     const jsVisible = await page.evaluate(() => document.cookie);
     expect(jsVisible).not.toContain('vetconnect_refresh');
 
     await logoutViaUi(page);
 
-    // Revoked/rotated refresh credential must be rejected by the API.
-    const refreshAttempt = await page.context().request.post(`${API_BASE_URL}/auth/refresh`, {
-      headers: { 'X-CSRF-Protection': '1' },
-    });
-    expect(refreshAttempt.status()).toBe(401);
+    // Replaying the pre-logout (now revoked) refresh credential must be
+    // rejected. The value is read by the test harness only — never logged.
+    // A fresh API context is used so no browser-jar cookies interfere.
+    const replayContext = await apiFactory.newContext();
+    try {
+      const discarded = await replayContext.post(`${API_BASE_URL}/auth/refresh`, {
+        headers: {
+          'X-CSRF-Protection': '1',
+          Origin: 'http://127.0.0.1:5173',
+          Cookie: `vetconnect_refresh=${refreshCookie!.value}`,
+        },
+      });
+      expect(discarded.status()).toBe(401);
+    } finally {
+      await replayContext.dispose();
+    }
 
     // And the UI gate keeps the user out.
     await page.goto('/profile');
     await expect(page).toHaveURL(/\/login/);
   });
 
-  test('session is restored after full page reload via refresh cookie', async ({ page, request }) => {
+  test('session is restored after full page reload via refresh cookie', async ({ page, request, diagnostics }) => {
+    diagnostics.allow((path, status) => status === 401 && (path.endsWith('/auth/refresh') || path.endsWith('/users/me')));
     const user = await registerUserViaApi(request, { firstName: 'E2EReload' });
     await loginViaUi(page, user.phone, user.password);
     await page.reload();
@@ -76,24 +91,38 @@ test.describe('Authentication', () => {
     await expect(page.getByRole('heading', { name: 'Profil' }).first()).toBeVisible();
   });
 
-  test('expired access token recovers through automatic refresh and retry', async ({
+  test('a 401 response recovers through automatic refresh and retry', async ({
     page,
     request,
     diagnostics,
   }) => {
-    test.setTimeout(150_000);
-    diagnostics.allow((path) => path.endsWith('/users/me'));
-    const user = await registerUserViaApi(request, { firstName: 'E2EExpiry' });
-    const logged = await loginViaApi(request, user.phone, USER_PASSWORD);
-    // The isolated E2E backend is configured with a short access-token TTL
-    // (JWT_ACCESS_TOKEN_TTL=PT30S); expiresInSeconds comes from the server.
-    expect(logged.expiresInSeconds).toBeLessThanOrEqual(60);
-
+    // Deterministic, test-only 401: the first owner-listings request is
+    // rewritten to 401 (with the backend's real CORS headers), then the
+    // retry is allowed through. This exercises the genuine client
+    // 401 -> refresh -> retry path without waiting for token expiry and
+    // without touching production security behaviour.
+    diagnostics.allow((path, status) => path.endsWith('/my/livestock') && status === 401);
+    const user = await registerUserViaApi(request, { firstName: 'E2ERefresh' });
     await loginViaUi(page, user.phone, user.password);
 
-    // Wait until the in-memory access token is deterministically expired,
-    // driven by the server-provided TTL (not an arbitrary sleep).
-    await page.waitForTimeout((logged.expiresInSeconds + 2) * 1000);
+    const routeEvents: string[] = [];
+    await page.route(/\/api\/v1\/my\/livestock\?/, async (route) => {
+      if (routeEvents.includes('401')) {
+        routeEvents.push('retry');
+        await route.continue();
+        return;
+      }
+      routeEvents.push('401');
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        status: 401,
+        body: JSON.stringify({
+          success: false,
+          error: { code: 'UNAUTHORIZED', message: 'E2E injected 401' },
+        }),
+      });
+    });
 
     // SPA navigation (no reload): the next API call must hit 401, refresh,
     // and retry successfully — a reload would exercise a different path.
@@ -102,11 +131,27 @@ test.describe('Authentication', () => {
     await expect(page).toHaveURL(/\/profile\/listings/);
     await expect(page.getByRole('heading', { name: /Mening e’lonlarim/i }).first()).toBeVisible();
 
+    // The intercepted request was answered with 401 and then retried exactly
+    // once; the retry succeeded only because the refresh happened in between.
+    await expect.poll(() => routeEvents.join(',')).toBe('401,retry');
+    // Wait until the retried listing request has actually completed.
+    await expect
+      .poll(
+        () =>
+          diagnostics.network.some(
+            (record) => record.path.endsWith('/my/livestock') && record.status === 200,
+          ),
+        { message: 'retried listing request must succeed' },
+      )
+      .toBe(true);
+
     const sequence = diagnostics.network.map((r) => `${r.method} ${r.path} ${r.status}`);
-    const saw401 = sequence.some((entry) => entry.includes(' 401'));
-    const sawRefresh = sequence.some((entry) => entry.includes('POST /api/v1/auth/refresh 200'));
-    expect(saw401, `expected a 401 before refresh; sequence: ${sequence.join(' | ')}`).toBeTruthy();
-    expect(sawRefresh, `expected successful refresh; sequence: ${sequence.join(' | ')}`).toBeTruthy();
+    const refreshIndex = sequence.findIndex((entry) => entry.includes('POST /api/v1/auth/refresh 200'));
+    const retriedListing = sequence.findIndex(
+      (entry, index) => index > refreshIndex && entry.endsWith('/my/livestock 200'),
+    );
+    expect(refreshIndex, `expected successful refresh; sequence: ${sequence.join(' | ')}`).toBeGreaterThanOrEqual(0);
+    expect(retriedListing, `expected a successful retry after refresh; sequence: ${sequence.join(' | ')}`).toBeGreaterThan(refreshIndex);
   });
 });
 

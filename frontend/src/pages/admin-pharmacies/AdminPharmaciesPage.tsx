@@ -151,7 +151,10 @@ function ModerationRow({
             )}
 
             {data.approvalStatus === 'PENDING' || data.approvalStatus === 'APPROVED' ? (
-              <PharmacyModerationActions branchId={data.id} />
+              <PharmacyModerationActions
+                branchId={data.id}
+                approvalStatus={data.approvalStatus}
+              />
             ) : null}
           </div>
         ) : null}

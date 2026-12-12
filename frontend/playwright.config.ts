@@ -35,7 +35,6 @@ export default defineConfig({
       name: 'desktop',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
       testDir: './e2e',
-      testIgnore: ['**/responsive/**'],
     },
     {
       name: 'tablet-1024',

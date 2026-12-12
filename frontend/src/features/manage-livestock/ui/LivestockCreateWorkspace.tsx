@@ -45,6 +45,7 @@ import {
   emptyLivestockValues,
   livestockSchema,
   numberInputValue,
+  type LivestockFormInput,
   type LivestockFormValues,
 } from '../model/livestockSchema';
 import { LivestockDraftPreview } from './LivestockDraftPreview';
@@ -108,7 +109,7 @@ export function LivestockCreateWorkspace({ onCancel, onCreated }: LivestockCreat
     setValue,
     setError,
     formState: { errors, isDirty },
-  } = useForm<LivestockFormValues>({
+  } = useForm<LivestockFormInput, unknown, LivestockFormValues>({
     resolver: zodResolver(livestockSchema),
     mode: 'onBlur',
     defaultValues: { ...emptyLivestockValues, contactPhone: user?.phoneNumber ?? '' },

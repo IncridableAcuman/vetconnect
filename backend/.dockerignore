@@ -1,0 +1,9 @@
+# Build output and local state are never copied into the backend image.
+.git
+.gradle
+build
+bin
+out
+*.log
+.env
+.env.*

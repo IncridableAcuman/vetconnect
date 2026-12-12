@@ -1,0 +1,34 @@
+# Version control / editor metadata
+.git
+.gitignore
+.idea
+.vscode
+*.swp
+
+# Secrets and local environment files (build args supply real values)
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Frontend dependencies and generated output
+frontend/node_modules
+frontend/dist
+frontend/coverage
+frontend/.vite
+frontend/e2e/test-results
+frontend/playwright-report
+frontend/*.tsbuildinfo
+
+# Backend build output (the backend has its own build context)
+backend/build
+backend/.gradle
+backend/bin
+backend/out
+
+# Documentation and local runtime data are not needed to build the frontend image
+docs
+infrastructure/docker/data
+
+# Logs
+*.log

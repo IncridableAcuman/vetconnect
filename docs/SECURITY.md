@@ -60,7 +60,7 @@ Core security rule: **Never trust client-supplied identity, role, status, or own
 
    - Verifies the token is not expired, not revoked, and its owner's `accountStatus == ACTIVE`.
 
-   - **Rotation & Reuse Detection:** Marks the consumed token `revoked_at = NOW()` with `replaced_by_token_id`, issues a fresh access + refresh token in the same family, and saves both changes transactionally. Replaying an already-revoked token is treated as theft: **every token in that `family_id` is revoked** and `401 REFRESH_TOKEN_REUSE_DETECTED` is returned. `refresh()` uses `@Transactional(noRollbackFor = BusinessException.class)` so the family revocation survives the error.
+   - **Rotation & Reuse Detection:** Marks the consumed token `revoked_at = NOW()` with `replaced_by_token_id`, issues a fresh access + refresh token in the same family, and saves both changes transactionally. The token row is selected `FOR UPDATE`, so concurrent refreshes serialize: exactly one rotates and the loser observes the committed revocation and is treated as theft, revoking the whole family. `refresh()` uses `@Transactional(noRollbackFor = BusinessException.class)` so the family revocation survives the error.
 
 
 
@@ -114,7 +114,7 @@ Because the refresh cookie is sent automatically by browsers, the two cookie-aut
 
 - CORS uses an explicit origin allowlist with `allowCredentials = true`; wildcard origins are never allowed with credentials.
 
-- `CookieAuthCsrfFilter` returns `403 CSRF_VALIDATION_FAILED` before the request reaches the controller when either check fails.
+- `CookieAuthCsrfFilter` returns `403 CSRF_VALIDATION_FAILED` before the request reaches the controller when either check fails. Path matching uses servlet-normalized paths (context path removed, URL-decoded, path parameters and trailing slashes normalized), so `;param` or encoded variants cannot skip the filter.
 
 
 
@@ -146,7 +146,7 @@ When an `ADMIN` blocks a user (M06 target behavior):
 
 - **Password Change (`PUT /api/v1/users/me/password`):** Not implemented in M02; when added it must verify `currentPassword` before setting `newPassword` and revoke all existing refresh tokens for the user to force re-authentication on other devices.
 
-- **Brute-Force Mitigation:** Login/registration throttling is deferred to M07 (reverse-proxy rate limiting or an in-memory filter, no Redis).
+- **Brute-Force Mitigation:** Implemented in C2. Nginx applies per-IP `limit_req` zones to login/register, refresh, owner photo uploads and public directory searches; the backend adds configurable in-memory identity-aware limits (`RateLimitFilter`, `vetconnect.rate-limit.*`) returning `429 RATE_LIMIT_EXCEEDED` with `Retry-After`. `X-Forwarded-For` is trusted only when `RATE_LIMIT_TRUSTED_PROXY=true` (set in production Compose, where the backend has no published port) and only the right-most hop is used.
 
 
 
@@ -418,6 +418,8 @@ Livestock listing image uploads (`POST /api/v1/livestock/{id}/images`) represent
 
 
 - **HTTPS / TLS:** Terminated at reverse proxy (Nginx/Caddy in Docker deployment) in production; HSTS enabled on HTTPS.
+
+- **Profile fail-closed (C2):** `application.yml` defaults to `prod` when `SPRING_PROFILES_ACTIVE` is unset. Local development explicitly sets `local` (docker-compose and `.env.example`), and `ProductionConfigurationGuard` rejects localhost/wildcard CORS, non-Secure cookies and `SameSite=None` in the prod profile.
 
 - **CORS:** Explicit allowlist of configured frontend origin(s) (`CORS_ALLOWED_ORIGINS`), `allowCredentials = true` for refresh cookie flow, restricted methods (`GET, POST, PUT, PATCH, DELETE, OPTIONS`).
 

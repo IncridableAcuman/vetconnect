@@ -9,9 +9,16 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  define: {
+    __VETCONNECT_API_BASE_URL__: JSON.stringify(
+      process.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1',
+    ),
+  },
   test: {
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/shared/lib/test-setup.ts',
+    // Browser E2E specs under e2e/ are Playwright tests, not Vitest tests.
+    include: ['src/**/*.{test,spec}.{ts,tsx}'],
   },
 });

@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext } from '@playwright/test';
-import { ADMIN_PASSWORD, ADMIN_PHONE, API_BASE_URL, USER_PASSWORD, uniqueName, uniquePhone } from './env';
+import { ADMIN_PASSWORD, ADMIN_PHONE, API_BASE_URL, USER_PASSWORD, uniquePhone } from './env';
 
 /**
  * API-based test-data helpers. Used ONLY for prerequisite data that is not
@@ -271,8 +271,4 @@ export async function moderateBranchViaApi(
       data: action === 'reject' ? { reason: reason ?? 'E2E rejection' } : {},
     }),
   );
-}
-
-export function uniqueTitle(prefix: string): string {
-  return uniqueName(prefix);
 }

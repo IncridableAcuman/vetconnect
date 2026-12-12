@@ -15,11 +15,15 @@ let counter = 0;
 /** Unique Uzbek-format phone number per test user (no cross-test collisions). */
 export function uniquePhone(): string {
   counter += 1;
-  const suffix = String(100000 + ((Date.now() + counter * 7919) % 900000));
+  const suffix = String(1000000 + ((Date.now() + counter * 7919) % 9000000));
   return `+99890${suffix}`;
 }
 
 export function uniqueName(prefix: string): string {
   counter += 1;
   return `${prefix}${Date.now()}x${counter}`;
+}
+
+export function uniqueTitle(prefix: string): string {
+  return uniqueName(prefix);
 }

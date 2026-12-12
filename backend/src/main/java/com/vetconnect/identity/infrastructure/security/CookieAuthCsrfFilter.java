@@ -17,6 +17,7 @@ import java.util.Set;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 /**
  * CSRF defense for the two cookie-authenticated endpoints. Browser requests must
@@ -34,6 +35,14 @@ public class CookieAuthCsrfFilter extends OncePerRequestFilter
             "/api/v1/auth/logout"
     );
 
+    /**
+     * Servlet-aware path resolution: removes the context path, URL-decodes, strips
+     * path parameters ({@code ;jsessionid=...}) and normalizes duplicate slashes.
+     * Matching on the raw {@code getRequestURI()} let a request such as
+     * {@code /api/v1/auth/refresh;x=1} reach the controller while skipping this filter.
+     */
+    private static final UrlPathHelper PATH_HELPER = new UrlPathHelper();
+
     private final AppProperties appProperties;
     private final ObjectMapper objectMapper;
 
@@ -50,7 +59,23 @@ public class CookieAuthCsrfFilter extends OncePerRequestFilter
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return !"POST".equalsIgnoreCase(request.getMethod())
-                || !PROTECTED_PATHS.contains(request.getRequestURI());
+                || !PROTECTED_PATHS.contains(normalizedPath(request));
+    }
+
+    /**
+     * Path used for CSRF matching. Uses the same servlet-aware normalization as
+     * Spring MVC instead of the raw request URI, and treats a trailing slash as
+     * equivalent so the check cannot be skipped by path cosmetics.
+     */
+    static String normalizedPath(HttpServletRequest request) {
+        String path = PATH_HELPER.getPathWithinApplication(request);
+        if (path == null || path.isEmpty()) {
+            return "/";
+        }
+        while (path.length() > 1 && path.endsWith("/")) {
+            path = path.substring(0, path.length() - 1);
+        }
+        return path;
     }
 
     @Override

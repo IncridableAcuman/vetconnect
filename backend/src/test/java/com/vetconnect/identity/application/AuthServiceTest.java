@@ -195,7 +195,7 @@ class AuthServiceTest {
                 Instant.now().plusSeconds(3600),
                 Instant.now()
         );
-        when(refreshTokenRepository.findByTokenHash(
+        when(refreshTokenRepository.findByTokenHashForUpdate(
                 RefreshTokenGenerator.hash(rawRefreshToken))).thenReturn(Optional.of(current));
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
 
@@ -233,7 +233,7 @@ class AuthServiceTest {
         );
         revoked.revoke(Instant.now().minusSeconds(5), UUID.randomUUID());
 
-        when(refreshTokenRepository.findByTokenHash(
+        when(refreshTokenRepository.findByTokenHashForUpdate(
                 RefreshTokenGenerator.hash(rawRefreshToken))).thenReturn(Optional.of(revoked));
 
         assertThatThrownBy(() -> authService.refresh(rawRefreshToken))
@@ -254,7 +254,7 @@ class AuthServiceTest {
                 Instant.now().minusSeconds(60),
                 Instant.now().minusSeconds(120)
         );
-        when(refreshTokenRepository.findByTokenHash(
+        when(refreshTokenRepository.findByTokenHashForUpdate(
                 RefreshTokenGenerator.hash(rawRefreshToken))).thenReturn(Optional.of(expired));
 
         assertThatThrownBy(() -> authService.refresh(rawRefreshToken))
@@ -277,7 +277,7 @@ class AuthServiceTest {
                 Instant.now().plusSeconds(3600),
                 Instant.now()
         );
-        when(refreshTokenRepository.findByTokenHash(
+        when(refreshTokenRepository.findByTokenHashForUpdate(
                 RefreshTokenGenerator.hash(rawRefreshToken))).thenReturn(Optional.of(token));
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
 

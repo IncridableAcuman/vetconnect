@@ -172,6 +172,8 @@ describe('AdminModerationPage', () => {
       .filter(([path]) => String(path).startsWith('/admin/veterinarians?')).length;
 
     fireEvent.click(within(drawer).getByRole('button', { name: 'Tasdiqlash' }));
+    const confirmDialog = await screen.findByRole('dialog', { name: /tasdiqlaysizmi/ });
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Tasdiqlash' }));
 
     await waitFor(() =>
       expect(apiPost).toHaveBeenCalledWith(`/admin/veterinarians/${VET.id}/approve`),
@@ -215,6 +217,8 @@ describe('AdminModerationPage', () => {
     await within(drawer).findByText('+998901112233');
 
     fireEvent.click(within(drawer).getByRole('button', { name: 'Tasdiqlash' }));
+    const confirmDialog = await screen.findByRole('dialog', { name: /tasdiqlaysizmi/ });
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Tasdiqlash' }));
 
     expect(await within(drawer).findByRole('alert')).toHaveTextContent(/Ruxsat yo‘q/);
   });
@@ -229,6 +233,8 @@ describe('AdminModerationPage', () => {
     await within(drawer).findByText('+998901112233');
 
     fireEvent.click(within(drawer).getByRole('button', { name: 'Tasdiqlash' }));
+    const confirmDialog = await screen.findByRole('dialog', { name: /tasdiqlaysizmi/ });
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Tasdiqlash' }));
 
     expect(await within(drawer).findByRole('alert')).toHaveTextContent(/Holat o‘zgargan/);
   });
