@@ -40,4 +40,14 @@ class RefreshTokenRepositoryAdapter implements RefreshTokenRepository {
     public int revokeAllForUser(UUID userId, Instant now) {
         return repository.revokeAllForUser(userId, now);
     }
+
+    @Override
+    public void lockFamilyRows(UUID familyId) {
+        repository.lockFamilyRows(familyId);
+    }
+
+    @Override
+    public int deleteExpiredFamilies(Instant familyExpiredBefore, int limit) {
+        return repository.deleteExpiredFamilies(familyExpiredBefore, limit);
+    }
 }

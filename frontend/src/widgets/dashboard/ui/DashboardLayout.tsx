@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { DashboardSidebar } from './DashboardSidebar';
 import { DashboardTopbar } from './DashboardTopbar';
 import { MobileBottomNav } from './MobileBottomNav';
@@ -24,6 +24,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const [collapsed, setCollapsed] = useState(
     () => typeof window !== 'undefined' && window.innerWidth < 1366,
   );
+  const { pathname } = useLocation();
 
   return (
     <div className="min-h-screen bg-surface text-ink">
@@ -46,7 +47,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             id="dashboard-main"
             className="min-w-0 flex-1 overflow-x-hidden px-4 pb-24 pt-4 sm:px-6 sm:pt-5 lg:px-8 lg:pb-10"
           >
-            <div className="mx-auto w-full max-w-[1560px]">
+            <div key={pathname} className="mx-auto w-full max-w-[1560px] animate-page-enter">
               {children ?? <Outlet />}
             </div>
           </main>

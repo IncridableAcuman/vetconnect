@@ -71,6 +71,18 @@ fi
 
 BACKUP_DIR="${BACKUP_DIR:-$(default_backup_root)}"
 safe_mkdir "$BACKUP_DIR"
+# Also frees the operator from a partially written dump when the disk is full.
+require_free_space "$BACKUP_DIR" "${MIN_FREE_DISK_MB:-1024}"
+
+# Canonical lock: a manual run must not overlap a scheduled run in the same
+# backup root. A parent backup-all.sh already owns it and exports BACKUP_LOCK_HELD.
+LOCK_FILE="$BACKUP_DIR/.backup.lock"
+if [[ "${BACKUP_LOCK_HELD:-0}" == "1" ]]; then
+  log "canonical backup lock already held by the parent process"
+else
+  acquire_lock "$LOCK_FILE" || exit 75
+  export BACKUP_LOCK_HELD=1
+fi
 
 TIMESTAMP="$(utc_timestamp)"
 BACKUP_ID="database-${TIMESTAMP}-${LABEL}"
@@ -97,7 +109,11 @@ chmod 600 "${OUT}.sha256"
 
 MANIFEST="${OUT}.manifest"
 {
+  printf 'BACKUP_FORMAT_VERSION=2\n'
   printf 'BACKUP_ID=%s\n' "$BACKUP_ID"
+  # Binds this artifact to the unified run that produced it (standalone when
+  # the script is used on its own).
+  printf 'RUN_ID=%s\n' "${BACKUP_RUN_ID:-standalone}"
   printf 'BACKUP_KIND=postgresql\n'
   printf 'BACKUP_TIMESTAMP=%s\n' "$(iso_now)"
   printf 'DATABASE_NAME=%s\n' "$PGDATABASE"
@@ -107,6 +123,7 @@ MANIFEST="${OUT}.manifest"
   printf 'SIZE_BYTES=%s\n' "$SIZE"
   printf 'SHA256=%s\n' "$SHA"
   printf 'STATUS=VERIFIED\n'
+  printf 'BACKUP_STATUS=VERIFIED\n'
   printf 'VERIFIED_WITH=pg_restore --list\n'
 } > "$MANIFEST"
 chmod 600 "$MANIFEST"

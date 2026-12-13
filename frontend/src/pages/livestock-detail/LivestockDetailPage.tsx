@@ -3,12 +3,13 @@ import { Link, useParams } from 'react-router-dom';
 import { fetchLivestockDetail, livestockQueryKeys, LIVESTOCK_GENDER_LABELS, LIVESTOCK_TYPE_LABELS, resolvePhotoUrl } from '@/entities/livestock';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
+import { DetailPageSkeleton } from '@/shared/ui/loading';
 
 export function LivestockDetailPage() {
   const { id } = useParams<{ id: string }>();
   const query = useQuery({ queryKey: livestockQueryKeys.detail(id ?? ''), queryFn: () => fetchLivestockDetail(id ?? ''), enabled: Boolean(id) });
 
-  if (query.isLoading) return <p role="status" className="container py-16 text-center text-muted-foreground">Yuklanmoqda…</p>;
+  if (query.isLoading) return <DetailPageSkeleton />;
   if (query.isError || !query.data) {
     return (
       <div className="container max-w-2xl py-16 text-center">

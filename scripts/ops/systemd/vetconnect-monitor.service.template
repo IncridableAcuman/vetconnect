@@ -1,0 +1,21 @@
+[Unit]
+Description=VetConnect operational health check
+Documentation=file://@PROJECT_DIR@/docs/operations/MONITORING_AND_ALERTING.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=@RUN_USER@
+Group=@RUN_GROUP@
+EnvironmentFile=-/etc/vetconnect/monitor.env
+ExecStart=@PROJECT_DIR@/scripts/ops/check-health.sh
+TimeoutStartSec=@MONITOR_TIMEOUT@
+Nice=10
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadOnlyPaths=-@BACKUP_ROOT@ -@UPLOADS_DIR@
+ReadWritePaths=-/var/log/vetconnect

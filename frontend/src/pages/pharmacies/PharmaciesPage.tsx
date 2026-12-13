@@ -4,9 +4,11 @@ import { useSearchParams } from 'react-router-dom';
 import { fetchPharmacies, pharmacyQueryKeys } from '@/entities/pharmacy';
 import { fetchDistricts, fetchRegions, locationQueryKeys } from '@/entities/location';
 import { useDebounce } from '@/shared/hooks/useDebounce';
+import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
+import { CardGridSkeleton } from '@/shared/ui/loading';
 import { PharmacyCard } from '@/widgets/pharmacy-card';
 import { Search, Building2 } from 'lucide-react';
 
@@ -71,7 +73,7 @@ export function PharmaciesPage() {
     <div className="min-h-screen bg-[#F6F8F7]">
       <section className="border-b border-[#E4EAE6] bg-white">
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 py-12 md:grid-cols-2 md:py-16">
-          <div>
+          <div className="animate-fade-up">
             <p className="mb-3 text-xs font-semibold tracking-[0.2em] text-[#16845B]">
               VETERINARY PHARMACY NETWORK
             </p>
@@ -83,7 +85,7 @@ export function PharmaciesPage() {
             </p>
           </div>
           <div className="flex justify-center md:justify-end">
-            <div className="relative flex h-44 w-44 items-center justify-center rounded-3xl bg-[#EAF5EF]">
+            <div className="animate-scale-in relative flex h-44 w-44 items-center justify-center rounded-3xl bg-[#EAF5EF]">
               <Building2 className="h-20 w-20 text-[#16845B]" aria-hidden="true" />
             </div>
           </div>
@@ -176,12 +178,7 @@ export function PharmaciesPage() {
         </header>
 
         {pharmaciesQuery.isLoading ? (
-          <div role="status" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-44 animate-pulse rounded-2xl bg-white" />
-            ))}
-            <span className="sr-only">Yuklanmoqda…</span>
-          </div>
+          <CardGridSkeleton />
         ) : pharmaciesQuery.isError ? (
           <div role="alert" className="rounded-2xl border border-[#E4EAE6] bg-white py-12 text-center">
             <p className="text-lg font-semibold text-[#172923]">Ma'lumotlarni yuklab bo'lmadi</p>
@@ -203,9 +200,15 @@ export function PharmaciesPage() {
           </div>
         ) : (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {pharmaciesQuery.data!.items.map((p) => (
-                <PharmacyCard key={p.id} pharmacy={p} />
+            <div className={cn('grid gap-4 transition-opacity duration-200 sm:grid-cols-2 lg:grid-cols-3', pharmaciesQuery.isFetching && 'opacity-70')}>
+              {pharmaciesQuery.data!.items.map((p, index) => (
+                <div
+                  key={p.id}
+                  style={{ animationDelay: `${Math.min(index * 45, 270)}ms` }}
+                  className="animate-stagger-in"
+                >
+                  <PharmacyCard pharmacy={p} />
+                </div>
               ))}
             </div>
 

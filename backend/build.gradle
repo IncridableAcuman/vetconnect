@@ -28,6 +28,18 @@ ext {
     jjwtVersion = '0.12.6'
 }
 
+// Security overrides on top of the Spring Boot 3.5.16 managed BOM.
+// Each version is the current patched release on the same release line as
+// the BOM default, so no module crosses a major/minor boundary:
+//   - tomcat.version 10.1.55 -> 10.1.63 : all Tomcat 10.1 advisories fixed at >=10.1.59
+//   - jackson-bom.version 2.21.4 -> 2.21.10 : Jackson advisories fixed at >=2.21.7
+//   - postgresql.version 42.7.11 -> 42.7.15 : pgjdbc advisory fixed at >=42.7.12
+// Verified against OSV for every artifact. See
+// docs/audit/PHASE_C5_1_DEPENDENCY_REMEDIATION_REPORT.md for the register.
+ext['tomcat.version'] = '10.1.63'
+ext['jackson-bom.version'] = '2.21.10'
+ext['postgresql.version'] = '42.7.15'
+
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
@@ -52,4 +64,40 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+}
+
+// Emit flat `group:artifact:version` coordinates for the SCA gate
+// (scripts/security/osv_scan.py). Production runtime and test runtime are
+// kept separate so dev-only findings can be reported without blocking.
+tasks.register('runtimeDependencyCoordinates') {
+    doLast {
+        configurations.runtimeClasspath.resolvedConfiguration.resolvedArtifacts
+                .collect { it.moduleVersion.id }
+                .unique { "${it.group}:${it.name}:${it.version}" }
+                .sort { "${it.group}:${it.name}:${it.version}" }
+                .each { println "${it.group}:${it.name}:${it.version}" }
+    }
+}
+
+tasks.register('testDependencyCoordinates') {
+    doLast {
+        configurations.testRuntimeClasspath.resolvedConfiguration.resolvedArtifacts
+                .collect { it.moduleVersion.id }
+                .unique { "${it.group}:${it.name}:${it.version}" }
+                .sort { "${it.group}:${it.name}:${it.version}" }
+                .each { println "${it.group}:${it.name}:${it.version}" }
+    }
+}
+
+// `bootRun` is the local development entry point. The packaged application
+// still defaults to the fail-closed `prod` profile (see application.yml),
+// and the production image/deploy set SPRING_PROFILES_ACTIVE explicitly.
+// Defaulting only this task to `local` lets `application-local.yml` import
+// the gitignored ../.env (JWT_SIGNING_SECRET, DB credentials) so a plain
+// `./gradlew bootRun` works. An explicitly exported
+// SPRING_PROFILES_ACTIVE (e.g. `prod`) is always respected.
+tasks.named('bootRun') {
+    if (!System.getenv('SPRING_PROFILES_ACTIVE')) {
+        environment('SPRING_PROFILES_ACTIVE', 'local')
+    }
 }

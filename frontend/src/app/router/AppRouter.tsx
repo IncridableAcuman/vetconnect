@@ -1,5 +1,10 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { DashboardSkeleton } from '@/shared/ui/loading';
+
+function AdminPageSuspense({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<DashboardSkeleton />}>{children}</Suspense>;
+}
 const AdminDashboardPage = lazy(() => import('@/pages/admin-dashboard').then(m => ({ default: m.AdminDashboardPage })));
 const AdminVeterinariansPage = lazy(() => import('@/pages/admin-veterinarians').then(m => ({ default: m.AdminVeterinariansPage })));
 const AdminLivestockPage = lazy(() => import('@/pages/admin-livestock').then(m => ({ default: m.AdminLivestockPage })));
@@ -175,15 +180,15 @@ export function AppRouter() {
 
       {/* ---------------- Admin dashboard (premium shell) ---------------- */}
       <Route element={<RequireAuth roles={['ADMIN']}><AdminLayout /></RequireAuth>}>
-        <Route path="/admin" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminDashboardPage /></Suspense>} />
-        <Route path="/admin/veterinarians" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminVeterinariansPage /></Suspense>} />
-        <Route path="/admin/livestock" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminLivestockPage /></Suspense>} />
-        <Route path="/admin/pharmacies" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminPharmaciesPage /></Suspense>} />
-        <Route path="/admin/users" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminUsersPage /></Suspense>} />
-        <Route path="/admin/provider-applications" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminProviderApplicationsPage /></Suspense>} />
-        <Route path="/admin/moderation" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminModerationPage /></Suspense>} />
-        <Route path="/admin/activity-log" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminActivityLogPage /></Suspense>} />
-        <Route path="/admin/settings" element={<Suspense fallback={<div className='p-6 text-sm text-muted-foreground'>Yuklanmoqda...</div>}><AdminSettingsPage /></Suspense>} />
+        <Route path="/admin" element={<AdminPageSuspense><AdminDashboardPage /></AdminPageSuspense>} />
+        <Route path="/admin/veterinarians" element={<AdminPageSuspense><AdminVeterinariansPage /></AdminPageSuspense>} />
+        <Route path="/admin/livestock" element={<AdminPageSuspense><AdminLivestockPage /></AdminPageSuspense>} />
+        <Route path="/admin/pharmacies" element={<AdminPageSuspense><AdminPharmaciesPage /></AdminPageSuspense>} />
+        <Route path="/admin/users" element={<AdminPageSuspense><AdminUsersPage /></AdminPageSuspense>} />
+        <Route path="/admin/provider-applications" element={<AdminPageSuspense><AdminProviderApplicationsPage /></AdminPageSuspense>} />
+        <Route path="/admin/moderation" element={<AdminPageSuspense><AdminModerationPage /></AdminPageSuspense>} />
+        <Route path="/admin/activity-log" element={<AdminPageSuspense><AdminActivityLogPage /></AdminPageSuspense>} />
+        <Route path="/admin/settings" element={<AdminPageSuspense><AdminSettingsPage /></AdminPageSuspense>} />
         {/* Unknown admin URLs stay inside the admin shell (no public 404 shell). */}
         <Route
           path="/admin/*"

@@ -24,7 +24,7 @@ public record AppProperties(Cors cors, Security security) {
     public record Security(Jwt jwt, RefreshCookie refreshCookie, AdminBootstrap adminBootstrap) {
 
         public Security {
-            jwt = jwt == null ? new Jwt(null, null, null, null) : jwt;
+            jwt = jwt == null ? new Jwt(null, null, null, null, null) : jwt;
             refreshCookie = refreshCookie == null ? new RefreshCookie(null, null, false, null) : refreshCookie;
             adminBootstrap = adminBootstrap == null
                     ? new AdminBootstrap(false, null, null, null, null, null)
@@ -35,12 +35,14 @@ public record AppProperties(Cors cors, Security security) {
                 String issuer,
                 String secret,
                 Duration accessTokenTtl,
-                Duration refreshTokenTtl
+                Duration refreshTokenTtl,
+                Duration absoluteRefreshTtl
         ) {
             public Jwt {
                 issuer = (issuer == null || issuer.isBlank()) ? "vetconnect" : issuer;
                 accessTokenTtl = accessTokenTtl == null ? Duration.ofMinutes(15) : accessTokenTtl;
                 refreshTokenTtl = refreshTokenTtl == null ? Duration.ofDays(7) : refreshTokenTtl;
+                absoluteRefreshTtl = absoluteRefreshTtl == null ? Duration.ofDays(30) : absoluteRefreshTtl;
             }
         }
 

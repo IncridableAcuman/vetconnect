@@ -2,6 +2,7 @@ package com.vetconnect.identity.infrastructure.persistence;
 
 import com.vetconnect.identity.domain.RefreshToken;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -39,4 +40,29 @@ public interface SpringDataRefreshTokenRepository extends JpaRepository<RefreshT
             where token.userId = :userId and token.revokedAt is null
             """)
     int revokeAllForUser(@Param("userId") UUID userId, @Param("now") Instant now);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select token.id from RefreshToken token
+            where token.familyId = :familyId
+            order by token.id
+            """)
+    List<UUID> lockFamilyRows(@Param("familyId") UUID familyId);
+
+    /**
+     * Batched delete of tokens in dead families only (absolute family expiry
+     * before the cutoff). The LIMIT keeps each statement short; callers loop.
+     */
+    @Modifying
+    @Query(value = """
+            DELETE FROM refresh_tokens
+            WHERE id IN (
+                SELECT id FROM refresh_tokens
+                WHERE family_expires_at < :familyExpiredBefore
+                ORDER BY family_expires_at
+                LIMIT :limit
+            )
+            """, nativeQuery = true)
+    int deleteExpiredFamilies(
+            @Param("familyExpiredBefore") Instant familyExpiredBefore, @Param("limit") int limit);
 }

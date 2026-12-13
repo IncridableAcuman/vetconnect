@@ -20,6 +20,8 @@ Required environment:
 
 Optional environment:
   BACKUP_ROOT                  default destination root
+  MIN_FREE_DISK_MB             free space that must remain after the backup (1024)
+  BACKUP_LOCK_HELD=1           set by a parent entry point that owns the lock
 
 Output: the created run directory on stdout.
 EOF
@@ -28,11 +30,13 @@ EOF
 BACKUP_DIR="${BACKUP_DIR:-}"
 UPLOADS_DIR="${UPLOADS_DIR:-}"
 LABEL="${BACKUP_LABEL:-manual}"
+MIN_FREE_DISK_MB="${MIN_FREE_DISK_MB:-1024}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --backup-dir) BACKUP_DIR="${2:?missing value}"; shift 2 ;;
     --uploads-dir) UPLOADS_DIR="${2:?missing value}"; shift 2 ;;
     --label) LABEL="${2:?missing value}"; shift 2 ;;
+    --min-free-mb) MIN_FREE_DISK_MB="${2:?missing value}"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) die "unknown argument: $1" ;;
   esac
@@ -52,6 +56,21 @@ if [[ -n "${PGPASSFILE:-}" ]]; then export PGPASSFILE; fi
 
 BACKUP_DIR="${BACKUP_DIR:-$(default_backup_root)}"
 safe_mkdir "$BACKUP_DIR"
+require_free_space "$BACKUP_DIR" "$MIN_FREE_DISK_MB"
+
+# One run at a time per backup directory, using the canonical lock shared by
+# every entry point (scripts/ops/backup-job.sh, run-scheduled-backup.sh) and by
+# manual invocations. A parent entry point that already holds the lock exports
+# BACKUP_LOCK_HELD=1, so the child does not deadlock against its own parent.
+# The lock path is fixed: an environment override could silently split mutual
+# exclusion between the scheduled job and a manual run.
+LOCK_FILE="$BACKUP_DIR/.backup.lock"
+if [[ "${BACKUP_LOCK_HELD:-0}" == "1" ]]; then
+  log "canonical backup lock already held by the parent process"
+else
+  acquire_lock "$LOCK_FILE" || exit 75
+  export BACKUP_LOCK_HELD=1
+fi
 
 TIMESTAMP="$(utc_timestamp)"
 BACKUP_ID="vetconnect-backup-${TIMESTAMP}"
@@ -73,9 +92,12 @@ write_manifest() {
     up_sha="$(sha256_file "$UPLOADS_FILE")"
   fi
   {
+    printf 'BACKUP_FORMAT_VERSION=2\n'
     printf 'BACKUP_ID=%s\n' "$BACKUP_ID"
+    printf 'RUN_ID=%s\n' "$BACKUP_ID"
     printf 'BACKUP_TIMESTAMP=%s\n' "$(iso_now)"
     printf 'BACKUP_STATUS=%s\n' "$STATUS"
+    printf 'BACKUP_COMPONENTS=postgresql,uploads\n'
     printf 'DATABASE_NAME=%s\n' "$PGDATABASE"
     printf 'DATABASE_HOST=%s\n' "$PGHOST"
     printf 'DATABASE_PORT=%s\n' "$PGPORT"
@@ -105,6 +127,7 @@ trap on_exit EXIT
 safe_mkdir "$RUN_DIR"
 
 log "backup run: $RUN_DIR"
+export BACKUP_RUN_ID="$BACKUP_ID"
 DB_FILE="$(BACKUP_DIR="$RUN_DIR" BACKUP_LABEL="$LABEL" bash "$SCRIPT_DIR/backup-postgres.sh")"
 UPLOADS_FILE="$(BACKUP_DIR="$RUN_DIR" bash "$SCRIPT_DIR/backup-uploads.sh")"
 
@@ -119,6 +142,17 @@ EXPECTED_DB_SHA="$(manifest_get SHA256 "${DB_FILE}.manifest")"
 EXPECTED_UP_SHA="$(manifest_get SHA256 "${UPLOADS_FILE}.manifest")"
 [[ "$(sha256_file "$DB_FILE")" == "$EXPECTED_DB_SHA" ]] || die "database checksum mismatch"
 [[ "$(sha256_file "$UPLOADS_FILE")" == "$EXPECTED_UP_SHA" ]] || die "uploads checksum mismatch"
+
+# Both artifacts must belong to this run: a database dump from one run and an
+# uploads archive from another would restore to a mismatched state.
+[[ "$(manifest_get RUN_ID "${DB_FILE}.manifest")" == "$BACKUP_ID" ]] \
+  || die "database artifact does not belong to run $BACKUP_ID"
+[[ "$(manifest_get RUN_ID "${UPLOADS_FILE}.manifest")" == "$BACKUP_ID" ]] \
+  || die "uploads artifact does not belong to run $BACKUP_ID"
+[[ "$(manifest_get BACKUP_STATUS "${DB_FILE}.manifest")" == "VERIFIED" ]] \
+  || die "database artifact manifest is not VERIFIED"
+[[ "$(manifest_get BACKUP_STATUS "${UPLOADS_FILE}.manifest")" == "VERIFIED" ]] \
+  || die "uploads artifact manifest is not VERIFIED"
 
 STATUS="SUCCESS"
 write_manifest

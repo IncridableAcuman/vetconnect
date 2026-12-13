@@ -1,0 +1,74 @@
+# Optional monitoring stack for the production host.
+#
+# It joins the existing production network read-only and does not change the
+# application stack. Start it separately:
+#   docker compose -f infrastructure/monitoring/docker-compose.monitoring.yml \
+#     --env-file /etc/vetconnect/monitoring.env up -d
+#
+# Required env (see monitoring.env.example):
+#   POSTGRES_EXPORTER_DSN   postgresql://exporter:password@postgres:5432/vetconnect?sslmode=disable
+#   ALERT_WEBHOOK_FILE      host path to a file containing the webhook URL
+#
+# The textfile metrics from scripts/ops/collect-metrics.sh are consumed by
+# node-exporter from TEXTFILE_DIR.
+
+name: vetconnect-monitoring
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    restart: unless-stopped
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    expose: ["9090"]
+    networks: [monitoring]
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.0
+    restart: unless-stopped
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ${ALERT_WEBHOOK_FILE:?ALERT_WEBHOOK_FILE is required}:/etc/alertmanager/webhook_url:ro
+      - alertmanager_data:/alertmanager
+    expose: ["9093"]
+    networks: [monitoring]
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    restart: unless-stopped
+    command:
+      - --path.textfile.directory=/textfile
+    volumes:
+      - ${TEXTFILE_DIR:?TEXTFILE_DIR is required}:/textfile:ro
+    expose: ["9100"]
+    networks: [monitoring]
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_NAME: ${POSTGRES_EXPORTER_DSN:?POSTGRES_EXPORTER_DSN is required}
+    expose: ["9187"]
+    networks: [monitoring]
+
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.25.0
+    restart: unless-stopped
+    volumes:
+      - ./blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    expose: ["9115"]
+    networks: [monitoring]
+
+networks:
+  monitoring:
+    external: true
+    name: ${PRODUCTION_NETWORK:-vetconnect-prod_default}
+
+volumes:
+  prometheus_data:
+  alertmanager_data:

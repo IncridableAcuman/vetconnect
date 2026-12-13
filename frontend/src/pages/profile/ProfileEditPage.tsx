@@ -6,6 +6,7 @@ import { fetchCurrentUser, userQueryKeys } from '@/entities/user/api';
 import { displayName } from '@/entities/user/model';
 import { ProfileEditForm } from '@/features/edit-profile';
 import { Button } from '@/shared/ui/button';
+import { DetailPageSkeleton } from '@/shared/ui/loading';
 import {
   EmptyProfileValue,
   ProfileInformationCard,
@@ -41,11 +42,7 @@ export function ProfileEditPage() {
   };
 
   if (!current) {
-    return (
-      <div role="status" className="py-16 text-center text-sm text-muted-foreground">
-        Yuklanmoqda…
-      </div>
-    );
+    return <DetailPageSkeleton />;
   }
 
   return (

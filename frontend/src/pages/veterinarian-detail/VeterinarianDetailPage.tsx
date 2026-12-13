@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { fetchVeterinarian, veterinarianQueryKeys } from '@/entities/veterinarian';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
+import { DetailPageSkeleton } from '@/shared/ui/loading';
 
 export function VeterinarianDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -14,7 +15,7 @@ export function VeterinarianDetailPage() {
   });
 
   if (query.isLoading) {
-    return <p role="status" className="container py-16 text-center text-muted-foreground">Yuklanmoqda…</p>;
+    return <DetailPageSkeleton />;
   }
 
   if (query.isError || !query.data) {

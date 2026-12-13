@@ -42,13 +42,13 @@ export function ConfirmDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
+    <div className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-[1px]">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-description"
-        className="w-full max-w-md rounded-2xl border border-line bg-white p-5 shadow-xl"
+        className="animate-dialog-in w-full max-w-md rounded-2xl border border-line bg-white p-5 shadow-xl"
       >
         <h2 id="confirm-dialog-title" className="text-lg font-bold text-ink">{title}</h2>
         <p id="confirm-dialog-description" className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>

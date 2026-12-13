@@ -1,0 +1,12 @@
+# OSV advisory suppressions for the backend SCA gate.
+#
+# Format:  <OSV or CVE id> # <mandatory reason>
+#
+# Rules:
+#   - A reason is mandatory; the scanner rejects a suppression without one.
+#   - CRITICAL findings cannot be suppressed; the scanner ignores suppression
+#     entries for them and still fails the gate.
+#   - Suppress only after documenting reachability. Never suppress a finding
+#     merely to make the build green.
+#
+# Currently empty: no advisory is suppressed.

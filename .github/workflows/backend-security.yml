@@ -1,0 +1,62 @@
+name: Backend security
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - "scripts/security/**"
+      - ".github/workflows/backend-security.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "scripts/security/**"
+      - ".github/workflows/backend-security.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Backend tests (includes architecture tests)
+        run: ./gradlew --no-daemon test --max-workers=1
+
+  sca:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve dependency coordinates
+        run: |
+          ./gradlew --no-daemon runtimeDependencyCoordinates -q > "$RUNNER_TEMP/runtime.txt"
+          ./gradlew --no-daemon testDependencyCoordinates -q > "$RUNNER_TEMP/dev.txt"
+
+      - name: OSV dependency gate (blocks CRITICAL/HIGH production advisories)
+        run: |
+          python3 ../scripts/security/osv_scan.py \
+            --production "$RUNNER_TEMP/runtime.txt" \
+            --dev "$RUNNER_TEMP/dev.txt"

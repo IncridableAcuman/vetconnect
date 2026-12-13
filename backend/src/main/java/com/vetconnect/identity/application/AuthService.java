@@ -30,6 +30,7 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final LoginThrottlingService loginThrottlingService;
     private final String timingEqualizationHash;
 
     public AuthService(
@@ -37,13 +38,15 @@ public class AuthService {
             RoleRepository roleRepository,
             RefreshTokenRepository refreshTokenRepository,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService
+            JwtService jwtService,
+            LoginThrottlingService loginThrottlingService
     ) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.loginThrottlingService = loginThrottlingService;
         this.timingEqualizationHash = passwordEncoder.encode("timing-equalization-only");
     }
 
@@ -84,21 +87,41 @@ public class AuthService {
         try {
             phoneNumber = UzbekPhoneNumber.of(command.phoneNumber()).value();
         } catch (BusinessException ex) {
+            // Malformed identifiers count toward throttling under a hash of the
+            // raw input, exactly like well-formed unknown numbers, and still
+            // cost one bcrypt verification so responses stay uniform.
+            passwordEncoder.matches(command.password(), timingEqualizationHash);
+            String submittedIdentifier = command.phoneNumber() == null ? "" : command.phoneNumber().trim();
+            loginThrottlingService.recordFailure(LoginThrottlingService.accountKey(submittedIdentifier));
+            throw IdentityErrors.invalidCredentials();
+        }
+
+        String accountKey = LoginThrottlingService.accountKey(phoneNumber);
+
+        // Locked accounts are rejected before any password verdict, with the
+        // same generic error (and the same bcrypt cost) as a wrong password,
+        // whether or not the account exists. The per-IP limiter in
+        // RateLimitFilter still applies independently, before this method.
+        if (loginThrottlingService.isLocked(accountKey)) {
+            passwordEncoder.matches(command.password(), timingEqualizationHash);
             throw IdentityErrors.invalidCredentials();
         }
 
         User user = userRepository.findByPhoneNumber(phoneNumber).orElse(null);
         if (user == null) {
             passwordEncoder.matches(command.password(), timingEqualizationHash);
+            loginThrottlingService.recordFailure(accountKey);
             throw IdentityErrors.invalidCredentials();
         }
         if (!passwordEncoder.matches(command.password(), user.getPasswordHash())) {
+            loginThrottlingService.recordFailure(accountKey);
             throw IdentityErrors.invalidCredentials();
         }
         if (!user.isActive()) {
             throw IdentityErrors.accountBlocked();
         }
 
+        loginThrottlingService.recordSuccess(accountKey);
         return issueSession(user);
     }
 
@@ -127,6 +150,15 @@ public class AuthService {
             throw IdentityErrors.refreshTokenReuseDetected();
         }
 
+        // Absolute session lifetime: rotation inherits the family's expiry and
+        // never extends it, so a session dies at familyExpiresAt no matter how
+        // often it rotates. The whole family is revoked (all descendants share
+        // the same absolute expiry).
+        if (current.isFamilyExpired(now)) {
+            refreshTokenRepository.revokeFamily(current.getFamilyId(), now);
+            throw IdentityErrors.invalidRefreshToken();
+        }
+
         if (current.isExpired(now)) {
             current.revoke(now, null);
             refreshTokenRepository.save(current);
@@ -142,11 +174,16 @@ public class AuthService {
         }
 
         String rawReplacement = RefreshTokenGenerator.generateRawToken();
+        Instant replacementExpiresAt = now.plus(jwtService.refreshTokenTtl());
+        if (replacementExpiresAt.isAfter(current.getFamilyExpiresAt())) {
+            replacementExpiresAt = current.getFamilyExpiresAt();
+        }
         RefreshToken replacement = RefreshToken.issue(
                 user.getId(),
                 RefreshTokenGenerator.hash(rawReplacement),
                 current.getFamilyId(),
-                now.plus(jwtService.refreshTokenTtl()),
+                replacementExpiresAt,
+                current.getFamilyExpiresAt(),
                 now
         );
         refreshTokenRepository.save(replacement);
@@ -163,18 +200,26 @@ public class AuthService {
         );
     }
 
+    /**
+     * Revokes the presented token's entire family. Locking mirrors {@link #refresh}:
+     * the presented row is locked first (serializing against a concurrent
+     * rotation of the same token), then every family row is locked in id order
+     * before the bulk revoke, so logout/refresh races always serialize to a
+     * consistent committed state and no descendant can survive or resurrect.
+     * Idempotent: unknown, blank or already-revoked tokens are a no-op, and
+     * other families of the same user are untouched. The endpoint contract
+     * (always 204) is unchanged.
+     */
     @Transactional
     public void logout(String rawRefreshToken) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
             return;
         }
         refreshTokenRepository
-                .findByTokenHash(RefreshTokenGenerator.hash(rawRefreshToken))
+                .findByTokenHashForUpdate(RefreshTokenGenerator.hash(rawRefreshToken))
                 .ifPresent(token -> {
-                    if (!token.isRevoked()) {
-                        token.revoke(Instant.now(), null);
-                        refreshTokenRepository.save(token);
-                    }
+                    refreshTokenRepository.lockFamilyRows(token.getFamilyId());
+                    refreshTokenRepository.revokeFamily(token.getFamilyId(), Instant.now());
                 });
     }
 

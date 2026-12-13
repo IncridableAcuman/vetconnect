@@ -35,6 +35,14 @@ public class RefreshToken {
     @Column(name = "expires_at", nullable = false, updatable = false)
     private Instant expiresAt;
 
+    /**
+     * Absolute end of the whole login family. Rotation never extends it: every
+     * descendant inherits the root token's value, and a token is usable only
+     * before this instant regardless of its own sliding expiry.
+     */
+    @Column(name = "family_expires_at", nullable = false, updatable = false)
+    private Instant familyExpiresAt;
+
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
@@ -53,6 +61,7 @@ public class RefreshToken {
             String tokenHash,
             UUID familyId,
             Instant expiresAt,
+            Instant familyExpiresAt,
             Instant createdAt
     ) {
         this.id = id;
@@ -60,6 +69,7 @@ public class RefreshToken {
         this.tokenHash = tokenHash;
         this.familyId = familyId;
         this.expiresAt = expiresAt;
+        this.familyExpiresAt = familyExpiresAt;
         this.createdAt = createdAt;
     }
 
@@ -68,9 +78,11 @@ public class RefreshToken {
             String tokenHash,
             UUID familyId,
             Instant expiresAt,
+            Instant familyExpiresAt,
             Instant createdAt
     ) {
-        return new RefreshToken(UUID.randomUUID(), userId, tokenHash, familyId, expiresAt, createdAt);
+        return new RefreshToken(
+                UUID.randomUUID(), userId, tokenHash, familyId, expiresAt, familyExpiresAt, createdAt);
     }
 
     public boolean isRevoked() {
@@ -106,6 +118,14 @@ public class RefreshToken {
 
     public Instant getExpiresAt() {
         return expiresAt;
+    }
+
+    public Instant getFamilyExpiresAt() {
+        return familyExpiresAt;
+    }
+
+    public boolean isFamilyExpired(Instant now) {
+        return !familyExpiresAt.isAfter(now);
     }
 
     public Instant getRevokedAt() {

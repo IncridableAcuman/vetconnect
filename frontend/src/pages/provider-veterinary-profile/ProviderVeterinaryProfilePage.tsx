@@ -6,6 +6,7 @@ import { ApiClientError } from '@/shared/api/apiClient';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import { DetailPageSkeleton } from '@/shared/ui/loading';
 import { APPROVAL_STATUS_LABELS } from '@/entities/veterinarian';
 
 export function ProviderVeterinaryProfilePage() {
@@ -23,7 +24,7 @@ export function ProviderVeterinaryProfilePage() {
     profileQuery.error.status === 404;
 
   if (profileQuery.isLoading) {
-    return <p role="status" className="container py-16 text-center text-muted-foreground">Yuklanmoqda…</p>;
+    return <DetailPageSkeleton />;
   }
 
   if (profileQuery.isError && !notFound) {

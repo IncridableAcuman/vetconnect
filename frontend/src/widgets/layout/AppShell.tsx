@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { Footer } from './Footer';
 import { Navbar } from './Navbar';
 
@@ -10,11 +10,15 @@ import { Navbar } from './Navbar';
  * never rendered alongside the dashboard sidebar.
  */
 export function AppShell() {
+  const { pathname } = useLocation();
+
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <Navbar />
       <main className="flex-1 min-w-0">
-        <Outlet />
+        <div key={pathname} className="animate-page-enter">
+          <Outlet />
+        </div>
       </main>
       <Footer />
     </div>

@@ -1,0 +1,24 @@
+[Unit]
+Description=VetConnect backup (PostgreSQL + uploads)
+Documentation=file://@PROJECT_DIR@/docs/operations/BACKUP_AND_RESTORE.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=@RUN_USER@
+Group=@RUN_GROUP@
+EnvironmentFile=-/etc/vetconnect/backup.env
+ExecStart=@PROJECT_DIR@/scripts/ops/backup-job.sh
+# 75 = another backup holds the lock. That is a skipped run, not a failure.
+SuccessExitStatus=75
+TimeoutStartSec=@JOB_TIMEOUT@
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=-@BACKUP_ROOT@ -/var/log/vetconnect

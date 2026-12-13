@@ -1,0 +1,15 @@
+# Alertmanager routes. The webhook URL is provided at runtime as a file
+# (mounted secret), never committed:
+#   /etc/alertmanager/webhook_url
+route:
+  receiver: default-webhook
+  group_by: [alertname, severity]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: default-webhook
+    webhook_configs:
+      - url_file: /etc/alertmanager/webhook_url
+        send_resolved: true

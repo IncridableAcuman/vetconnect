@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ImageIcon } from 'lucide-react';
 import { apiGetBlob } from '@/shared/api/apiClient';
 import { cn } from '@/shared/lib/cn';
+import { Skeleton } from '@/shared/ui/loading';
 import { resolvePhotoUrl, toApiPath } from '../lib/photoUrl';
 
 interface LivestockPhotoImageProps {
@@ -49,6 +50,10 @@ export function LivestockPhotoImage({ url, alt = '', className, authenticated = 
 
   const src = blobUrl ?? (authenticated ? null : resolvePhotoUrl(url));
 
+  if (authenticated && url && !failed && !src) {
+    return <Skeleton className={cn('rounded-none', className)} />;
+  }
+
   if (!url || failed || !src) {
     return (
       <div
@@ -60,5 +65,12 @@ export function LivestockPhotoImage({ url, alt = '', className, authenticated = 
     );
   }
 
-  return <img src={src} alt={alt} className={className} onError={() => setFailed(true)} />;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className={cn('animate-fade-in', className)}
+      onError={() => setFailed(true)}
+    />
+  );
 }

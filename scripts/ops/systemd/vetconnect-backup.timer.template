@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily VetConnect backup timer
+Documentation=file://@PROJECT_DIR@/docs/operations/BACKUP_AND_RESTORE.md
+
+[Timer]
+OnCalendar=@BACKUP_SCHEDULE@
+RandomizedDelaySec=@BACKUP_RANDOM_DELAY@
+Persistent=true
+Unit=vetconnect-backup.service
+
+[Install]
+WantedBy=timers.target

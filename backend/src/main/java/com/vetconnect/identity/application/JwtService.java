@@ -29,6 +29,7 @@ public class JwtService {
     private final String issuer;
     private final Duration accessTokenTtl;
     private final Duration refreshTokenTtl;
+    private final Duration absoluteRefreshTtl;
 
     public JwtService(AppProperties appProperties) {
         AppProperties.Security.Jwt jwt = appProperties.security().jwt();
@@ -46,6 +47,7 @@ public class JwtService {
         this.issuer = jwt.issuer();
         this.accessTokenTtl = jwt.accessTokenTtl();
         this.refreshTokenTtl = jwt.refreshTokenTtl();
+        this.absoluteRefreshTtl = jwt.absoluteRefreshTtl();
     }
 
     public String generateAccessToken(UUID userId, Set<String> roles) {
@@ -99,6 +101,14 @@ public class JwtService {
 
     public Duration refreshTokenTtl() {
         return refreshTokenTtl;
+    }
+
+    /**
+     * Absolute lifetime of a whole refresh-token family (one login session).
+     * Rotation inherits the root token's family expiry and never extends it.
+     */
+    public Duration absoluteRefreshTtl() {
+        return absoluteRefreshTtl;
     }
 
     public record AccessTokenClaims(UUID userId, Set<String> roles) {

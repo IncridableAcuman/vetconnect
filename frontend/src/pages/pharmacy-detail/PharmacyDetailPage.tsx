@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { fetchPharmacy, pharmacyQueryKeys } from '@/entities/pharmacy';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
+import { DetailPageSkeleton } from '@/shared/ui/loading';
 
 export function PharmacyDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -14,7 +15,7 @@ export function PharmacyDetailPage() {
   });
 
   if (query.isLoading) {
-    return <p role="status" className="container py-16 text-center text-muted-foreground">Yuklanmoqda…</p>;
+    return <DetailPageSkeleton />;
   }
 
   if (query.isError || !query.data) {

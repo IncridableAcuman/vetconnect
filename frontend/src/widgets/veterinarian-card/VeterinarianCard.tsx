@@ -10,7 +10,7 @@ export function VeterinarianCard({ veterinarian }: { veterinarian: Veterinarian 
     .join(', ');
 
   return (
-    <Card className="group relative h-full transition-shadow duration-300 hover:border-primary/30 hover:shadow-[0_18px_40px_-28px_rgba(13,43,29,0.55)]">
+    <Card className="group relative h-full transition-all duration-300 ease-expo hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_18px_40px_-28px_rgba(13,43,29,0.55)]">
       <CardContent className="flex h-full flex-col gap-2 p-5 pt-5">
         <h3 className="text-lg font-semibold leading-tight">{fullName}</h3>
         <p className="text-sm text-muted-foreground">{veterinarian.professionalTitle}</p>

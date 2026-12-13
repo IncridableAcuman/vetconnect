@@ -3,7 +3,9 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { fetchLivestock, livestockQueryKeys, type LivestockFilters } from '@/entities/livestock';
 import { useDebounce } from '@/shared/hooks/useDebounce';
+import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
+import { CardGridSkeleton } from '@/shared/ui/loading';
 import { LivestockCard } from '@/widgets/livestock-card';
 import { LivestockFiltersWidget } from '@/widgets/livestock-filters';
 
@@ -55,7 +57,7 @@ export function LivestockPage() {
       />
 
       {query.isLoading ? (
-        <p role="status" className="py-12 text-center text-muted-foreground">Yuklanmoqda…</p>
+        <CardGridSkeleton withImage />
       ) : query.isError ? (
         <div role="alert" className="py-12 text-center">
           <p className="text-destructive">Ma'lumotlarni yuklashda xatolik yuz berdi.</p>
@@ -65,8 +67,16 @@ export function LivestockPage() {
         <p className="py-12 text-center text-muted-foreground">Hech qanday e'lon topilmadi. Filtrlarni o'zgartirib ko'ring.</p>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {query.data!.items.map((l) => <LivestockCard key={l.id} listing={l} />)}
+          <div className={cn('grid gap-4 transition-opacity duration-200 sm:grid-cols-2 lg:grid-cols-3', query.isFetching && 'opacity-70')}>
+            {query.data!.items.map((l, index) => (
+              <div
+                key={l.id}
+                style={{ animationDelay: `${Math.min(index * 45, 270)}ms` }}
+                className="animate-stagger-in"
+              >
+                <LivestockCard listing={l} />
+              </div>
+            ))}
           </div>
           <nav aria-label="Sahifalash" className="mt-6 flex items-center justify-between">
             <Button variant="outline" disabled={!query.data?.hasPrevious} onClick={() => setPage(page - 1)}>Oldingi</Button>

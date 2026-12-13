@@ -11,6 +11,7 @@ import { ApiClientError } from '@/shared/api/apiClient';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
+import { ButtonLoading, DetailPageSkeleton } from '@/shared/ui/loading';
 
 const STATUS_HINTS: Record<ApprovalStatus, string> = {
   PENDING: 'Profilingiz administrator tomonidan ko\'rib chiqilmoqda.',
@@ -35,7 +36,7 @@ export function ProviderVeterinaryProfileStatusPage() {
   });
 
   if (profileQuery.isLoading) {
-    return <p role="status" className="container py-16 text-center text-muted-foreground">Yuklanmoqda…</p>;
+    return <DetailPageSkeleton />;
   }
 
   const notFound =
@@ -101,7 +102,7 @@ export function ProviderVeterinaryProfileStatusPage() {
                   onClick={() => resubmitMutation.mutate()}
                   disabled={resubmitMutation.isPending}
                 >
-                  {resubmitMutation.isPending ? 'Yuborilmoqda…' : 'Qayta yuborish'}
+                  {resubmitMutation.isPending ? <ButtonLoading label="Yuborilmoqda…" /> : 'Qayta yuborish'}
                 </Button>
               </div>
               {resubmitMutation.isError ? (

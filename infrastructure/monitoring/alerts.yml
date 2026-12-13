@@ -1,0 +1,115 @@
+groups:
+  - name: vetconnect-availability
+    rules:
+      - alert: BackendDown
+        expr: probe_success{job="blackbox", instance=~".*backend.*"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "VetConnect backend is not healthy"
+          operator_action: "Check `docker compose -f docker-compose.prod.yml ps` and backend logs; restart the backend container if it is crash-looping."
+
+      - alert: DatabaseDown
+        expr: pg_up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL is unreachable"
+          operator_action: "Check the postgres container and its healthcheck; verify disk space before restarting."
+
+      - alert: ContainerRestarted
+        expr: delta(vetconnect_container_restarts_total[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "A VetConnect container restarted"
+          operator_action: "Inspect `docker inspect` and the container logs for the cause."
+
+  - name: vetconnect-http
+    rules:
+      - alert: High5xxRate
+        expr: sum(rate(vetconnect_http_5xx_total[5m])) > 0.5
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Elevated 5xx responses"
+          operator_action: "Check backend logs for stack traces and the database health."
+
+      - alert: High429Rate
+        expr: sum(rate(vetconnect_http_429_total[5m])) > 5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated 429 (rate limited) responses"
+          operator_action: "Check for abuse or a misconfigured client; review nginx/app rate-limit logs."
+
+      - alert: AuthFailureSpike
+        expr: sum(rate(vetconnect_auth_failures_total[5m])) > 2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Authentication failure spike"
+          operator_action: "Check for credential stuffing; review source IPs and consider tightening limits."
+
+  - name: vetconnect-backup
+    rules:
+      - alert: BackupFailed
+        expr: vetconnect_backup_last_status == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Last backup run failed"
+          operator_action: "Read the backup log and the alert message; rerun `scripts/ops/backup-job.sh` manually after fixing the cause."
+
+      - alert: BackupOlderThanRPO
+        expr: vetconnect_backup_age_seconds > vetconnect_backup_rpo_seconds
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No successful backup within the RPO window"
+          operator_action: "Run a backup immediately and check the timer with `systemctl list-timers`."
+
+      - alert: BackupMetricsMissing
+        expr: absent(vetconnect_backup_last_status)
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Backup metrics are not being collected"
+          operator_action: "Check the textfile collector and the cron/systemd job that runs collect-metrics.sh."
+
+  - name: vetconnect-capacity
+    rules:
+      - alert: DiskWarning
+        expr: vetconnect_disk_used_percent > 85
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disk usage above 85%"
+          operator_action: "Check backup retention and Docker image/volume growth."
+
+      - alert: DiskCritical
+        expr: vetconnect_disk_used_percent > 95
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Disk usage above 95%"
+          operator_action: "Free space immediately; backups and PostgreSQL writes can fail."
+
+      - alert: UploadsUnavailable
+        expr: vetconnect_uploads_available == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Uploads storage is unavailable"
+          operator_action: "Check the livestock_photos volume mount and permissions; uploads will fail."

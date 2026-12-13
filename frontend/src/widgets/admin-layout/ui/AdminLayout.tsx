@@ -53,11 +53,11 @@ export function AdminLayout() {
           className="fixed inset-0 z-50 lg:hidden"
         >
           <div
-            className="absolute inset-0 bg-forest/40"
+            className="animate-backdrop-in absolute inset-0 bg-forest/40 backdrop-blur-[1px]"
             onClick={() => setDrawerOpen(false)}
             aria-hidden="true"
           />
-          <div className="absolute inset-y-0 left-0 w-[268px] max-w-[85vw] bg-white shadow-xl">
+          <div className="animate-slide-in-left absolute inset-y-0 left-0 w-[268px] max-w-[85vw] bg-white shadow-xl">
             <AdminSidebar
               variant="drawer"
               collapsed={false}
@@ -73,7 +73,7 @@ export function AdminLayout() {
           id="admin-main"
           className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8"
         >
-          <div className="mx-auto w-full max-w-[1560px] animate-in fade-in slide-in-from-bottom-2 duration-200">
+          <div key={pathname} className="mx-auto w-full max-w-[1560px] animate-page-enter">
             <Outlet />
           </div>
         </main>

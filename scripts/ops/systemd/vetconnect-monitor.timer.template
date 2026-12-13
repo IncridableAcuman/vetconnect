@@ -1,0 +1,12 @@
+[Unit]
+Description=Periodic VetConnect health check timer
+Documentation=file://@PROJECT_DIR@/docs/operations/MONITORING_AND_ALERTING.md
+
+[Timer]
+OnCalendar=@MONITOR_SCHEDULE@
+RandomizedDelaySec=@MONITOR_RANDOM_DELAY@
+Persistent=false
+Unit=vetconnect-monitor.service
+
+[Install]
+WantedBy=timers.target

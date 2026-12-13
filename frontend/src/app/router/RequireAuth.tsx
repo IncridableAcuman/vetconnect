@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/app/providers/AuthProvider';
 import type { UserRole } from '@/entities/user/model';
+import { PageLoader } from '@/shared/ui/loading';
 
 interface RequireAuthProps {
   children: ReactNode;
@@ -34,8 +35,8 @@ export function RequireAuth({ children, roles }: RequireAuthProps) {
 
   if (checking) {
     return (
-      <div role="status" className="container py-16 text-center text-muted-foreground">
-        Yuklanmoqda…
+      <div className="container py-10">
+        <PageLoader />
       </div>
     );
   }

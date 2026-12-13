@@ -1,164 +1,144 @@
 # VetConnect — Phase C3 Real Backend Authentication & Refresh E2E Report
 
-- **Date:** 2026-12-12
+- **Date:** 2026-12-13 (independent re-verification run)
 - **Repository:** `/home/izzatbek/Desktop/vetconnect`
-- **Git HEAD inspected:** `a5d7e62` (`m6.5`, with uncommitted parallel-agent / Phase A / Phase B / Phase C1 / Phase C2 changes preserved)
-- **Prerequisite status:** Phase C2 (`docs/audit/PHASE_C2_SECURITY_REMEDIATION_REPORT.md`) is **COMPLETE WITH LIMITATIONS** — all six C1 findings are remediated in the working tree; residual backend SCA advisories (20 runtime findings under Spring Boot 3.5.16) and per-instance in-memory rate-limiting limits remain documented for operator risk acceptance.
-- **Mode:** Verification and E2E test suite addition only. No business features added, no authentication redesign, no security weakening, no files staged or committed.
+- **Initial git state:** branch `main`, HEAD `9a80d99` ("c3 complated"), up to date with `origin/main`, **working tree clean** at pre-flight. The previous C3 suite and report were already committed in HEAD; this run independently re-executed all verification fresh, added registration/refresh rate-limit integration coverage (§7 gap), and re-ran the Playwright auth suite (§8 gap from the previous C3 report).
+- **Prerequisite:** Phase C2 — **COMPLETE WITH LIMITATIONS** (`docs/audit/PHASE_C2_SECURITY_REMEDIATION_REPORT.md`); residual backend SCA advisories under Spring Boot 3.5.16 remain for operator risk acceptance (§11).
+- **Mode:** Verification only. No business features, no authentication redesign, no Redis, no security weakening, nothing staged or committed, `.env` never accessed.
 
 ---
 
-## A. Executive Summary
+## 1. Initial Repository State & Parallel Changes
 
-### Scope
-Phase C3 builds and executes an end-to-end verification suite exercising the real VetConnect authentication and refresh-token lifecycle against:
-- Real HTTP requests over embedded Tomcat (`TestRestTemplate` and raw `java.net.URI` requests).
-- Full Spring Boot 3.5.16 application context and Spring Security filter chain (`RateLimitFilter`, `CookieAuthCsrfFilter`, `JwtAuthenticationFilter`, CORS, `StrictHttpFirewall`).
-- Real PostgreSQL 16 (`postgres:16-alpine` via Testcontainers) with Liquibase migrations (`003-create-identity-tables.yaml`).
-- Real HS256 JWT generation/parsing (`JwtService`, jjwt 0.12.6), BCrypt(12) password hashing, SHA-256 refresh-token hashing, `HttpOnly` cookie creation/clearing (`RefreshCookieFactory`), and `SELECT ... FOR UPDATE` row locking.
-- Frontend HTTP client & auth-flow compatibility tests (`apiClient.test.ts`, `auth-flow.test.tsx`).
+- Pre-flight: `git status --short` empty, `git diff --stat` empty, HEAD `9a80d99`, branch `main` == `origin/main`.
+- During execution, a parallel agent modified 25 frontend files (styling/layout: `App.tsx`, router, pages, widgets, `tailwind.config.ts`, shared UI) starting 08:38 +05, and created an untracked `docs/audit/PHASE_C4_FINAL_RELEASE_AUDIT.md` at 08:53 +05. **These are not part of C3 and were preserved untouched.** All frontend runs in this report (Playwright, Vitest, typecheck, build) executed *with* those parallel changes present and passed.
+- Files changed by this C3 run (working tree, uncommitted):
+  - `backend/src/test/java/com/vetconnect/integration/RateLimitRegistrationRefreshIntegrationTest.java` *(new, 2 tests)*
+  - `docs/audit/PHASE_C3_AUTHENTICATION_E2E_REPORT.md` *(this file, updated with fresh evidence)*
 
-### Final Verdict
-**COMPLETE WITH LIMITATIONS** — All core backend authentication, refresh-token rotation, reuse detection, CSRF enforcement, development/production cookie attributes, and real PostgreSQL concurrency invariants are verified end-to-end with 0 failures and 0 skipped tests. Limitations are strictly external to the backend E2E verification scope (no live Nginx+TLS termination test with real certificates, no Playwright browser re-run in C3, and C2's documented backend SCA / fixed-window rate-limiter caveats).
+## 2. Test Infrastructure
 
-### Test Infrastructure
-- **Backend E2E harness:** `AbstractPostgresIntegrationTest` (`@SpringBootTest(webEnvironment = RANDOM_PORT)`, `@ActiveProfiles("test")`, `@ServiceConnection` singleton `postgres:16-alpine` Testcontainers container), plus `ProdProfileCookieSecurityE2ETest` booting the full application under `@ActiveProfiles("prod")` against the same PostgreSQL 16 container.
-- **Shared HTTP helpers:** `IdentityApiTestSupport` (reused without modification).
-- **Rate-limiting isolation:** `application-test.yml` disables `RateLimitFilter` globally (`vetconnect.rate-limit.enabled=false`) so E2E auth suites do not self-throttle, while `RateLimitIntegrationTest` enables it explicitly to verify real HTTP 429 enforcement.
+- **Backend:** Real Spring Boot 3.5.16 app on embedded Tomcat (`RANDOM_PORT`), full Spring Security filter chain (`RateLimitFilter` → CORS/`StrictHttpFirewall` → `CookieAuthCsrfFilter` → `JwtAuthenticationFilter`), real PostgreSQL 16 (`postgres:16-alpine`, Testcontainers singleton in `AbstractPostgresIntegrationTest`, `@ServiceConnection`), Liquibase migrations, real HTTP via `TestRestTemplate` / raw `URI`, BCrypt(12), HS256 JWT (jjwt), SHA-256 refresh-token hashing, `SELECT ... FOR UPDATE` row locking.
+- **Production profile:** `ProdProfileCookieSecurityE2ETest` boots the full app under `@ActiveProfiles("prod")` against the same PostgreSQL 16 container.
+- **Rate limiting:** disabled globally in `application-test.yml`; dedicated tests enable it with low limits (2/min) against the real filter.
+- **Frontend E2E:** isolated Compose project `vetconnect-e2e` (DB `vetconnect_e2e`, backend port 58080, access-token TTL `PT30S` for deterministic refresh), Playwright Chromium `desktop` project (1440×900), Vite dev server started by Playwright. The developer database, production, and the normal dev stack were never targeted. The isolated stack was torn down (`down -v`, project-scoped) after the run.
+- All Gradle runs sequential with `--max-workers=1`; no simultaneous Gradle/Testcontainers processes.
 
----
+## 3. Registration & Login Results
 
-## B. Authentication Coverage
+Covered by `AuthLifecycleE2ETest` (9 tests), `IdentityAuthIntegrationTest` (13), `AuthTokenSecurityE2ETest` (5) — all executed this run, 0 failures.
 
-Covered by `AuthLifecycleE2ETest`, `IdentityAuthIntegrationTest`, and `AuthTokenSecurityE2ETest`:
+- **Registration `201`:** normalized phone/email (lowercased), `tokenType: Bearer`, `expiresInSeconds: 900`, `accountStatus: ACTIVE`, default role `["USER"]`; refresh token only via `Set-Cookie`, never in JSON.
+- **Password storage:** PostgreSQL `users.password_hash` starts with `$2` (BCrypt) and matches via `PasswordEncoder`; plaintext never stored or echoed.
+- **Duplicate rejection `409`:** duplicate phone (`PHONE_NUMBER_ALREADY_REGISTERED`) and case-insensitive duplicate email (`EMAIL_ALREADY_REGISTERED`).
+- **Invalid input `400 VALIDATION_ERROR`:** bad email, weak/no-digit/no-letter/short password, blank/oversized name, invalid phone.
+- **Login `200`:** access token in JSON, refresh token exclusively in HttpOnly cookie; body never contains the raw refresh value, password, `passwordHash`, or `tokenHash`.
+- **Invalid credentials `401 INVALID_CREDENTIALS`** with identical generic message ("Invalid phone number or password") for wrong password, unknown phone (login is phone-based; there is no email-login path), and malformed phone — enumeration-resistant.
+- **Blocked account `403 ACCOUNT_BLOCKED`** on login (`IdentityAuthIntegrationTest`), and blocking in PostgreSQL immediately rejects already-issued access tokens (`403`, `JwtAuthenticationFilter`) and refresh attempts, revoking all active refresh tokens for the user.
 
-### 1. Registration (`POST /api/v1/auth/register`)
-- **Successful registration (`201 Created`):** Persists normalized phone number (`+998XXXXXXXXX`) and lowercased email, returns `tokenType: "Bearer"`, `expiresInSeconds: 900`, `user.accountStatus: "ACTIVE"`, and default role `["USER"]`.
-- **Password storage:** Verified directly in PostgreSQL `users.password_hash` — starts with BCrypt prefix `$2` and matches via `PasswordEncoder` (`BCryptPasswordEncoder(12)`), never stored in plaintext.
-- **Duplicate rejection (`409 Conflict`):** Rejects duplicate phone numbers (`PHONE_NUMBER_ALREADY_REGISTERED`) and case-insensitive duplicate emails (`EMAIL_ALREADY_REGISTERED`).
-- **Invalid input rejection (`400 Bad Request`):** Rejects invalid email format, password missing digits or letters, weak/short password, blank name, oversized name, and invalid phone format with `VALIDATION_ERROR`.
-- **No secret leakage:** JSON body never contains raw password, `passwordHash`, `refreshToken`, or `tokenHash`.
+## 4. JWT Authentication Results
 
-### 2. Login (`POST /api/v1/auth/login`)
-- **Successful login (`200 OK`):** Returns access token in JSON (`accessToken`, `tokenType: "Bearer"`, `expiresInSeconds: 900`) and issues refresh token exclusively via `Set-Cookie` (`HttpOnly`, `Path=/api/v1/auth`, `SameSite=Lax`). Refresh token does not appear anywhere in the JSON response.
-- **Invalid credentials & enumeration resistance (`401 Unauthorized`):** Unknown phone, wrong password, and malformed phone all return identical generic error envelope (`code: "INVALID_CREDENTIALS"`, `message: "Invalid phone number or password"`).
-- **Blank input validation (`400 Bad Request`):** Blank `phoneNumber` or `password` returns `VALIDATION_ERROR`.
-- **Blocked account rejection (`403 Forbidden`):** `BLOCKED` accounts receive `ACCOUNT_BLOCKED` on login.
-- **Inactive account note:** `AccountStatus` only defines `ACTIVE` and `BLOCKED` (`ck_users_account_status` in `003-create-identity-tables.yaml`); there is no separate `INACTIVE` or email-unverified state in the domain.
-- **Error envelope contract:** Verified `success: false`, `timestamp`, `error.code`, and non-blank `error.message` across auth failures.
+- **Valid JWT** → `200` on `/api/v1/users/me`.
+- **Rejected `401 UNAUTHORIZED`:** missing header, malformed (`not-a-jwt`), **expired** (deterministically crafted, no sleeps, no stack-trace leakage), wrong issuer, wrong signing key, tampered signature, tampered payload (ADMIN-claim injection), `alg=none`, validly-signed token for unknown user UUID, raw refresh token presented as Bearer.
+- **Role restrictions:** `USER` → `403 FORBIDDEN` on `/api/v1/admin/identity/provider-applications` and `/api/v1/provider/veterinary-profile/me`; `ADMIN` → `200` on the admin endpoint.
+- **Blocked account:** see §3.
 
-### 3. Authenticated Requests & Authorization
-- **Valid JWT:** Grants access to `/api/v1/users/me` (`200 OK`).
-- **Rejected JWT variants (`401 Unauthorized`):** Missing `Authorization` header, malformed token (`not-a-jwt`), expired JWT, wrong issuer, wrong signing key, tampered signature, tampered payload (`ADMIN` claim injection), `alg=none` unsigned JWT, validly signed JWT for unknown user UUID, and raw refresh token presented as Bearer token.
-- **Role boundaries:** `USER` receives `403 FORBIDDEN` on `/api/v1/admin/identity/provider-applications` and `/api/v1/provider/veterinary-profile/me`; `ADMIN` receives `200 OK` on `/api/v1/admin/identity/provider-applications`.
-- **Blocked account enforcement:** Blocking a user in PostgreSQL immediately blocks subsequent requests using an already-issued valid access token (`403 ACCOUNT_BLOCKED` in `JwtAuthenticationFilter`), blocks refresh attempts (`403 ACCOUNT_BLOCKED`), and revokes all active refresh tokens for that user in `refresh_tokens`.
+## 5. Refresh Rotation, Reuse & Revocation Results
 
-### 4. Logout (`POST /api/v1/auth/logout`)
-- **Token revocation in DB:** Sets `revoked_at` (non-null) and leaves `replaced_by_token_id` null in `refresh_tokens`.
-- **Cookie clearing:** Emits `Set-Cookie: vetconnect_refresh=; Path=/api/v1/auth; Max-Age=0; Expires=...; HttpOnly; SameSite=Lax`.
-- **Replay rejection:** Presenting the logged-out refresh token to `/api/v1/auth/refresh` returns `401 REFRESH_TOKEN_REUSE_DETECTED`.
-- **Idempotency:** Repeating `POST /api/v1/auth/logout` with the already-revoked cookie, or calling logout with no cookie (and valid CSRF headers), returns `204 No Content` and still emits the cookie-clearing header.
+Covered by `RefreshTokenLifecycleE2ETest` (4 tests) — executed this run, 0 failures. All assertions against real HTTP responses **and** PostgreSQL rows (`refresh_tokens`):
 
----
+1. **Rotation:** `T1 → T2 → T3`, each step returns a new access token (immediately accepted by `/api/v1/users/me`) and a new `Set-Cookie` value.
+2. **Hashed persistence:** `token_hash` = 64-char lowercase SHA-256 hex of the raw cookie; raw values never stored (verified by query).
+3. **Chain linkage:** `T1.revoked_at` set, `T1.replaced_by_token_id = T2.id`; single `family_id` preserved across rotations; a separate login creates an independent family.
+4. **Reuse detection:** replaying consumed `T1` → `401 REFRESH_TOKEN_REUSE_DETECTED`; **all 3 family rows revoked** in PostgreSQL, latest descendant `T3` also rejected, independent Family B untouched (still refreshes `200`). Logout-revoked tokens replay → `401 REFRESH_TOKEN_REUSE_DETECTED`.
+5. **Expiration:** token deterministically backdated in PostgreSQL → `401 INVALID_REFRESH_TOKEN`, row persisted as revoked.
+6. **Unknown/missing:** forged cookie and cookie-less refresh → `401 INVALID_REFRESH_TOKEN`.
+7. **Logout:** `204`, DB row `revoked_at NOT NULL`, `replaced_by_token_id NULL`, clearing cookie emitted; idempotent (repeat/cookie-less logout still `204` + clearing header).
 
-## C. Refresh Token Coverage
+## 6. Concurrency Behavior (PostgreSQL 16, deterministic `CyclicBarrier`, no sleeps)
 
-Covered by `RefreshTokenLifecycleE2ETest`, `IdentityAuthIntegrationTest`, and `AuthTokenSecurityE2ETest`:
+- **2-way burst** (`RefreshTokenConcurrencyIntegrationTest`): same cookie submitted simultaneously → **1 × `200`**, **1 × `401 REFRESH_TOKEN_REUSE_DETECTED`**, 0 × 5xx. DB: **0 active tokens** for the user; replaying the winner's new cookie → `401 REFRESH_TOKEN_REUSE_DETECTED`.
+- **5-way burst** (`RefreshTokenLifecycleE2ETest`): **1 × `200`**, **4 × `401 REFRESH_TOKEN_REUSE_DETECTED`**, 0 × 5xx. Contested family: exactly 2 rows (original + winner descendant), **0 active** — no duplicate valid branches. A separate login family for the same user retains 1 active row and refreshes cleanly.
 
-1. **Rotation & access-token issuance:** Valid refresh cookie rotates `T1 -> T2 -> T3`, returning a new JWT access token (accepted by `/api/v1/users/me`) and a new `Set-Cookie` value each time.
-2. **Database persistence & hashing:** Verified directly against PostgreSQL `refresh_tokens`:
-   - `token_hash` is the 64-character lowercase SHA-256 hex digest of the raw cookie value (`RefreshTokenGenerator.hash`), never plaintext.
-   - `T1.revoked_at` is populated and `T1.replaced_by_token_id` points to `T2.id`.
-   - `T2.revoked_at` is null until rotated to `T3`.
-3. **Token family lineage & isolation:** Multi-step rotation (`T1 -> T2 -> T3`) preserves a single `family_id`, whereas a separate `login` creates an independent `family_id`.
-4. **Reuse detection & family revocation:** Replaying consumed `T1` after `T1 -> T2 -> T3` returns `401 REFRESH_TOKEN_REUSE_DETECTED`. PostgreSQL verification confirms all 3 rows in Family A (`T1`, `T2`, `T3`) have `revoked_at IS NOT NULL`, `T3` is rejected with `401 REFRESH_TOKEN_REUSE_DETECTED`, and an independent login session (Family B) for the same user remains unrevoked (`revoked_at IS NULL`) and refreshes cleanly (`200 OK`).
-5. **Expired token rejection:** Deterministically backdating `expires_at` in PostgreSQL causes `/api/v1/auth/refresh` to return `401 INVALID_REFRESH_TOKEN` and persist `revoked_at` on the expired row.
-6. **Unknown / missing token rejection:** Unknown/forged cookie values and requests with no cookie at all return `401 INVALID_REFRESH_TOKEN`.
+**Documented C2 behavior (unchanged):** the losing request's reuse detection revokes the whole family, so **the winner's just-issued token does not remain usable** — a legitimate double-submit logs the user out. This is strict-by-design (no grace window, which would weaken reuse detection); verified as-is, not altered.
 
----
+## 7. Cookie Headers & CSRF Results
 
-## D. CSRF and Cookie Coverage
+Covered by `CsrfE2ETest` (4), `ProdProfileCookieSecurityE2ETest` (1), `CookieAuthCsrfFilterTest` (10) — executed this run, 0 failures. Actual `Set-Cookie` attributes asserted on real HTTP responses:
 
-Covered by `CsrfE2ETest`, `CookieAuthCsrfFilterTest`, `RefreshTokenLifecycleE2ETest`, and `ProdProfileCookieSecurityE2ETest`:
-
-### CSRF Scenarios (Real HTTP via Tomcat + Spring Security + CORS + `CookieAuthCsrfFilter`)
-- **Protected endpoints (`/api/v1/auth/refresh`, `/api/v1/auth/logout`):**
-  - Missing `X-CSRF-Protection` header -> `403 CSRF_VALIDATION_FAILED` (DB token remains unrevoked).
-  - Invalid `X-CSRF-Protection: 0` / `invalid` -> `403 CSRF_VALIDATION_FAILED` (DB token remains unrevoked).
-  - Missing both `Origin` and `Referer` -> `403 CSRF_VALIDATION_FAILED`.
-  - Foreign `Origin: https://evil.example` -> `403` (rejected by CORS before controller execution; DB token remains unrevoked).
-  - Foreign `Referer: https://evil.example/attack` (without `Origin`) -> `403 CSRF_VALIDATION_FAILED`.
-  - Allowed `Referer` (`http://localhost:5173/profile`) without `Origin` + `X-CSRF-Protection: 1` -> `200 OK`.
-- **Path normalization & bypass attempts over real HTTP:**
-  - `POST /api/v1/auth/refresh;x=1`, `/api/v1/auth/refresh/`, `/api/v1/auth/%72efresh`, `/api/v1/auth/logout;x=1`, `/api/v1/auth/logout/`, `/api/v1/auth/%6cogout` without CSRF headers all fail with `4xx` and leave the DB refresh token unrevoked.
-- **Safe methods & intentional exclusions:**
-  - `GET /api/v1/health` and `GET /api/v1/users/me` (with Bearer JWT) succeed without `X-CSRF-Protection`.
-  - `POST /api/v1/auth/login` and `POST /api/v1/auth/register` are intentionally excluded from `CookieAuthCsrfFilter` because they authenticate via JSON credentials rather than ambient cookies.
-  - All other state-changing endpoints use `Authorization: Bearer` headers (not cookies), so they are not vulnerable to cookie CSRF.
-
-### Actual `Set-Cookie` Headers: Test/Dev vs Production Profile
-| Attribute | `test` / `local` profile (`RefreshTokenLifecycleE2ETest`, `AuthLifecycleE2ETest`) | `prod` profile (`ProdProfileCookieSecurityE2ETest`) |
+| Attribute | `test`/`local` profile | `prod` profile |
 |---|---|---|
-| Name | `vetconnect_refresh` | `vetconnect_refresh` |
-| `HttpOnly` | Present | Present |
-| `Secure` | Absent (`secure: false`) | **Present (`; Secure`, hard-coded in `application-prod.yml`)** |
-| `SameSite` | `SameSite=Lax` | `SameSite=Lax` |
-| `Path` | `Path=/api/v1/auth` | `Path=/api/v1/auth` |
-| `Max-Age` / `Expires` | `Max-Age` in `604750..604800`s (7 days) + `Expires=...` | `Max-Age` in `604750..604800`s (7 days) + `Expires=...` |
-| Logout clearing | `vetconnect_refresh=; Path=/api/v1/auth; Max-Age=0; HttpOnly; SameSite=Lax` | `vetconnect_refresh=; Path=/api/v1/auth; Max-Age=0; Secure; HttpOnly; SameSite=Lax` |
-| CORS Origin enforcement | `http://localhost:5173` allowed | `https://app.vetconnect.uz` allowed; `http://localhost:5173` rejected (`403`) |
+| Name / Path | `vetconnect_refresh` / `Path=/api/v1/auth` | same |
+| `HttpOnly` | present | present |
+| `Secure` | absent (`secure: false`) | **present** (`; Secure`, hard-coded in `application-prod.yml`, enforced by `ProductionConfigurationGuard`) |
+| `SameSite` | `Lax` | `Lax` |
+| `Max-Age` / `Expires` | `Max-Age ∈ [604750, 604800]` (7 d) + `Expires` | same |
+| Logout clearing | `vetconnect_refresh=; Path=/api/v1/auth; Max-Age=0; HttpOnly; SameSite=Lax` | adds `; Secure` |
+| CORS origin | `http://localhost:5173` allowed | `https://app.vetconnect.uz` allowed; localhost origin → `403` |
 
-> **Note:** Observing `Secure` on the HTTP `Set-Cookie` header emitted by Spring Boot under `@ActiveProfiles("prod")` confirms backend configuration and `ProductionConfigurationGuard` enforcement; it does **not** by itself claim that public HTTPS/TLS is live (TLS is terminated by Nginx and requires operator-mounted certificates).
+> `Secure` on the header emitted over local test HTTP proves backend `prod` configuration + guard enforcement; it does not claim live public TLS (terminated by Nginx with operator certificates).
 
----
+**CSRF (refresh & logout, real HTTP through Tomcat + CORS + firewall + filter):**
+- Missing `X-CSRF-Protection` → `403 CSRF_VALIDATION_FAILED`; invalid value (`0`/`invalid`) → `403`; valid header but missing Origin+Referer → `403`; foreign Origin → `403` (CORS); foreign Referer → `403`. In every rejection the DB token remains **unrevoked**.
+- Valid header + allowed `Referer` (no Origin) → refresh `200` (rotation persisted); valid header + allowed Origin → logout `204` (revoked).
+- **Path bypass attempts** without CSRF — `/api/v1/auth/refresh;x=1`, `/api/v1/auth/refresh/`, `/api/v1/auth/%72efresh`, `/api/v1/auth/logout;x=1`, `/api/v1/auth/logout/`, `/api/v1/auth/%6cogout` — all rejected `4xx`, token untouched (servlet-normalized matching via `UrlPathHelper`, trailing-slash normalization).
+- Safe methods and bearer-authenticated endpoints need no CSRF header; login/register are intentionally excluded (JSON credentials, not ambient cookies).
 
-## E. Concurrency Results
+## 8. Rate-Limiting Compatibility
 
-Verified against real PostgreSQL 16 using `CyclicBarrier` synchronization (no sleeps, no in-memory locks substituting for DB locking):
+Real C2 limiter (`RateLimitFilter` + `InMemoryRateLimiter`, enabled with 2 req/min in tests; production defaults: auth 10/min, refresh 30/min per client IP, Nginx edge zones on top):
 
-1. **2-way concurrent refresh (`RefreshTokenConcurrencyIntegrationTest`):**
-   - Requests: 2 concurrent `POST /api/v1/auth/refresh` calls with the same token synchronized via `CyclicBarrier(2)`.
-   - HTTP results: **1 × `200 OK`**, **1 × `401 REFRESH_TOKEN_REUSE_DETECTED`**, **0 × `5xx`**.
-   - Database results: `0` non-revoked tokens remaining for the user; replaying the winner's newly issued cookie also returns `401 REFRESH_TOKEN_REUSE_DETECTED`.
-2. **5-way concurrent refresh burst (`RefreshTokenLifecycleE2ETest.fiveWayConcurrentRefreshBurstProducesAtMostOneRotationAndPreservesOtherFamily`):**
-   - Requests: 5 concurrent `POST /api/v1/auth/refresh` calls with the same token synchronized via `CyclicBarrier(5)`, while a second independent login session (`separateFamilyId`) exists for the same user.
-   - HTTP results: **1 × `200 OK`**, **4 × `401 REFRESH_TOKEN_REUSE_DETECTED`**, **0 × `5xx`**.
-   - Database results: Contested family contains exactly **2 rows** (original + winner descendant) and **0 active rows** (`revoked_at IS NULL`), confirming no duplicate valid branches were created. The separate login family retains **1 active row** and refreshes cleanly (`200 OK`).
+- **Login** (`RateLimitIntegrationTest`, pre-existing): `401, 401`, then **`429 RATE_LIMIT_EXCEEDED`** with `Retry-After`.
+- **Registration** *(new this run, `RateLimitRegistrationRefreshIntegrationTest`)*: register + failed login share the single `auth` bucket → third auth call `429` (+`Retry-After`, `X-RateLimit-Limit: 2`, `X-RateLimit-Remaining: 0`, code `RATE_LIMIT_EXCEEDED`); throttled user provably **not persisted** in PostgreSQL.
+- **Refresh** *(new this run)*: two legitimate refreshes `200` (rotation works normally under the limit); third → `429` with the same headers/body. Critically, the `429` is produced by the filter **before** the controller, so the presented token is **not consumed** (`revoked_at IS NULL` in DB) — the client can retry the same token after the window resets.
+- **Frontend compatibility (code-verified, `apiClient.ts`):** refresh is single-flight (`refreshPromise` coalesces concurrent callers); a `401` triggers exactly one refresh + one retry (no recursion on the retried response → **no authentication loops**). A `429` refresh response is treated like any failed refresh: local session cleared, fail-closed redirect to login — no loop, no retry storm, no `Retry-After` honoring. Login/register `429` surfaces as `ApiClientError(429, RATE_LIMIT_EXCEEDED)`. Normal browser refresh volume (15-min access TTL + single-flight) is far below the 30/min refresh budget; the residual risk is many users sharing one egress IP (NAT) — see §10.
+- Unit coverage: `InMemoryRateLimiterTest` (4), `RateLimitFilterTest` (8) — executed this run, 0 failures (trusted-proxy right-most-hop behavior, spoofed `X-Forwarded-For` ignored when untrusted, independent buckets, CORS on rejection).
 
----
+## 9. Frontend E2E Results (Playwright, isolated)
 
-## F. Test Results
+`frontend/e2e/auth.spec.ts`, `desktop` project, against the isolated `vetconnect-e2e` stack — **7/7 passed (23.0s)**, workers=1, retries=0:
 
-All final verification runs executed cleanly after the last edit to each codebase:
+1. Registration via UI lands on authenticated dashboard
+2. Successful login via UI
+3. Invalid credentials stay on login with alert
+4. Protected route redirects anonymous users to login
+5. Logout returns to login; revoked refresh cannot restore the session (failed-refresh redirect)
+6. Session restored after full page reload via refresh cookie
+7. `401` recovers through automatic refresh and retry (deterministic via 30 s access TTL)
 
-| Scope | Command | Result |
+The full M06.6B suite was intentionally not duplicated (per C3 scope); responsive projects were not run.
+
+## 10. Exact Test Counts (this run, sequential, `--max-workers=1`)
+
+| Batch | Command scope | Result |
 |---|---|---|
-| Focused backend auth/refresh/CSRF/concurrency/architecture | `./gradlew cleanTest test --no-daemon --tests AuthLifecycleE2ETest --tests RefreshTokenLifecycleE2ETest --tests CsrfE2ETest --tests ProdProfileCookieSecurityE2ETest --tests IdentityAuthIntegrationTest --tests AuthTokenSecurityE2ETest --tests RefreshTokenConcurrencyIntegrationTest --tests RateLimitIntegrationTest --tests "com.vetconnect.identity.*" --tests ProductionConfigurationGuardTest --tests ModularArchitectureTest` | **PASS — 103 tests, 0 failures, 0 errors, 0 skipped** (58s) |
-| Full backend suite (all unit + integration + E2E + architecture) | `./gradlew cleanTest test --no-daemon --max-workers=1` | **PASS — 67 test classes / 469 tests, 0 failures, 0 errors, 0 skipped** (2m 15s) |
-| Architecture rules (`ModularArchitectureTest`) | Included in full & focused runs | **PASS — 5 tests, 0 failures, 0 skipped** |
-| Frontend TypeScript typecheck | `cd frontend && npm run typecheck` | **PASS** (exit 0) |
-| Frontend Vitest unit/integration suite (incl. `apiClient.test.ts` + `auth-flow.test.tsx`) | `cd frontend && npm test` | **PASS — 52 files / 353 tests, 0 failures, 0 skipped** |
-| Diff whitespace check | `git diff --check` | **PASS** (exit 0) |
+| New rate-limit integration | `RateLimitRegistrationRefreshIntegrationTest` + `RateLimitIntegrationTest` | **PASS — 3 tests** (2 new + 1 existing) |
+| Identity unit + auth E2E | `com.vetconnect.identity.*` (54) + `IdentityAuthIntegrationTest` (13) + `AuthLifecycleE2ETest` (9) + `AuthTokenSecurityE2ETest` (5) | **PASS — 81 tests, 0 failures/errors/skipped** (11 classes) |
+| Refresh lifecycle + concurrency | `RefreshTokenLifecycleE2ETest` (4) + `RefreshTokenConcurrencyIntegrationTest` (1) | **PASS — 5 tests, 0 failures** |
+| CSRF / prod cookie / guard / limiter units | `CsrfE2ETest` (4) + `ProdProfileCookieSecurityE2ETest` (1) + `ProductionConfigurationGuardTest` (7) + `InMemoryRateLimiterTest` (4) + `RateLimitFilterTest` (8) | **PASS — 24 tests, 0 failures** |
+| **Full backend suite** | `./gradlew cleanTest test --max-workers=1` | **PASS — 68 classes / 471 tests, 0 failures, 0 errors, 0 skipped** (2m 50s; 469 prior + 2 new) |
+| Frontend unit tests | `npm test` | **PASS — 52 files / 353 tests** |
+| Frontend typecheck | `npm run typecheck` | **PASS** |
+| Frontend build | `npm run build` | **PASS** (pre-existing >500 kB chunk warning only) |
+| Playwright auth E2E | `npx playwright test e2e/auth.spec.ts --project=desktop` (isolated stack) | **PASS — 7/7** |
+| Whitespace | `git diff --check` | **PASS** (exit 0) |
 
-### Transient Observation Note
-During an earlier full-suite run (`task-169`), `RateLimitIntegrationTest` failed once when its two allowed requests and third request straddled a UTC minute rollover (`InMemoryRateLimiter` uses fixed `PT1M` windows aligned via `Math.floorDiv(now, windowMillis) * windowMillis`), and earlier parallel-agent activity in the shared `backend/build` directory produced Gradle XML write contention. Both `RateLimitIntegrationTest` and the full 469-test suite passed cleanly with 0 failures and 0 skipped in the isolated sequential final runs (`task-149`, `task-180`).
+**Failures:** none in any final run. **Skipped:** 0 backend tests (full-suite XML: `skipped=0` in all 68 classes). No test was skipped, weakened, or retried-to-pass. (The previous C3 run's transient fixed-window minute-rollover flake in `RateLimitIntegrationTest` did not recur; the same theoretical boundary sensitivity applies to the new rate-limit tests — three sub-second local calls straddling a UTC minute boundary would reset the fixed window. Documented in §11, not observed.)
 
----
+## 11. Remaining Limitations & Risks
 
-## G. Remaining Risks
+1. **Live Nginx + TLS not exercised:** `prod`-profile cookie/CORS/guard behavior is verified over embedded-Tomcat HTTP; end-to-end browser flow through `nginx.prod.conf.template` with real certificates remains operator-verified at deployment.
+2. **Concurrent `logout` vs `refresh` race (low severity, documented, unchanged per scope):** `AuthService.refresh` uses `findByTokenHashForUpdate` (`PESSIMISTIC_WRITE`) whereas `AuthService.logout` uses non-locking `findByTokenHash` (`AuthService.java:119-120` vs `:171-176`). In an exact simultaneous race, `logout` could overwrite `replaced_by_token_id` to null on the shared token while a `refresh`-issued descendant survives. Reproduction requires winning a sub-millisecond interleaving; not exercised deterministically in C3.
+3. **Fixed-window limiter:** per-instance in-memory windows (no Redis, by design) allow up to 2× burst across a UTC-minute boundary and reset on restart; scale-out multiplies the allowance (Nginx remains the shared edge limiter). `Retry-After` exists at the app layer but not on Nginx-generated 429s.
+4. **Refresh `429` UX:** frontend fails closed (local logout) on a throttled refresh instead of honoring `Retry-After`; the DB token itself survives for retry after window reset, but the browser session does not. Only reachable when >30 refreshes/min originate from one client IP (e.g. large NAT population or a misbehaving client), given single-flight refresh.
+5. **Backend SCA residual (carried from C2 §7):** 20 production advisories (7 critical) in Spring Boot 3.5.16's dependency set — scanner findings requiring reachability verification / planned Spring Boot 4.x upgrade; operator risk acceptance required.
+6. **Playwright scope:** auth spec only (7 tests, desktop/1440×900), isolated stack; full M06.6B business suites and responsive projects not re-run (out of C3 scope, previously green in M06.6).
+7. **Parallel working tree:** 25 frontend files + a C4 draft changed during this run by another agent; frontend results above include those changes (all green), but attribution of future frontend diffs belongs to that workstream.
 
-1. **Live Nginx + TLS termination not exercised:** `ProdProfileCookieSecurityE2ETest` verifies Spring Boot's `prod` profile (`Secure` cookie attribute, `ProductionConfigurationGuard`, strict CORS) over direct embedded Tomcat HTTP. End-to-end browser flows through `nginx.prod.conf.template` over real HTTPS certificates remain operator-verified at deployment time.
-2. **Playwright browser suite not re-run in C3:** Frontend compatibility (`X-CSRF-Protection: 1`, `credentials: 'include'`, `Authorization: Bearer`, `401 -> refresh -> retry`, `401 -> redirect /login`) was verified in Vitest (`apiClient.test.ts`, `auth-flow.test.tsx`) with mocked `fetch` (`52 files / 353 tests`); Playwright browser execution against the live C2/C3 stack was not re-run in this phase.
-3. **Concurrent `logout` vs `refresh` race (low severity):** `AuthService.refresh` uses `findByTokenHashForUpdate` (`PESSIMISTIC_WRITE`), whereas `AuthService.logout` uses non-locking `findByTokenHash`. Under an exact simultaneous `logout` + `refresh` race on the same token, `logout` could overwrite `replaced_by_token_id` to `null` while still leaving the token revoked (`revoked_at` set); if a descendant was already issued by `refresh`, `logout` does not revoke the descendant. Left unchanged per strict C3 scope (no auth redesign).
-4. **Fixed-window boundary behavior (`InMemoryRateLimiter`):** Per-instance fixed windows allow up to 2× burst across a UTC minute boundary and can make `RateLimitIntegrationTest` boundary-sensitive if a test run straddles `:00.000` UTC.
-5. **Backend SCA residual advisories:** 20 runtime findings under Spring Boot 3.5.16 documented in `docs/audit/PHASE_C2_SECURITY_REMEDIATION_REPORT.md` §7 remain pending operator risk acceptance and a future Spring Boot 4.x upgrade.
-
----
-
-## H. Final Verdict
+## 12. Final Verdict
 
 **COMPLETE WITH LIMITATIONS**
 
-The real backend authentication lifecycle, refresh-token rotation and SHA-256 persistence, family-wide reuse detection, CSRF header/origin/path-normalization enforcement, `test` vs `prod` cookie security attributes, and PostgreSQL `SELECT ... FOR UPDATE` concurrency guarantees are all verified end-to-end against real PostgreSQL 16 and the full Spring Security filter chain (`469/469` backend tests, `5/5` architecture tests, `353/353` frontend tests, `0` failures, `0` skipped). Remaining limitations are limited to live TLS/Nginx runtime testing, Playwright re-execution, and the Phase C2 operational items listed in §G.
+Every C3 objective was executed against the real backend this run: registration/login (BCrypt, duplicate/unknown/blocked handling, no refresh-in-JSON), JWT valid/missing/invalid/expired/tampered/role/blocked matrix, refresh rotation with hashed persistence and family-wide reuse revocation, deterministic PostgreSQL concurrency (2-way and 5-way; winner's token invalidated by family revocation — documented C2 behavior), CSRF incl. encoded/`;`-param/trailing-slash bypass attempts, `test` vs `prod` cookie attributes from actual response headers, real-HTTP rate limiting for login **and** registration **and** refresh (429 without token consumption; frontend single-flight/no-loop compatibility), and isolated Playwright auth E2E (7/7). Totals: **471/471 backend, 353/353 frontend unit, 7/7 Playwright, 0 skipped, 0 failures.** Limitations are confined to live-TLS/Nginx deployment testing, the documented logout/refresh race, fixed-window limiter characteristics, and C2's SCA residuals (§11).
 
-**Recommended next phase:** `PHASE C4 — INDEPENDENT FINAL SECURITY & RELEASE AUDIT`.
+**Recommended next phase:** `PHASE C4 — INDEPENDENT FINAL SECURITY & RELEASE AUDIT` (not started here; note a parallel C4 draft already exists in the working tree from another workstream).

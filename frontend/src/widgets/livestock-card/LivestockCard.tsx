@@ -24,14 +24,16 @@ export function LivestockCard({ listing }: { listing: Livestock }) {
   const age = formatLivestockAge(listing.ageInMonths);
 
   return (
-    <Card className="group relative h-full overflow-hidden transition-shadow duration-300 hover:border-primary/30 hover:shadow-[0_18px_40px_-28px_rgba(13,43,29,0.55)]">
+    <Card className="group relative h-full overflow-hidden transition-all duration-300 ease-expo hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_18px_40px_-28px_rgba(13,43,29,0.55)]">
       {photo ? (
-        <img
-          src={resolvePhotoUrl(photo.url)}
-          alt={listing.title}
-          loading="lazy"
-          className="h-40 w-full object-cover"
-        />
+        <div className="overflow-hidden bg-subtle">
+          <img
+            src={resolvePhotoUrl(photo.url)}
+            alt={listing.title}
+            loading="lazy"
+            className="h-40 w-full object-cover transition-transform duration-500 ease-expo group-hover:scale-[1.03]"
+          />
+        </div>
       ) : null}
       <CardContent className="flex h-full flex-col gap-2 p-5 pt-5">
         <h3 className="text-lg font-semibold leading-tight">{listing.title}</h3>

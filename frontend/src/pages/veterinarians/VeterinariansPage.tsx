@@ -4,9 +4,11 @@ import { useSearchParams } from 'react-router-dom';
 import { fetchVeterinarians, veterinarianQueryKeys, SPECIALIZATION_OPTIONS } from '@/entities/veterinarian';
 import { fetchDistricts, fetchRegions, locationQueryKeys } from '@/entities/location';
 import { useDebounce } from '@/shared/hooks/useDebounce';
+import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
+import { CardGridSkeleton } from '@/shared/ui/loading';
 import { VeterinarianCard } from '@/widgets/veterinarian-card';
 import { Search, Stethoscope } from 'lucide-react';
 
@@ -75,7 +77,7 @@ export function VeterinariansPage() {
     <div className="min-h-screen bg-[#F6F8F7]">
       <section className="border-b border-[#E4EAE6] bg-white">
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 py-12 md:grid-cols-2 md:py-16">
-          <div>
+          <div className="animate-fade-up">
             <p className="mb-3 text-xs font-semibold tracking-[0.2em] text-[#16845B]">
               VETERINARY PROFESSIONAL NETWORK
             </p>
@@ -87,7 +89,7 @@ export function VeterinariansPage() {
             </p>
           </div>
           <div className="flex justify-center md:justify-end">
-            <div className="relative flex h-44 w-44 items-center justify-center rounded-3xl bg-[#EAF5EF]">
+            <div className="animate-scale-in relative flex h-44 w-44 items-center justify-center rounded-3xl bg-[#EAF5EF]">
               <Stethoscope className="h-20 w-20 text-[#16845B]" aria-hidden="true" />
             </div>
           </div>
@@ -198,12 +200,7 @@ export function VeterinariansPage() {
         </header>
 
         {veterinariansQuery.isLoading ? (
-          <div role="status" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-44 animate-pulse rounded-2xl bg-white" />
-            ))}
-            <span className="sr-only">Yuklanmoqda…</span>
-          </div>
+          <CardGridSkeleton />
         ) : veterinariansQuery.isError ? (
           <div role="alert" className="rounded-2xl border border-[#E4EAE6] bg-white py-12 text-center">
             <p className="text-lg font-semibold text-[#172923]">Ma'lumotlarni yuklab bo'lmadi</p>
@@ -225,9 +222,15 @@ export function VeterinariansPage() {
           </div>
         ) : (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {veterinariansQuery.data!.items.map((v) => (
-                <VeterinarianCard key={v.id} veterinarian={v} />
+            <div className={cn('grid gap-4 transition-opacity duration-200 sm:grid-cols-2 lg:grid-cols-3', veterinariansQuery.isFetching && 'opacity-70')}>
+              {veterinariansQuery.data!.items.map((v, index) => (
+                <div
+                  key={v.id}
+                  style={{ animationDelay: `${Math.min(index * 45, 270)}ms` }}
+                  className="animate-stagger-in"
+                >
+                  <VeterinarianCard veterinarian={v} />
+                </div>
               ))}
             </div>
 

@@ -46,6 +46,16 @@ UPLOADS_DIR="$(cd "$UPLOADS_DIR" && pwd)"
 
 BACKUP_DIR="${BACKUP_DIR:-$(default_backup_root)}"
 safe_mkdir "$BACKUP_DIR"
+require_free_space "$BACKUP_DIR" "${MIN_FREE_DISK_MB:-1024}"
+
+# Canonical lock (see backup-postgres.sh); parent runs pass the lock down.
+LOCK_FILE="$BACKUP_DIR/.backup.lock"
+if [[ "${BACKUP_LOCK_HELD:-0}" == "1" ]]; then
+  log "canonical backup lock already held by the parent process"
+else
+  acquire_lock "$LOCK_FILE" || exit 75
+  export BACKUP_LOCK_HELD=1
+fi
 
 TIMESTAMP="$(utc_timestamp)"
 BACKUP_ID="uploads-${TIMESTAMP}"
@@ -72,7 +82,9 @@ chmod 600 "${OUT}.sha256"
 
 MANIFEST="${OUT}.manifest"
 {
+  printf 'BACKUP_FORMAT_VERSION=2\n'
   printf 'BACKUP_ID=%s\n' "$BACKUP_ID"
+  printf 'RUN_ID=%s\n' "${BACKUP_RUN_ID:-standalone}"
   printf 'BACKUP_KIND=uploads\n'
   printf 'BACKUP_TIMESTAMP=%s\n' "$(iso_now)"
   printf 'UPLOADS_SOURCE=%s\n' "$UPLOADS_DIR"
@@ -81,6 +93,7 @@ MANIFEST="${OUT}.manifest"
   printf 'FILE_COUNT=%s\n' "$FILE_COUNT"
   printf 'SHA256=%s\n' "$SHA"
   printf 'STATUS=VERIFIED\n'
+  printf 'BACKUP_STATUS=VERIFIED\n'
   printf 'VERIFIED_WITH=tar -tzf\n'
 } > "$MANIFEST"
 chmod 600 "$MANIFEST"

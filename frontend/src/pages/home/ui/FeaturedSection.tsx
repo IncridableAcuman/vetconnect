@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import type { FeaturedCopy } from '@/shared/i18n/messages';
 import { Button } from '@/shared/ui/button';
 import { cn } from '@/shared/lib/cn';
+import { Skeleton } from '@/shared/ui/loading';
 
 const SKELETON_COUNT = 3;
 
@@ -93,12 +94,13 @@ export function FeaturedSection({
             {Array.from({ length: SKELETON_COUNT }, (_, index) => (
               <div
                 key={index}
-                className="animate-pulse rounded-2xl border border-[#e3ebe5] bg-white p-5"
+                style={{ animationDelay: `${index * 60}ms` }}
+                className="animate-stagger-in rounded-2xl border border-[#e3ebe5] bg-white p-5"
               >
-                <div className="h-4 w-2/3 rounded bg-[#eef4ef]" />
-                <div className="mt-3 h-3 w-1/2 rounded bg-[#eef4ef]" />
-                <div className="mt-2 h-3 w-3/4 rounded bg-[#eef4ef]" />
-                <div className="mt-6 h-3 w-1/3 rounded bg-[#eef4ef]" />
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="mt-3 h-3 w-1/2" />
+                <Skeleton className="mt-2 h-3 w-3/4" />
+                <Skeleton className="mt-6 h-3 w-1/3" />
               </div>
             ))}
             <span className="sr-only">{copy.loading}</span>
