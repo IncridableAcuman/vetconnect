@@ -22,4 +22,11 @@ public interface ModerationActionRepository {
 
     /** Total rows matching the filters. */
     long countSearch(ModerationActionSearchCriteria criteria);
+
+    /**
+     * Actions grouped by UTC day and action type inside {@code [from, to)}.
+     * Aggregated in the database for the admin analytics dashboard.
+     */
+    List<ModerationActionDailyCount> countByDayAndAction(
+            java.time.Instant from, java.time.Instant to);
 }

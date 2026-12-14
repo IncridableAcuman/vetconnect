@@ -2,6 +2,7 @@ package com.vetconnect.identity.infrastructure.persistence;
 
 import com.vetconnect.identity.domain.ProviderApplication;
 import com.vetconnect.identity.domain.ProviderApplicationStatus;
+import java.time.Instant;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -60,4 +61,19 @@ public interface SpringDataProviderApplicationRepository
     long countSearch(
             @Param("status") ProviderApplicationStatus status,
             @Param("pattern") String pattern);
+
+    /**
+     * Applications created per UTC day. Each row is
+     * {@code [java.sql.Date day, Long count]}.
+     */
+    @Query(value = """
+            SELECT (created_at AT TIME ZONE 'UTC')::date AS day, count(*) AS total
+            FROM provider_applications
+            WHERE created_at >= :from AND created_at < :to
+            GROUP BY 1
+            ORDER BY 1
+            """, nativeQuery = true)
+    java.util.List<Object[]> countCreationsByDay(
+            @Param("from") Instant from,
+            @Param("to") Instant to);
 }

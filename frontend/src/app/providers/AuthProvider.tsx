@@ -148,3 +148,12 @@ export function useAuth(): AuthContextValue {
   }
   return context;
 }
+
+/**
+ * Context access for presentational widgets that must also render in isolated
+ * tests or outside the authenticated shell. Returns null when no provider is
+ * mounted instead of throwing.
+ */
+export function useOptionalAuth(): AuthContextValue | null {
+  return useContext(AuthContext);
+}

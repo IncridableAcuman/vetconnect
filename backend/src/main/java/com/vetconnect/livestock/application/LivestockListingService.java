@@ -439,6 +439,14 @@ public class LivestockListingService implements LivestockModerationPort {
                 listingRepository.countByModerationStatus(ApprovalStatus.REJECTED));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<DailyCount> listingCreations(Instant from, Instant to) {
+        return listingRepository.countCreationsByDay(from, to).stream()
+                .map(row -> new DailyCount(row.date(), row.count()))
+                .toList();
+    }
+
     // ---------------- helpers ----------------
 
     private LivestockListing findActiveOwned(UUID ownerUserId, UUID listingId) {

@@ -69,4 +69,7 @@ public interface UserRepository {
      * caller only needs to label an actor and must not load full aggregates.
      */
     List<UserDisplayName> findDisplayNamesByIds(Collection<UUID> ids);
+
+    /** New registrations grouped by UTC day within {@code [from, to)}. */
+    List<DailyCount> countRegistrationsByDay(java.time.Instant from, java.time.Instant to);
 }

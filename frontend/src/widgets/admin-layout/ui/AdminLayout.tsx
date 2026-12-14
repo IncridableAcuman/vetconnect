@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { AdminSidebar } from './AdminSidebar';
 import { AdminTopbar } from './AdminTopbar';
+import {
+  readSidebarCollapsed,
+  writeSidebarCollapsed,
+} from '../model/sidebarPreference';
 
 /**
  * Persistent admin shell.
@@ -12,9 +16,17 @@ import { AdminTopbar } from './AdminTopbar';
  * navigation. On small screens the sidebar moves into a drawer.
  */
 export function AdminLayout() {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(readSidebarCollapsed);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { pathname } = useLocation();
+
+  const toggleCollapsed = () => {
+    setCollapsed((value) => {
+      const next = !value;
+      writeSidebarCollapsed(next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -43,7 +55,7 @@ export function AdminLayout() {
         Asosiy kontentga o‘tish
       </a>
 
-      <AdminSidebar collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} />
+      <AdminSidebar collapsed={collapsed} onToggle={toggleCollapsed} />
 
       {drawerOpen ? (
         <div
@@ -68,7 +80,7 @@ export function AdminLayout() {
       ) : null}
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <AdminTopbar onMenu={() => setDrawerOpen(true)} />
+        <AdminTopbar onMenu={() => setDrawerOpen(true)} onToggleSidebar={toggleCollapsed} />
         <main
           id="admin-main"
           className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8"

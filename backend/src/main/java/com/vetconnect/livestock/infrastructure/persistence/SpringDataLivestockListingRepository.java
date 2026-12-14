@@ -47,4 +47,20 @@ public interface SpringDataLivestockListingRepository
 
     @Query("SELECT count(l) FROM LivestockListing l WHERE l.deletedAt IS NULL AND l.listingStatus = :status")
     long countByListingStatus(LivestockListingStatus status);
+
+    /**
+     * Listings created per UTC day. Each row is
+     * {@code [java.sql.Date day, Long count]}.
+     */
+    @Query(value = """
+            SELECT (created_at AT TIME ZONE 'UTC')::date AS day, count(*) AS total
+            FROM livestock_listings
+            WHERE deleted_at IS NULL
+              AND created_at >= :from AND created_at < :to
+            GROUP BY 1
+            ORDER BY 1
+            """, nativeQuery = true)
+    java.util.List<Object[]> countCreationsByDay(
+            @org.springframework.data.repository.query.Param("from") java.time.Instant from,
+            @org.springframework.data.repository.query.Param("to") java.time.Instant to);
 }

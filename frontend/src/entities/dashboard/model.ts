@@ -68,3 +68,48 @@ export interface ModerationActionSummary {
   moderatorId: string;
   createdAt: string;
 }
+
+/** Inclusive UTC date range returned by the analytics endpoint. */
+export interface DashboardDateRange {
+  from: string;
+  to: string;
+  days: number;
+}
+
+/** One day of a time series; days without rows are returned as zero. */
+export interface DailySeriesPoint {
+  date: string;
+  count: number;
+}
+
+export interface DashboardActionCount {
+  action: string;
+  count: number;
+}
+
+export interface DashboardActivityAnalytics {
+  total: number;
+  byAction: DashboardActionCount[];
+  series: DailySeriesPoint[];
+}
+
+/**
+ * Time-series analytics from `GET /admin/dashboard/analytics`. Historical
+ * values only: current-state totals remain on `AdminDashboardResponse`.
+ */
+export interface AdminAnalyticsResponse {
+  range: DashboardDateRange;
+  userRegistrations: DailySeriesPoint[];
+  providerApplications: DailySeriesPoint[];
+  livestockListings: DailySeriesPoint[];
+  activity: DashboardActivityAnalytics;
+}
+
+/** Preset range used by the dashboard filter bar. */
+export type DashboardRangePreset = '7d' | '30d' | '90d' | 'custom';
+
+export interface DashboardRangeSelection {
+  preset: DashboardRangePreset;
+  from: string;
+  to: string;
+}

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { resetAuthClientForTests } from '@/shared/api/apiClient';
@@ -94,6 +94,15 @@ beforeEach(() => {
     'GET /api/v1/admin/livestock': () => ok(EMPTY_PAGE),
     'GET /api/v1/admin/identity/provider-applications': () => ok(EMPTY_PAGE),
     'GET /api/v1/admin/activity-log': () => ok(EMPTY_PAGE),
+    'GET /api/v1/admin/dashboard/analytics': () =>
+      ok({
+        range: { from: '2026-12-01', to: '2026-12-14', days: 14 },
+        userRegistrations: [],
+        providerApplications: [],
+        livestockListings: [],
+        activity: { total: 0, byAction: [], series: [] },
+      }),
+    'POST /api/v1/auth/logout': () => ok({}),
   };
   stubFetch();
 });
@@ -109,6 +118,7 @@ describe('admin routing', () => {
     ['/admin/pharmacies', 'Dorixona filiallarini moderatsiya qilish'],
     ['/admin/livestock', 'Chorva e’lonlarini moderatsiya qilish'],
     ['/admin/settings', 'Sozlamalar'],
+    ['/admin/profile', 'Mening profilim'],
   ])('renders %s inside the admin layout', async (path, heading) => {
     const nav = await visit(path);
 
@@ -131,6 +141,7 @@ describe('admin routing', () => {
       '/admin/veterinarians',
       '/admin/pharmacies',
       '/admin/livestock',
+      '/admin/settings',
     ]);
   });
 
@@ -143,6 +154,48 @@ describe('admin routing', () => {
     expect(within(nav).getByRole('link', { name: 'Overview' })).not.toHaveAttribute(
       'aria-current',
     );
+  });
+
+  it('links back to the public homepage from the dashboard and topbar', async () => {
+    await visit('/admin');
+    await screen.findByRole('heading', { level: 1, name: 'Xush kelibsiz!' });
+
+    expect(screen.getByRole('link', { name: /Asosiy sahifaga qaytish/ })).toHaveAttribute(
+      'href',
+      '/',
+    );
+    expect(screen.getByRole('link', { name: /Saytga qaytish/ })).toHaveAttribute('href', '/');
+  });
+
+  it('opens the account menu with profile, settings, website and logout', async () => {
+    await visit('/admin');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Admin profil menyusi' }));
+
+    expect(screen.getByRole('menuitem', { name: 'My Profile' })).toHaveAttribute(
+      'href',
+      '/admin/profile',
+    );
+    expect(screen.getByRole('menuitem', { name: 'Settings' })).toHaveAttribute(
+      'href',
+      '/admin/settings',
+    );
+    expect(screen.getByRole('menuitem', { name: 'Return to Website' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('menuitem', { name: 'Logout' })).toBeInTheDocument();
+  });
+
+  it('logs out through the existing auth API and returns to login', async () => {
+    await visit('/admin');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Admin profil menyusi' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Logout' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/login'));
+    const logoutCall = vi
+      .mocked(fetch)
+      .mock.calls.find(([input]) => String(input).includes('/auth/logout'));
+    expect(logoutCall).toBeDefined();
+    expect((logoutCall?.[1]?.method ?? 'GET').toUpperCase()).toBe('POST');
   });
 
   it('keeps an unknown admin URL inside the admin shell', async () => {

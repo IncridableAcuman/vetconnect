@@ -1,6 +1,7 @@
 package com.vetconnect.identity.infrastructure.persistence;
 
 import com.vetconnect.identity.domain.AccountStatus;
+import com.vetconnect.identity.domain.DailyCount;
 import com.vetconnect.identity.domain.RoleName;
 import com.vetconnect.identity.domain.User;
 import com.vetconnect.identity.domain.UserRepository;
@@ -133,6 +134,14 @@ class UserRepositoryAdapter implements UserRepository {
                         projection.getId(),
                         projection.getFirstName(),
                         projection.getLastName()))
+                .toList();
+    }
+
+    @Override
+    public List<DailyCount> countRegistrationsByDay(
+            java.time.Instant from, java.time.Instant to) {
+        return repository.countRegistrationsByDay(from, to).stream()
+                .map(DailyCountMapper::toDailyCount)
                 .toList();
     }
 

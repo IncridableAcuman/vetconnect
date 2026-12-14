@@ -1,5 +1,6 @@
 package com.vetconnect.identity.infrastructure.persistence;
 
+import com.vetconnect.identity.domain.DailyCount;
 import com.vetconnect.identity.domain.ProviderApplication;
 import com.vetconnect.identity.domain.ProviderApplicationRepository;
 import com.vetconnect.identity.domain.ProviderApplicationSearchCriteria;
@@ -95,6 +96,14 @@ class ProviderApplicationRepositoryAdapter implements ProviderApplicationReposit
     @Override
     public long countSearch(ProviderApplicationSearchCriteria criteria) {
         return repository.countSearch(criteria.status(), likePattern(criteria.query()));
+    }
+
+    @Override
+    public List<DailyCount> countCreationsByDay(
+            java.time.Instant from, java.time.Instant to) {
+        return repository.countCreationsByDay(from, to).stream()
+                .map(DailyCountMapper::toDailyCount)
+                .toList();
     }
 
     private static String propertyOf(ProviderApplicationSortField sortField) {

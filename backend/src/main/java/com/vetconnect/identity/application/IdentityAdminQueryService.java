@@ -76,4 +76,20 @@ public class IdentityAdminQueryService implements IdentityAdminQueryPort {
                 providerApplicationRepository.countByStatus(ProviderApplicationStatus.APPROVED),
                 providerApplicationRepository.countByStatus(ProviderApplicationStatus.REJECTED));
     }
+
+    @Override
+    public java.util.List<DailyCount> countUserRegistrations(
+            java.time.Instant from, java.time.Instant to) {
+        return userRepository.countRegistrationsByDay(from, to).stream()
+                .map(row -> new DailyCount(row.date(), row.count()))
+                .toList();
+    }
+
+    @Override
+    public java.util.List<DailyCount> countProviderApplicationCreations(
+            java.time.Instant from, java.time.Instant to) {
+        return providerApplicationRepository.countCreationsByDay(from, to).stream()
+                .map(row -> new DailyCount(row.date(), row.count()))
+                .toList();
+    }
 }

@@ -45,4 +45,12 @@ public interface LivestockModerationPort {
 
     /** Aggregate listing counts for dashboards. */
     ModerationStats moderationStats();
+
+    /** One UTC calendar day and the number of listings created on it. */
+    record DailyCount(java.time.LocalDate date, long count) {
+    }
+
+    /** Non-deleted listings created per UTC day within {@code [from, to)}. */
+    java.util.List<DailyCount> listingCreations(
+            java.time.Instant from, java.time.Instant to);
 }

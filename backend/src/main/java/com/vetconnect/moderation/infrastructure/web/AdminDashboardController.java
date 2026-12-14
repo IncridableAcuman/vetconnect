@@ -6,6 +6,7 @@ import com.vetconnect.shared.api.ApiResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -25,5 +26,16 @@ public class AdminDashboardController {
     @GetMapping
     public ApiResponse<AdminDashboardDtos.AdminDashboardResponse> getDashboard() {
         return ApiResponse.ok(adminDashboardService.getDashboard());
+    }
+
+    /**
+     * Bounded time-series analytics. {@code from}/{@code to} accept ISO dates
+     * or instants; both are optional (default: last 30 UTC days).
+     */
+    @GetMapping("/analytics")
+    public ApiResponse<AdminDashboardDtos.AnalyticsResponse> getAnalytics(
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to) {
+        return ApiResponse.ok(adminDashboardService.getAnalytics(from, to));
     }
 }

@@ -102,6 +102,24 @@ test.describe('Responsive smoke', () => {
       await expect(page).toHaveURL(/\/admin$/, { timeout: 2_000 });
     }).toPass({ timeout: 15_000 });
     await expect(page.getByRole('heading', { level: 1, name: 'Xush kelibsiz!' })).toBeVisible();
+    await expect(page.getByRole('region', { name: "Asosiy ko'rsatkichlar" })).toBeVisible();
+    await expect(page.getByRole('region', { name: "Foydalanuvchilar o'sishi" })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Moderatsiya holati' })).toBeVisible();
+
+    const width = page.viewportSize()?.width ?? 1440;
+    if (width >= 1024) {
+      const sidebarToggle = page.getByRole('button', {
+        name: 'Yon menyuni yig‘ish yoki ochish',
+      });
+      await expect(sidebarToggle).toBeVisible();
+      await sidebarToggle.click();
+      await expect(page.getByRole('navigation', { name: 'Admin bo‘limlari' })).toBeVisible();
+      await sidebarToggle.click();
+    } else {
+      await page.getByRole('button', { name: 'Menyuni ochish' }).click();
+      await expect(page.getByRole('navigation', { name: 'Admin bo‘limlari' })).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
     await expectNoHorizontalOverflow(page);
   });
 

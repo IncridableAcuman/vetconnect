@@ -50,4 +50,8 @@ public interface LivestockListingRepository {
     long countByModerationStatus(ApprovalStatus status);
 
     long countByListingStatus(LivestockListingStatus status);
+
+    /** Non-deleted listings created grouped by UTC day within {@code [from, to)}. */
+    java.util.List<DailyCount> countCreationsByDay(
+            java.time.Instant from, java.time.Instant to);
 }

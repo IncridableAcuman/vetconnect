@@ -40,4 +40,7 @@ public interface ProviderApplicationRepository {
 
     /** Total applications matching the optional filters. */
     long countSearch(ProviderApplicationSearchCriteria criteria);
+
+    /** Applications created grouped by UTC day within {@code [from, to)}. */
+    List<DailyCount> countCreationsByDay(java.time.Instant from, java.time.Instant to);
 }

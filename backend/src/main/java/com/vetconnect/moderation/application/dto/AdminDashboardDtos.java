@@ -3,6 +3,8 @@ package com.vetconnect.moderation.application.dto;
 import com.vetconnect.shared.audit.AdminAuditAction;
 import com.vetconnect.shared.audit.AdminAuditTargetType;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -76,5 +78,38 @@ public class AdminDashboardDtos {
             String reason,
             UUID moderatorId,
             Instant createdAt
+    ) {}
+
+    /** Effective, inclusive UTC date range of an analytics query. */
+    public record DateRange(LocalDate from, LocalDate to, int days) {
+    }
+
+    /** One UTC day and its aggregated count. Days without rows are returned as zero. */
+    public record DailySeriesPoint(LocalDate date, long count) {
+    }
+
+    /** One audit action type and how often it occurred in the range. */
+    public record ActionCount(AdminAuditAction action, long count) {
+    }
+
+    /** Historical administrative activity inside the range. */
+    public record ActivityAnalytics(
+            long total,
+            List<ActionCount> byAction,
+            List<DailySeriesPoint> series
+    ) {
+    }
+
+    /**
+     * Time-series analytics. All values are aggregated in the database and
+     * bounded by the requested date range; current-state totals stay on the
+     * main dashboard response.
+     */
+    public record AnalyticsResponse(
+            DateRange range,
+            List<DailySeriesPoint> userRegistrations,
+            List<DailySeriesPoint> providerApplications,
+            List<DailySeriesPoint> livestockListings,
+            ActivityAnalytics activity
     ) {}
 }

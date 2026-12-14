@@ -1,18 +1,28 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Building2,
   Globe2,
   Info,
   Languages,
+  LockKeyhole,
   Mail,
+  MonitorCog,
+  Palette,
   Phone,
   ShieldCheck,
   UserRound,
 } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthProvider';
+import { LogoutButton } from '@/features/auth-logout/ui/LogoutButton';
 import { useI18n } from '@/shared/i18n';
+import { cn } from '@/shared/lib/cn';
 import { env } from '@/shared/lib/env';
 import { LanguageSettings } from '@/widgets/settings-dashboard';
+import {
+  readSidebarCollapsed,
+  writeSidebarCollapsed,
+} from '@/widgets/admin-layout/model/sidebarPreference';
 
 const dateFormatter = new Intl.DateTimeFormat('uz-UZ', {
   day: 'numeric',
@@ -31,6 +41,7 @@ const dateFormatter = new Intl.DateTimeFormat('uz-UZ', {
 export function AdminSettingsPage() {
   const { user } = useAuth();
   const { language } = useI18n();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
 
   if (!user) {
     return null;
@@ -126,11 +137,92 @@ export function AdminSettingsPage() {
       </Section>
 
       <Section
-        title="Interfeys tili"
-        description="Tanlov darhol qo'llaniladi va brauzerda saqlanadi."
-        icon={Languages}
+        title="Xavfsizlik"
+        description="Sessiya va akkaunt xavfsizligi."
+        icon={LockKeyhole}
       >
-        <LanguageSettings />
+        <dl className="divide-y divide-line">
+          <Row icon={ShieldCheck} label="Rollar" value={user.roles.join(' · ')} />
+          <Row
+            icon={ShieldCheck}
+            label="Akkaunt holati"
+            value={user.accountStatus === 'ACTIVE' ? 'Faol' : 'Bloklangan'}
+          />
+          <Row
+            icon={LockKeyhole}
+            label="Parolni o'zgartirish"
+            value="Backend API mavjud emas"
+          />
+          <Row
+            icon={Globe2}
+            label="Sessiyani yangilash"
+            value="HttpOnly refresh cookie orqali avtomatik"
+          />
+        </dl>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-subtle px-3 py-2.5">
+          <p className="text-[12px] text-muted-foreground">
+            Joriy sessiyani yakunlash va refresh tokenni bekor qilish.
+          </p>
+          <LogoutButton label="Sessiyadan chiqish" />
+        </div>
+        <p className="mt-2 text-[11.5px] text-muted-foreground">
+          Refresh token hech qachon interfeysga ko&apos;rsatilmaydi; u faqat HttpOnly cookie
+          ichida saqlanadi.
+        </p>
+      </Section>
+
+      <Section
+        title="Ko'rinish"
+        description="Interfeys va yon menyu afzalliklari."
+        icon={Palette}
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line px-3 py-3">
+            <div className="flex min-w-0 items-start gap-3">
+              <MonitorCog className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-[13px] font-semibold text-ink">Yon menyuni yig&apos;ish</p>
+                <p className="mt-0.5 text-[11.5px] text-muted-foreground">
+                  Afzallik brauzerda saqlanadi va admin panelining barcha sahifalarida qo&apos;llanadi.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={sidebarCollapsed}
+              aria-label="Yon menyuni yig'ish"
+              onClick={() => {
+                const next = !sidebarCollapsed;
+                setSidebarCollapsed(next);
+                writeSidebarCollapsed(next);
+              }}
+              className={cn(
+                'relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                sidebarCollapsed ? 'bg-primary' : 'bg-line',
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform',
+                  sidebarCollapsed ? 'translate-x-[22px]' : 'translate-x-0.5',
+                )}
+              />
+            </button>
+          </div>
+          <div className="rounded-xl border border-line px-3 py-3">
+            <div className="mb-3 flex items-center gap-2">
+              <Languages className="h-4 w-4 text-primary" aria-hidden="true" />
+              <p className="text-[13px] font-semibold text-ink">Interfeys tili</p>
+            </div>
+            <LanguageSettings />
+          </div>
+          <p className="text-[11.5px] text-muted-foreground">
+            Tungi rejim (theme) hozircha ilova arxitekturasida qo&apos;llab-quvvatlanmaydi, shuning
+            uchun bu yerda soxta almashtirgich ko&apos;rsatilmagan.
+          </p>
+        </div>
       </Section>
     </div>
   );

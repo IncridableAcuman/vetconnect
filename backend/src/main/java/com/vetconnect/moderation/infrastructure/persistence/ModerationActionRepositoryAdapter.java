@@ -1,6 +1,7 @@
 package com.vetconnect.moderation.infrastructure.persistence;
 
 import com.vetconnect.moderation.domain.ModerationAction;
+import com.vetconnect.moderation.domain.ModerationActionDailyCount;
 import com.vetconnect.moderation.domain.ModerationActionRepository;
 import com.vetconnect.moderation.domain.ModerationActionSearchCriteria;
 import com.vetconnect.moderation.domain.ModerationActionSortField;
@@ -78,6 +79,27 @@ class ModerationActionRepositoryAdapter implements ModerationActionRepository {
     @Override
     public long countSearch(ModerationActionSearchCriteria criteria) {
         return repository.count(specification(criteria));
+    }
+
+    @Override
+    public List<ModerationActionDailyCount> countByDayAndAction(
+            java.time.Instant from, java.time.Instant to) {
+        return repository.countByDayAndAction(from, to).stream()
+                .map(row -> new ModerationActionDailyCount(
+                        toLocalDate(row[0]),
+                        com.vetconnect.shared.audit.AdminAuditAction.valueOf(row[1].toString()),
+                        ((Number) row[2]).longValue()))
+                .toList();
+    }
+
+    private static java.time.LocalDate toLocalDate(Object value) {
+        if (value instanceof java.time.LocalDate localDate) {
+            return localDate;
+        }
+        if (value instanceof java.sql.Date date) {
+            return date.toLocalDate();
+        }
+        return java.time.LocalDate.parse(value.toString());
     }
 
     /**

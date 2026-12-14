@@ -28,6 +28,7 @@ class AdminDashboardIntegrationTest extends AbstractPostgresIntegrationTest {
 
     private static final String PASSWORD = "Password123";
     private static final String DASHBOARD_PATH = "/api/v1/admin/dashboard";
+    private static final String ANALYTICS_PATH = "/api/v1/admin/dashboard/analytics";
 
     @Autowired
     private TestRestTemplate restTemplate;
@@ -174,6 +175,106 @@ class AdminDashboardIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(returned).isEqualTo(expected);
         assertThat(actions.getFirst()).containsEntry("targetType", "USER");
         assertThat(actions.getFirst()).containsEntry("actionType", "BLOCK_USER");
+    }
+
+    @Test
+    void analyticsRejectsGuest() {
+        ResponseEntity<Map> response = restTemplate.getForEntity(ANALYTICS_PATH, Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void analyticsAggregatesRealRowsInsideTheRequestedRange() {
+        Auth admin = admin();
+        String today = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString();
+        String yesterday = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
+                .minusDays(1).toString();
+
+        Map<String, Object> before = analytics(admin.token(), yesterday, today);
+
+        insertUser();
+        insertUser();
+        insertProviderApplication(insertUser(), "PENDING");
+        insertLivestockListing(insertUser(), "PENDING", "ACTIVE");
+        for (int i = 0; i < 2; i++) {
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO moderation_actions
+                        (id, moderator_id, target_id, target_type, action_type, reason, metadata, created_at)
+                    VALUES (?, ?, ?, 'USER', 'BLOCK_USER', 'analytics probe', '{}'::jsonb, CURRENT_TIMESTAMP)
+                    """,
+                    UUID.randomUUID(), admin.userId(), UUID.randomUUID());
+        }
+
+        Map<String, Object> after = analytics(admin.token(), yesterday, today);
+
+        // 2 direct users + the owners created for the application and listing.
+        assertThat(sumSeries(after, "userRegistrations"))
+                .isEqualTo(sumSeries(before, "userRegistrations") + 4);
+        assertThat(sumSeries(after, "providerApplications"))
+                .isEqualTo(sumSeries(before, "providerApplications") + 1);
+        assertThat(sumSeries(after, "livestockListings"))
+                .isEqualTo(sumSeries(before, "livestockListings") + 1);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> activityAfter = (Map<String, Object>) after.get("activity");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> activityBefore = (Map<String, Object>) before.get("activity");
+        assertThat(longValue(activityAfter, "total"))
+                .isEqualTo(longValue(activityBefore, "total") + 2);
+        assertThat(sumSeries(activityAfter, "series"))
+                .isEqualTo(sumSeries(activityBefore, "series") + 2);
+    }
+
+    @Test
+    void analyticsDefaultsToThirtyDaysAndRejectsInvalidRanges() {
+        Auth admin = admin();
+
+        ResponseEntity<Map> response = restTemplate.exchange(
+                ANALYTICS_PATH,
+                HttpMethod.GET,
+                new HttpEntity<>(IdentityApiTestSupport.bearer(admin.token())),
+                Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> range = (Map<String, Object>) IdentityApiTestSupport.data(response)
+                .get("range");
+        assertThat(longValue(range, "days")).isEqualTo(30);
+        java.time.LocalDate to = java.time.LocalDate.parse(range.get("to").toString());
+        assertThat(range.get("from")).isEqualTo(to.minusDays(29).toString());
+
+        ResponseEntity<Map> reversed = restTemplate.exchange(
+                ANALYTICS_PATH + "?from=2026-12-10&to=2026-12-01",
+                HttpMethod.GET,
+                new HttpEntity<>(IdentityApiTestSupport.bearer(admin.token())),
+                Map.class);
+        assertThat(reversed.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        ResponseEntity<Map> tooLong = restTemplate.exchange(
+                ANALYTICS_PATH + "?from=2024-01-01&to=2026-12-01",
+                HttpMethod.GET,
+                new HttpEntity<>(IdentityApiTestSupport.bearer(admin.token())),
+                Map.class);
+        assertThat(tooLong.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> analytics(String token, String from, String to) {
+        ResponseEntity<Map> response = restTemplate.exchange(
+                ANALYTICS_PATH + "?from=" + from + "&to=" + to,
+                HttpMethod.GET,
+                new HttpEntity<>(IdentityApiTestSupport.bearer(token)),
+                Map.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        return IdentityApiTestSupport.data(response);
+    }
+
+    @SuppressWarnings("unchecked")
+    private long sumSeries(Map<String, Object> parent, String key) {
+        List<Map<String, Object>> points = (List<Map<String, Object>>) parent.get(key);
+        return points.stream().mapToLong(point -> longValue(point, "count")).sum();
     }
 
     // ---------------- fixtures ----------------

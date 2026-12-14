@@ -41,16 +41,16 @@ describe('AdminDashboardPage M06.1 statistics', () => {
     renderWithProviders(<AdminDashboardPage />, { route: '/admin' });
 
     expect(await screen.findByText('Faol foydalanuvchilar')).toBeInTheDocument();
-    const users = screen.getByRole('region', { name: 'Foydalanuvchilar statistikasi' });
+    const users = screen.getByRole('region', { name: "Asosiy ko'rsatkichlar" });
     expect(within(users).getByText('17')).toBeInTheDocument();
     expect(within(users).getByText('31')).toBeInTheDocument();
 
-    const moderation = screen.getByRole('region', { name: 'Moderatsiya statistikasi' });
-    expect(within(moderation).getAllByText('Tasdiqlangan').length).toBeGreaterThanOrEqual(2);
-    expect(within(moderation).getByText('Sotildi')).toBeInTheDocument();
-    expect(within(moderation).getByText('21')).toBeInTheDocument();
+    const livestock = screen.getByRole('region', { name: "Chorva e'lonlari" });
+    expect(within(livestock).getAllByText('Tasdiqlangan').length).toBeGreaterThanOrEqual(1);
+    expect(within(livestock).getByText('Sotilgan (SOLD)')).toBeInTheDocument();
+    expect(within(livestock).getByText('21')).toBeInTheDocument();
     // sold uses a unique fixture value (13) so label->value binding is proven.
-    expect(within(moderation).getByText('13')).toBeInTheDocument();
+    expect(within(livestock).getByText('13')).toBeInTheDocument();
   });
 
   it('shows the loading skeleton while the dashboard request is pending', async () => {

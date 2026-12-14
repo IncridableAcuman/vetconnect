@@ -1,6 +1,8 @@
 package com.vetconnect.identity.api;
 
 import com.vetconnect.identity.domain.ProviderApplicationStatus;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -54,6 +56,22 @@ public interface IdentityAdminQueryPort {
 
     /** Aggregate provider-application counts by status. */
     ProviderApplicationStats providerApplicationStats();
+
+    /** One UTC calendar day and the number of rows created on it. */
+    record DailyCount(LocalDate date, long count) {
+    }
+
+    /**
+     * New user registrations per UTC day inside the half-open range
+     * {@code [from, to)}. Aggregated in the database; never returns raw users.
+     */
+    List<DailyCount> countUserRegistrations(Instant from, Instant to);
+
+    /**
+     * Provider applications created per UTC day inside the half-open range
+     * {@code [from, to)}.
+     */
+    List<DailyCount> countProviderApplicationCreations(Instant from, Instant to);
 
     /**
      * Enum for role names to avoid cross-module dependency on Identity domain.

@@ -4,6 +4,7 @@ import com.vetconnect.identity.domain.AccountStatus;
 import com.vetconnect.identity.domain.RoleName;
 import com.vetconnect.identity.domain.User;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -91,6 +92,20 @@ public interface SpringDataUserRepository extends JpaRepository<User, UUID> {
             FROM User u WHERE u.id IN :ids
             """)
     List<UserDisplayNameProjection> findDisplayNamesByIdIn(@Param("ids") Collection<UUID> ids);
+
+    /**
+     * Registrations grouped by UTC calendar day. Native SQL keeps the
+     * aggregation in PostgreSQL instead of streaming rows to the application.
+     * Each row is {@code [java.sql.Date day, Long count]}.
+     */
+    @Query(value = """
+            SELECT (created_at AT TIME ZONE 'UTC')::date AS day, count(*) AS total
+            FROM users
+            WHERE created_at >= :from AND created_at < :to
+            GROUP BY 1
+            ORDER BY 1
+            """, nativeQuery = true)
+    List<Object[]> countRegistrationsByDay(@Param("from") Instant from, @Param("to") Instant to);
 
     interface UserDisplayNameProjection {
         UUID getId();

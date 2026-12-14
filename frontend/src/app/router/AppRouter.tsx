@@ -14,6 +14,7 @@ const AdminProviderApplicationsPage = lazy(() => import('@/pages/admin-provider-
 const AdminModerationPage = lazy(() => import('@/pages/admin-moderation').then(m => ({ default: m.AdminModerationPage })));
 const AdminActivityLogPage = lazy(() => import('@/pages/admin-activity-log').then(m => ({ default: m.AdminActivityLogPage })));
 const AdminSettingsPage = lazy(() => import('@/pages/admin-settings').then(m => ({ default: m.AdminSettingsPage })));
+const AdminProfilePage = lazy(() => import('@/pages/admin-profile').then(m => ({ default: m.AdminProfilePage })));
 
 import { HomePage } from '@/pages/home/HomePage';
 import { LoginPage } from '@/pages/login/LoginPage';
@@ -189,6 +190,7 @@ export function AppRouter() {
         <Route path="/admin/moderation" element={<AdminPageSuspense><AdminModerationPage /></AdminPageSuspense>} />
         <Route path="/admin/activity-log" element={<AdminPageSuspense><AdminActivityLogPage /></AdminPageSuspense>} />
         <Route path="/admin/settings" element={<AdminPageSuspense><AdminSettingsPage /></AdminPageSuspense>} />
+        <Route path="/admin/profile" element={<AdminPageSuspense><AdminProfilePage /></AdminPageSuspense>} />
         {/* Unknown admin URLs stay inside the admin shell (no public 404 shell). */}
         <Route
           path="/admin/*"

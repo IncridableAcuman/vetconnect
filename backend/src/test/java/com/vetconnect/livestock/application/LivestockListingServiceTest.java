@@ -436,6 +436,12 @@ class LivestockListingServiceTest {
                     .count();
         }
 
+        @Override
+        public List<com.vetconnect.livestock.domain.DailyCount> countCreationsByDay(
+                java.time.Instant from, java.time.Instant to) {
+            return List.of();
+        }
+
         private static LivestockListingPage slice(List<LivestockListing> items, int page, int size) {
             int from = Math.min(page * size, items.size()); int to = Math.min(from + size, items.size());
             return new LivestockListingPage(items.subList(from, to), items.size());

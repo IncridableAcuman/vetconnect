@@ -178,6 +178,25 @@ class LivestockListingRepositoryAdapter implements LivestockListingRepository {
         return repository.countByListingStatus(status);
     }
 
+    @Override
+    public List<com.vetconnect.livestock.domain.DailyCount> countCreationsByDay(
+            java.time.Instant from, java.time.Instant to) {
+        return repository.countCreationsByDay(from, to).stream()
+                .map(row -> new com.vetconnect.livestock.domain.DailyCount(
+                        toLocalDate(row[0]), ((Number) row[1]).longValue()))
+                .toList();
+    }
+
+    private static java.time.LocalDate toLocalDate(Object value) {
+        if (value instanceof java.time.LocalDate localDate) {
+            return localDate;
+        }
+        if (value instanceof java.sql.Date date) {
+            return date.toLocalDate();
+        }
+        return java.time.LocalDate.parse(value.toString());
+    }
+
     private static Specification<LivestockListing> byOwner(UUID ownerUserId) {
         return (root, query, cb) -> cb.and(
                 cb.equal(root.get("ownerUserId"), ownerUserId),

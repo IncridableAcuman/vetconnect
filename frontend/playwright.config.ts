@@ -37,6 +37,11 @@ export default defineConfig({
       testDir: './e2e',
     },
     {
+      name: 'laptop-1280',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
+      testDir: './e2e/responsive',
+    },
+    {
       name: 'tablet-1024',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1024, height: 768 } },
       testDir: './e2e/responsive',
