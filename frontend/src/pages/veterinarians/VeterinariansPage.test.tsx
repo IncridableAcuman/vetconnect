@@ -148,4 +148,51 @@ describe('VeterinariansPage', () => {
       expect(apiGet).toHaveBeenCalledWith(expect.stringMatching(/minExperience=5/));
     });
   });
+
+  it('renders premium hero section with badge and heading', async () => {
+    renderWithProviders(<VeterinariansPage />);
+    await screen.findByText('Sardor Rahimov');
+
+    expect(screen.getByText('Ishonchli professional tarmoq')).toBeInTheDocument();
+    expect(screen.getByText('Veterinariya mutaxassislari')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Hayvonlaringiz salomatligi uchun/),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Tasdiqlangan mutaxassislar')).toBeInTheDocument();
+    expect(screen.getByText('Tez topish')).toBeInTheDocument();
+    expect(screen.getByText('Professional yordam')).toBeInTheDocument();
+  });
+
+  it('displays result count based on API response', async () => {
+    renderWithProviders(<VeterinariansPage />);
+    await screen.findByText('Sardor Rahimov');
+
+    expect(screen.getByText(/1 ta mutaxassis topildi/)).toBeInTheDocument();
+  });
+
+  it('renders pagination controls', async () => {
+    renderWithProviders(<VeterinariansPage />);
+    await screen.findByText('Sardor Rahimov');
+
+    expect(screen.getByRole('button', { name: 'Oldingi' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Keyingi' })).toBeInTheDocument();
+    expect(screen.getByText(/1 \/ 1/)).toBeInTheDocument();
+  });
+
+  it('shows experience years on each card', async () => {
+    renderWithProviders(<VeterinariansPage />);
+    await screen.findByText('Sardor Rahimov');
+
+    expect(screen.getByText('8 yil tajriba')).toBeInTheDocument();
+  });
+
+  it('shows active filters indicator when filters are applied', async () => {
+    renderWithProviders(<VeterinariansPage />);
+    await screen.findByText('Sardor Rahimov');
+
+    fireEvent.change(screen.getByLabelText('Mutaxassislik'), { target: { value: 'Poultry' } });
+    await waitFor(() => {
+      expect(screen.getByText(/1 faol filtr/)).toBeInTheDocument();
+    });
+  });
 });

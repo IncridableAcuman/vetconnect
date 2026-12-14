@@ -10,7 +10,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -317,7 +317,7 @@ class VeterinaryApiIntegrationTest extends AbstractPostgresIntegrationTest {
         ResponseEntity<Map> resubmitAgain = restTemplate.exchange(
                 "/api/v1/provider/veterinary-profile/me/resubmit", HttpMethod.POST,
                 new HttpEntity<>(authJson(provider.token)), Map.class);
-        assertThat(resubmitAgain.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(resubmitAgain.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
     }
 
     // ---------------- public search + filters ----------------

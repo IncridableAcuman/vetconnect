@@ -1,6 +1,6 @@
 plugins {
     id 'java'
-    id 'org.springframework.boot' version '3.5.16'
+    id 'org.springframework.boot' version '4.2.0'
     id 'io.spring.dependency-management' version '1.1.7'
 }
 
@@ -28,25 +28,25 @@ ext {
     jjwtVersion = '0.12.6'
 }
 
-// Security overrides on top of the Spring Boot 3.5.16 managed BOM.
-// Each version is the current patched release on the same release line as
-// the BOM default, so no module crosses a major/minor boundary:
-//   - tomcat.version 10.1.55 -> 10.1.63 : all Tomcat 10.1 advisories fixed at >=10.1.59
-//   - jackson-bom.version 2.21.4 -> 2.21.10 : Jackson advisories fixed at >=2.21.7
-//   - postgresql.version 42.7.11 -> 42.7.15 : pgjdbc advisory fixed at >=42.7.12
-// Verified against OSV for every artifact. See
-// docs/audit/PHASE_C5_1_DEPENDENCY_REMEDIATION_REPORT.md for the register.
-ext['tomcat.version'] = '10.1.63'
-ext['jackson-bom.version'] = '2.21.10'
-ext['postgresql.version'] = '42.7.15'
+// No version overrides on top of the Spring Boot 4.2.0 BOM. The former
+// Tomcat 10.1 / Jackson 2 BOM / PostgreSQL JDBC pins were Boot-3-specific:
+// Boot 4 requires Tomcat 11 (Servlet 6.1) and manages Jackson 3 under
+// `jackson-bom.version`, so those properties would have forced incompatible
+// artifacts. Boot 4.2 manages PostgreSQL JDBC 42.7.14, already above the
+// fixed 42.7.12. See docs/audit/PHASE_C5_5_SPRING_BOOT_4_MIGRATION_ASSESSMENT.md.
 
 dependencies {
-    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
-    implementation 'org.liquibase:liquibase-core'
+    implementation 'org.springframework.boot:spring-boot-starter-liquibase'
+    // Stop-gap Jackson 2 support: the application's filters inject a Jackson 2
+    // ObjectMapper while Boot 4 auto-configures Jackson 3 by default. jjwt-jackson
+    // also requires Jackson 2. Migrating these writers to Jackson 3 is a later
+    // checkpoint; see PHASE_C5_5 §5.1.
+    implementation 'org.springframework.boot:spring-boot-jackson2'
     implementation "io.jsonwebtoken:jjwt-api:${jjwtVersion}"
 
     runtimeOnly 'org.postgresql:postgresql'
@@ -56,8 +56,12 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
     testImplementation 'org.springframework.boot:spring-boot-testcontainers'
-    testImplementation 'org.testcontainers:junit-jupiter'
-    testImplementation 'org.testcontainers:postgresql'
+    // TestRestTemplate moved to org.springframework.boot.resttestclient in Boot 4.
+    testImplementation 'org.springframework.boot:spring-boot-resttestclient'
+    testImplementation 'org.springframework.boot:spring-boot-restclient'
+    // Testcontainers 2.0 renamed the modules; the Boot 4 BOM manages these.
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-postgresql'
     testImplementation "com.tngtech.archunit:archunit-junit5:${archunitVersion}"
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

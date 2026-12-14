@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -66,7 +66,7 @@ class CrossModuleModerationAuditE2ETest extends AbstractPostgresIntegrationTest 
         // Repeated approval is an invalid transition and adds no audit row.
         ResponseEntity<Map> repeated = post(
                 "/api/v1/admin/veterinarians/" + profileId + "/approve", admin, Map.of());
-        assertThat(repeated.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(repeated.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(codeOf(repeated)).isEqualTo("INVALID_STATE_TRANSITION");
         assertThat(auditCount(profileId)).isEqualTo(1);
 
@@ -85,7 +85,7 @@ class CrossModuleModerationAuditE2ETest extends AbstractPostgresIntegrationTest 
         // A rejected profile cannot be approved afterwards.
         ResponseEntity<Map> approveAfterReject = post(
                 "/api/v1/admin/veterinarians/" + profileId + "/approve", admin, Map.of());
-        assertThat(approveAfterReject.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(approveAfterReject.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(auditCount(profileId)).isEqualTo(2);
     }
 
@@ -113,7 +113,7 @@ class CrossModuleModerationAuditE2ETest extends AbstractPostgresIntegrationTest 
 
         ResponseEntity<Map> repeated = post(
                 "/api/v1/admin/pharmacies/" + branchId + "/approve", admin, Map.of());
-        assertThat(repeated.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(repeated.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(codeOf(repeated)).isEqualTo("INVALID_STATE_TRANSITION");
         assertThat(auditCount(branchId)).isEqualTo(1);
 
@@ -128,7 +128,7 @@ class CrossModuleModerationAuditE2ETest extends AbstractPostgresIntegrationTest 
 
         ResponseEntity<Map> approveAfterReject = post(
                 "/api/v1/admin/pharmacies/" + branchId + "/approve", admin, Map.of());
-        assertThat(approveAfterReject.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(approveAfterReject.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(auditCount(branchId)).isEqualTo(2);
     }
 
@@ -158,7 +158,7 @@ class CrossModuleModerationAuditE2ETest extends AbstractPostgresIntegrationTest 
 
         ResponseEntity<Map> repeated = post(
                 "/api/v1/admin/livestock/" + listingId + "/approve", admin, Map.of());
-        assertThat(repeated.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(repeated.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(auditCount(listingId)).isEqualTo(1);
 
         ResponseEntity<Map> rejected = post(
@@ -172,7 +172,7 @@ class CrossModuleModerationAuditE2ETest extends AbstractPostgresIntegrationTest 
 
         ResponseEntity<Map> approveAfterReject = post(
                 "/api/v1/admin/livestock/" + listingId + "/approve", admin, Map.of());
-        assertThat(approveAfterReject.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(approveAfterReject.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(auditCount(listingId)).isEqualTo(2);
     }
 

@@ -8,14 +8,14 @@ import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
-import { CardGridSkeleton } from '@/shared/ui/loading';
+import { PageLoader } from '@/shared/ui/loading';
 import { VeterinarianCard } from '@/widgets/veterinarian-card';
-import { Search, Stethoscope } from 'lucide-react';
+import { CheckCircle2, Clock, Search, Stethoscope } from 'lucide-react';
 
 const PAGE_SIZE = 12;
 
 const selectClassName =
-  'flex h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
+  'flex h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
 
 export function VeterinariansPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -38,6 +38,8 @@ export function VeterinariansPage() {
     }),
     [name, specialization, regionId, districtId, minExperienceParam],
   );
+
+  const activeFilterCount = Object.values(filters).filter(Boolean).length;
 
   const regionsQuery = useQuery({ queryKey: locationQueryKeys.regions, queryFn: fetchRegions });
   const districtsQuery = useQuery({
@@ -73,36 +75,65 @@ export function VeterinariansPage() {
   const totalPages = veterinariansQuery.data?.totalPages ?? 0;
   const totalElements = veterinariansQuery.data?.totalElements ?? 0;
 
+  const isEmpty =
+    !veterinariansQuery.isLoading &&
+    !veterinariansQuery.isError &&
+    (veterinariansQuery.data?.items.length ?? 0) === 0;
+
   return (
-    <div className="min-h-screen bg-[#F6F8F7]">
-      <section className="border-b border-[#E4EAE6] bg-white">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 py-12 md:grid-cols-2 md:py-16">
-          <div className="animate-fade-up">
-            <p className="mb-3 text-xs font-semibold tracking-[0.2em] text-[#16845B]">
-              VETERINARY PROFESSIONAL NETWORK
-            </p>
-            <h1 className="text-3xl font-bold tracking-tight text-[#172923] md:text-4xl">
-              Veterinariya mutaxassislari
-            </h1>
-            <p className="mt-4 max-w-xl text-base text-[#718078]">
-              Hayvonlar salomatligi uchun ishonchli va malakali veterinariya mutaxassislarini toping.
-            </p>
-          </div>
-          <div className="flex justify-center md:justify-end">
-            <div className="animate-scale-in relative flex h-44 w-44 items-center justify-center rounded-3xl bg-[#EAF5EF]">
-              <Stethoscope className="h-20 w-20 text-[#16845B]" aria-hidden="true" />
+    <div className="min-h-screen bg-background">
+      {/* ---------------- Hero ---------------- */}
+      <section className="border-b border-line bg-white">
+        <div className="mx-auto max-w-7xl px-4 py-12 lg:py-20">
+          <div className="grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-16">
+            <div className="space-y-6">
+              <span className="inline-flex items-center rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-[11px] font-semibold text-primary uppercase tracking-tighter">
+                Ishonchli professional tarmoq
+              </span>
+              <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
+                Veterinariya mutaxassislari
+              </h1>
+              <p className="mt-4 max-w-lg text-lg leading-relaxed text-muted-foreground">
+                Hayvonlaringiz salomatligi uchun malakali veterinariya mutaxassislarini toping.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-4">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-5 w-5 text-primary" aria-hidden="true" />
+                  <span className="text-sm font-medium text-foreground">Tasdiqlangan mutaxassislar</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Clock className="h-5 w-5 text-primary" aria-hidden="true" />
+                  <span className="text-sm font-medium text-foreground">Tez topish</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Stethoscope className="h-5 w-5 text-primary" aria-hidden="true" />
+                  <span className="text-sm font-medium text-foreground">Professional yordam</span>
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-center lg:justify-end">
+              <div className="relative h-[360px] w-full max-w-md rounded-2xl overflow-hidden shadow-[0_24px_60px_-24px_rgba(13,43,29,0.35)]">
+                <img
+                  src="/images/veterinarian.jpg"
+                  alt="Veterinarian with a dog and cat in a clean clinic"
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-white/70 via-white/20 to-transparent" />
+              </div>
             </div>
           </div>
         </div>
       </section>
 
       <main className="mx-auto max-w-7xl px-4 py-8">
-        <section aria-label="Filtrlar" className="mb-8 rounded-2xl border border-[#E4EAE6] bg-white p-5 shadow-sm">
+        {/* ---------------- Filter panel ---------------- */}
+        <section aria-label="Filtrlar" className="mb-8 rounded-2xl border border-line bg-white p-6 shadow-sm">
           <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
             <div className="space-y-1.5 md:col-span-2">
               <Label htmlFor="vet-name">Ism yoki familiya</Label>
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#718078]" aria-hidden="true" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <Input
                   id="vet-name"
                   className="pl-9"
@@ -185,63 +216,93 @@ export function VeterinariansPage() {
               />
             </div>
           </div>
+
+          <div className="mt-5 flex flex-wrap items-center gap-3 pt-4 border-t border-line">
+            {activeFilterCount > 0 && (
+              <Button variant="outline" size="sm" onClick={resetFilters}>
+                Barcha filtrlarni tozalash
+              </Button>
+            )}
+          </div>
         </section>
 
-        <header className="mb-4 flex items-center justify-between">
+        {/* ---------------- Listing header ---------------- */}
+        <header className="mb-6 flex items-center justify-between">
           <div>
-            <h2 className="text-xl font-semibold text-[#172923]">Veterinarlar</h2>
-            <p className="text-sm text-[#718078]">O'zbekiston bo'ylab tasdiqlangan veterinariya mutaxassislari.</p>
+            <h2 className="text-xl font-extrabold tracking-tight text-foreground">Veterinarlar</h2>
+            {totalElements > 0 && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                {totalElements} ta mutaxassis topildi
+              </p>
+            )}
           </div>
-          {!veterinariansQuery.isLoading && !veterinariansQuery.isError && (
-            <span className="rounded-full bg-[#EAF5EF] px-3 py-1 text-sm font-medium text-[#0B3D2E]">
-              {totalElements} ta mutaxassis
+          {!veterinariansQuery.isLoading && !veterinariansQuery.isError && activeFilterCount > 0 && (
+            <span className="inline-flex items-center rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary">
+              {activeFilterCount} faol filtr
             </span>
           )}
         </header>
 
+        {/* ---------------- States ---------------- */}
         {veterinariansQuery.isLoading ? (
-          <CardGridSkeleton />
+          <PageLoader label="Yuklanmoqda…" />
         ) : veterinariansQuery.isError ? (
-          <div role="alert" className="rounded-2xl border border-[#E4EAE6] bg-white py-12 text-center">
-            <p className="text-lg font-semibold text-[#172923]">Ma'lumotlarni yuklab bo'lmadi</p>
-            <p className="mt-2 text-[#718078]">Veterinarlar ro'yxatini olishda xatolik yuz berdi. Qayta urinib ko'ring.</p>
-            <Button variant="outline" className="mt-4" onClick={() => veterinariansQuery.refetch()}>
+          <div role="alert" className="rounded-2xl border border-line bg-white py-16 text-center">
+            <p className="text-lg font-semibold text-foreground">Ma'lumotlarni yuklab bo'lmadi</p>
+            <p className="mt-2 text-muted-foreground">
+              Veterinarlar ro'yxatini olishda xatolik yuz berdi. Qayta urinib ko'ring.
+            </p>
+            <Button variant="outline" className="mt-6" onClick={() => veterinariansQuery.refetch()}>
               Qayta urinish
             </Button>
           </div>
-        ) : (veterinariansQuery.data?.items.length ?? 0) === 0 ? (
-          <div className="rounded-2xl border border-[#E4EAE6] bg-white py-12 text-center">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF5EF]">
-              <Stethoscope className="h-8 w-8 text-[#16845B]" aria-hidden="true" />
+        ) : isEmpty ? (
+          <div className="rounded-2xl border border-line bg-white py-16 text-center">
+            <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-[#edf3ef] text-primary">
+              <Stethoscope className="h-10 w-10" aria-hidden="true" />
             </div>
-            <p className="text-lg font-semibold text-[#172923]">Veterinarlar topilmadi</p>
-            <p className="mt-2 text-[#718078]">Boshqa mutaxassislik yoki hududni tanlang, yoxud qidiruv parametrlarini o'zgartirib ko'ring.</p>
-            <Button variant="outline" className="mt-4" onClick={resetFilters}>
-              Filtrlarni tozalash
-            </Button>
+            <h3 className="text-lg font-semibold text-foreground">Veterinarlar topilmadi</h3>
+            <p className="mt-2 text-muted-foreground">
+              Boshqa mutaxassislik yoki hududni tanlang, yoxud qidiruv parametrlarini o'zgartirib ko'ring.
+            </p>
+            {activeFilterCount > 0 && (
+              <Button variant="outline" className="mt-6" onClick={resetFilters}>
+                Filtrlarni tozalash
+              </Button>
+            )}
           </div>
         ) : (
           <>
-            <div className={cn('grid gap-4 transition-opacity duration-200 sm:grid-cols-2 lg:grid-cols-3', veterinariansQuery.isFetching && 'opacity-70')}>
+            <div
+              className={cn(
+                'grid gap-6 transition-opacity duration-200',
+                veterinariansQuery.isFetching && 'opacity-60',
+                'sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4',
+              )}
+            >
               {veterinariansQuery.data!.items.map((v, index) => (
-                <div
-                  key={v.id}
-                  style={{ animationDelay: `${Math.min(index * 45, 270)}ms` }}
-                  className="animate-stagger-in"
-                >
+                <div key={v.id} className="animate-stagger-in" style={{ animationDelay: `${Math.min(index * 40, 240)}ms` }}>
                   <VeterinarianCard veterinarian={v} />
                 </div>
               ))}
             </div>
 
-            <nav aria-label="Sahifalash" className="mt-6 flex items-center justify-between">
-              <Button variant="outline" disabled={!veterinariansQuery.data?.hasPrevious} onClick={() => setPage(page - 1)}>
+            <nav aria-label="Sahifalash" className="mt-8 flex items-center justify-between">
+              <Button
+                variant="outline"
+                disabled={!veterinariansQuery.data?.hasPrevious}
+                onClick={() => setPage(page - 1)}
+              >
                 Oldingi
               </Button>
-              <span className="text-sm text-[#718078]">
+              <span className="text-sm font-medium text-muted-foreground">
                 {page + 1} / {Math.max(totalPages, 1)}
               </span>
-              <Button variant="outline" disabled={!veterinariansQuery.data?.hasNext} onClick={() => setPage(page + 1)}>
+              <Button
+                variant="outline"
+                disabled={!veterinariansQuery.data?.hasNext}
+                onClick={() => setPage(page + 1)}
+              >
                 Keyingi
               </Button>
             </nav>

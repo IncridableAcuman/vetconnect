@@ -10,7 +10,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -432,22 +432,22 @@ class LivestockApiIntegrationTest extends AbstractPostgresIntegrationTest {
 
         // resubmit is only valid from REJECTED
         assertThat(restTemplate.exchange("/api/v1/my/livestock/" + id + "/resubmit", HttpMethod.POST,
-                new HttpEntity<>(auth(owner.token)), Map.class).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                new HttpEntity<>(auth(owner.token)), Map.class).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
 
         restTemplate.exchange("/api/v1/admin/livestock/" + id + "/approve", HttpMethod.POST,
                 new HttpEntity<>(auth(admin.token)), Map.class);
         // approve is only valid from PENDING
         assertThat(restTemplate.exchange("/api/v1/admin/livestock/" + id + "/approve", HttpMethod.POST,
-                new HttpEntity<>(auth(admin.token)), Map.class).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                new HttpEntity<>(auth(admin.token)), Map.class).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
 
         restTemplate.exchange("/api/v1/admin/livestock/" + id + "/reject", HttpMethod.POST,
                 new HttpEntity<>(Map.of("reason", "not acceptable"), auth(admin.token)), Map.class);
         // reject is not valid from REJECTED; approve is not valid from REJECTED either
         assertThat(restTemplate.exchange("/api/v1/admin/livestock/" + id + "/reject", HttpMethod.POST,
                 new HttpEntity<>(Map.of("reason", "still not acceptable"), auth(admin.token)), Map.class).getStatusCode())
-                .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                .isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(restTemplate.exchange("/api/v1/admin/livestock/" + id + "/approve", HttpMethod.POST,
-                new HttpEntity<>(auth(admin.token)), Map.class).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                new HttpEntity<>(auth(admin.token)), Map.class).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
     }
 
     @Test
@@ -548,14 +548,14 @@ class LivestockApiIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(ordered).extracting(p -> p.get("id")).containsExactly(third, first, second);
 
         // duplicate / missing / foreign / null ids rejected
-        assertReorderRejected(id, owner, List.of(first, first), HttpStatus.UNPROCESSABLE_ENTITY);
-        assertReorderRejected(id, owner, List.of(first), HttpStatus.UNPROCESSABLE_ENTITY);
-        assertReorderRejected(id, owner, List.of(first, second, foreignPhoto), HttpStatus.UNPROCESSABLE_ENTITY);
+        assertReorderRejected(id, owner, List.of(first, first), HttpStatus.UNPROCESSABLE_CONTENT);
+        assertReorderRejected(id, owner, List.of(first), HttpStatus.UNPROCESSABLE_CONTENT);
+        assertReorderRejected(id, owner, List.of(first, second, foreignPhoto), HttpStatus.UNPROCESSABLE_CONTENT);
         Map<String, Object> nullIds = new HashMap<>();
         nullIds.put("orderedPhotoIds", java.util.Arrays.asList(first, second, null));
         assertThat(restTemplate.exchange("/api/v1/my/livestock/" + id + "/photos/reorder",
                 HttpMethod.PUT, new HttpEntity<>(nullIds, auth(owner.token)), Map.class).getStatusCode())
-                .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                .isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
 
         // primary selection clears the previous primary
         ResponseEntity<Map> primary = restTemplate.exchange(

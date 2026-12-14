@@ -23,7 +23,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -68,7 +68,7 @@ class PhotoStorageSecurityE2ETest extends AbstractPostgresIntegrationTest {
         ResponseEntity<Map> response = upload(
                 owner.accessToken(), listingId, namedResource(new byte[0], "empty.png"), null);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(codeOf(response)).isEqualTo("INVALID_PHOTO");
         assertThat(photoCount(listingId)).isZero();
     }
