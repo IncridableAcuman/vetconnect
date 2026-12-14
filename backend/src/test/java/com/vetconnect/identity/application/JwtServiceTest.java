@@ -50,7 +50,8 @@ class JwtServiceTest {
                 new AppProperties.Cors(List.of("https://vetconnect.uz")),
                 new AppProperties.Security(
                         new AppProperties.Security.Jwt(
-                                "vetconnect-test", secret, Duration.ofMinutes(15), Duration.ofDays(7)),
+                                "vetconnect-test", secret, Duration.ofMinutes(15), Duration.ofDays(7),
+                                null),
                         new AppProperties.Security.RefreshCookie(
                                 "vetconnect_refresh", "/api/v1/auth", true, "Lax"),
                         null));

@@ -2,7 +2,6 @@ package com.vetconnect.identity.infrastructure.persistence;
 
 import com.vetconnect.identity.domain.RefreshToken;
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,6 +14,9 @@ import org.springframework.data.repository.query.Param;
 public interface SpringDataRefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
 
     Optional<RefreshToken> findByTokenHash(String tokenHash);
+
+    @Query("select token.userId from RefreshToken token where token.tokenHash = :tokenHash")
+    Optional<UUID> findUserIdByTokenHash(@Param("tokenHash") String tokenHash);
 
     /**
      * Acquires a row-level write lock so concurrent rotations of the same token
@@ -41,13 +43,17 @@ public interface SpringDataRefreshTokenRepository extends JpaRepository<RefreshT
             """)
     int revokeAllForUser(@Param("userId") UUID userId, @Param("now") Instant now);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-            select token.id from RefreshToken token
-            where token.familyId = :familyId
-            order by token.id
-            """)
-    List<UUID> lockFamilyRows(@Param("familyId") UUID familyId);
+    /**
+     * Transaction-scoped PostgreSQL advisory lock keyed by user id. The
+     * surrounding SELECT keeps the query portable to Spring Data while the
+     * function call is what actually takes the lock.
+     */
+    @Query(value = """
+            SELECT 1 FROM (
+                SELECT pg_advisory_xact_lock(hashtextextended(CAST(:userId AS text), 0))
+            ) locked
+            """, nativeQuery = true)
+    int lockUser(@Param("userId") UUID userId);
 
     /**
      * Batched delete of tokens in dead families only (absolute family expiry
@@ -61,6 +67,7 @@ public interface SpringDataRefreshTokenRepository extends JpaRepository<RefreshT
                 WHERE family_expires_at < :familyExpiredBefore
                 ORDER BY family_expires_at
                 LIMIT :limit
+                FOR UPDATE SKIP LOCKED
             )
             """, nativeQuery = true)
     int deleteExpiredFamilies(

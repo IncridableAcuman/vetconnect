@@ -16,8 +16,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Executes Liquibase `008` up, then rolls back exactly one changeSet, then
- * re-applies it on a disposable PostgreSQL 16 container (never the shared test DB).
+ * Executes the full changelog, then rolls back the two newest changeSets
+ * (009 and 008), then re-applies them on a disposable PostgreSQL 16 container
+ * (never the shared test DB).
  */
 @Testcontainers
 class ModerationMigrationRollbackTest {
@@ -41,9 +42,12 @@ class ModerationMigrationRollbackTest {
             assertThat(tableExists(connection, "moderation_actions")).isTrue();
             assertThat(tableExists(connection, "users")).isTrue();
 
-            liquibase.rollback(1, (String) null);
+            liquibase.rollback(2, (String) null);
             assertThat(tableExists(connection, "moderation_actions")).isFalse();
             assertThat(functionExists(connection, "prevent_moderation_action_mutation")).isFalse();
+            // 009 rolls back cleanly too (no leftover column or throttle table).
+            assertThat(tableExists(connection, "login_throttles")).isFalse();
+            assertThat(columnExists(connection, "refresh_tokens", "family_expires_at")).isFalse();
             // Earlier migrations are untouched by the rollback.
             assertThat(tableExists(connection, "livestock_listings")).isTrue();
             assertThat(tableExists(connection, "users")).isTrue();
@@ -51,6 +55,8 @@ class ModerationMigrationRollbackTest {
             liquibase.update(new Contexts());
             assertThat(tableExists(connection, "moderation_actions")).isTrue();
             assertThat(functionExists(connection, "prevent_moderation_action_mutation")).isTrue();
+            assertThat(tableExists(connection, "login_throttles")).isTrue();
+            assertThat(columnExists(connection, "refresh_tokens", "family_expires_at")).isTrue();
         }
     }
 
@@ -60,6 +66,20 @@ class ModerationMigrationRollbackTest {
             try (var result = statement.executeQuery()) {
                 result.next();
                 return result.getString(1) != null;
+            }
+        }
+    }
+
+    private static boolean columnExists(Connection connection, String table, String column)
+            throws Exception {
+        try (var statement = connection.prepareStatement(
+                "SELECT count(*) FROM information_schema.columns "
+                        + "WHERE table_schema = 'public' AND table_name = ? AND column_name = ?")) {
+            statement.setString(1, table);
+            statement.setString(2, column);
+            try (var result = statement.executeQuery()) {
+                result.next();
+                return result.getInt(1) > 0;
             }
         }
     }

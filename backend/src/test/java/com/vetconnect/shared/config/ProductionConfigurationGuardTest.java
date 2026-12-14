@@ -15,7 +15,7 @@ class ProductionConfigurationGuardTest {
                 new AppProperties.Cors(origins),
                 new AppProperties.Security(
                         new AppProperties.Security.Jwt("vetconnect", "x".repeat(32),
-                                Duration.ofMinutes(15), Duration.ofDays(7)),
+                                Duration.ofMinutes(15), Duration.ofDays(7), Duration.ofDays(30)),
                         new AppProperties.Security.RefreshCookie(
                                 "vetconnect_refresh", "/api/v1/auth", secure, sameSite),
                         null));

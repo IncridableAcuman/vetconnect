@@ -19,7 +19,7 @@ class RateLimitFilterTest {
 
     private static RateLimitFilter filter(boolean trustedProxy) {
         RateLimitProperties properties = new RateLimitProperties(
-                true, trustedProxy, ONE, ONE, ONE, ONE);
+                true, trustedProxy, ONE, ONE, ONE, ONE, null);
         return new RateLimitFilter(
                 properties,
                 new InMemoryRateLimiter(),

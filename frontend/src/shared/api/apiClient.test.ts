@@ -12,10 +12,14 @@ import {
   setAccessToken,
 } from './apiClient';
 
-function jsonResponse(body: unknown, status: number): Response {
+function jsonResponse(
+  body: unknown,
+  status: number,
+  extraHeaders: Record<string, string> = {},
+): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...extraHeaders },
   });
 }
 
@@ -153,4 +157,32 @@ describe('apiClient auth, CSRF, and 401 refresh contract', () => {
     expect(getAccessToken()).toBeNull();
     expect(listener).toHaveBeenCalledWith(null);
   });
+
+  it.each([403, 429])(
+    'refresh %s fails closed: one refresh attempt, no retry loop, session cleared',
+    async (refreshStatus) => {
+      setAccessToken('expired-jwt');
+      const listener = vi.fn();
+      onSessionChange(listener);
+      const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).endsWith('/auth/refresh')) {
+          return jsonResponse(
+            { success: false, error: { code: 'REFRESH_REJECTED', message: 'Rejected', details: [] } },
+            refreshStatus,
+            refreshStatus === 429 ? { 'Retry-After': '5' } : {},
+          );
+        }
+        return jsonResponse(
+          { success: false, error: { code: 'UNAUTHORIZED', message: 'Expired', details: [] } },
+          401,
+        );
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      await expect(apiGet('/users/me')).rejects.toMatchObject({ status: 401, code: 'UNAUTHORIZED' });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(getAccessToken()).toBeNull();
+      expect(listener).toHaveBeenCalledWith(null);
+    },
+  );
 });

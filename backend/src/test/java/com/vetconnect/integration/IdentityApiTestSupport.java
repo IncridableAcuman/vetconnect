@@ -125,6 +125,18 @@ final class IdentityApiTestSupport {
         );
     }
 
+    static ResponseEntity<Map> logout(TestRestTemplate restTemplate, String refreshCookie) {
+        HttpHeaders headers = refreshCookie == null
+                ? csrfOnlyHeaders()
+                : refreshRequestHeaders(refreshCookie);
+        return restTemplate.exchange(
+                "/api/v1/auth/logout",
+                HttpMethod.POST,
+                new HttpEntity<>(headers),
+                Map.class
+        );
+    }
+
     @SuppressWarnings("unchecked")
     static Map<String, Object> data(ResponseEntity<Map> response) {
         return (Map<String, Object>) response.getBody().get("data");

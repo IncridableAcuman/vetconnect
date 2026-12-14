@@ -71,3 +71,19 @@ databaseChangeLog:
                   defaultValueComputed: CURRENT_TIMESTAMP
                   constraints:
                     nullable: false
+      # Explicit rollback because the data-backfill <sql> change has no
+      # automatic inverse. The column is dropped last, so the backfill itself
+      # needs no undo. Keep this in sync with the forward changes above.
+      rollback:
+        - dropTable:
+            tableName: login_throttles
+        - dropIndex:
+            indexName: idx_refresh_tokens_family_expires_at
+            tableName: refresh_tokens
+        - dropNotNullConstraint:
+            tableName: refresh_tokens
+            columnName: family_expires_at
+            columnDataType: timestamptz
+        - dropColumn:
+            tableName: refresh_tokens
+            columnName: family_expires_at

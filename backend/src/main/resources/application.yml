@@ -77,12 +77,31 @@ vetconnect:
     public-search:
       requests: ${RATE_LIMIT_PUBLIC_SEARCH_REQUESTS:120}
       window: ${RATE_LIMIT_PUBLIC_SEARCH_WINDOW:PT1M}
+    # Account-level brute-force protection layered on top of the per-IP
+    # policies above. Locks escalate and are capped; they are never permanent.
+    account-login:
+      max-failures: ${LOGIN_THROTTLE_MAX_FAILURES:5}
+      window: ${LOGIN_THROTTLE_WINDOW:PT15M}
+      escalation-window: ${LOGIN_THROTTLE_ESCALATION_WINDOW:PT24H}
+      first-lock-duration: ${LOGIN_THROTTLE_FIRST_LOCK:PT5M}
+      second-lock-duration: ${LOGIN_THROTTLE_SECOND_LOCK:PT15M}
+      subsequent-lock-duration: ${LOGIN_THROTTLE_SUBSEQUENT_LOCK:PT1H}
   security:
     jwt:
       issuer: ${JWT_ISSUER:vetconnect}
       secret: ${JWT_SIGNING_SECRET:}
       access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT15M}
       refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:P7D}
+      # Hard cap for one login family, no matter how often it rotates.
+      absolute-refresh-ttl: ${JWT_ABSOLUTE_REFRESH_TTL:P30D}
+    # Batched deletion of tokens from dead families. Disabled by default;
+    # operators enable it only after reviewing the batch/concurrency proof.
+    refresh-cleanup:
+      enabled: ${REFRESH_CLEANUP_ENABLED:false}
+      retention-grace: ${REFRESH_CLEANUP_RETENTION_GRACE:P7D}
+      batch-size: ${REFRESH_CLEANUP_BATCH_SIZE:500}
+      interval: ${REFRESH_CLEANUP_INTERVAL:PT24H}
+      initial-delay: ${REFRESH_CLEANUP_INITIAL_DELAY:PT10M}
     refresh-cookie:
       name: ${REFRESH_COOKIE_NAME:vetconnect_refresh}
       path: ${REFRESH_COOKIE_PATH:/api/v1/auth}

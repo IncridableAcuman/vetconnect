@@ -36,7 +36,8 @@ public final class IdentityTestFixtures {
                                 "vetconnect-test",
                                 TEST_JWT_SECRET,
                                 Duration.ofMinutes(15),
-                                Duration.ofDays(7)
+                                Duration.ofDays(7),
+                                Duration.ofDays(30)
                         ),
                         new AppProperties.Security.RefreshCookie(
                                 "vetconnect_refresh",

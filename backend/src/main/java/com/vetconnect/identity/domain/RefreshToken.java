@@ -85,6 +85,20 @@ public class RefreshToken {
                 UUID.randomUUID(), userId, tokenHash, familyId, expiresAt, familyExpiresAt, createdAt);
     }
 
+    /**
+     * Convenience for callers that have no separate absolute family deadline
+     * (unit fixtures): the family expires with the token itself.
+     */
+    public static RefreshToken issue(
+            UUID userId,
+            String tokenHash,
+            UUID familyId,
+            Instant expiresAt,
+            Instant createdAt
+    ) {
+        return issue(userId, tokenHash, familyId, expiresAt, expiresAt, createdAt);
+    }
+
     public boolean isRevoked() {
         return revokedAt != null;
     }

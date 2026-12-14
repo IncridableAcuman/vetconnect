@@ -136,11 +136,18 @@ public class AuthService {
             throw IdentityErrors.invalidRefreshToken();
         }
 
+        String tokenHash = RefreshTokenGenerator.hash(rawRefreshToken);
+        // Lock order is identical in every token operation: user advisory lock,
+        // then row locks. The owner is read as a scalar projection so the
+        // subsequent locking query is not served from a stale persistence context.
+        UUID userId = refreshTokenRepository.findUserIdByTokenHash(tokenHash)
+                .orElseThrow(IdentityErrors::invalidRefreshToken);
+        refreshTokenRepository.lockUser(userId);
+
         // Row-level lock: concurrent rotations of the same token serialize here.
         // The second transaction sees the committed revokedAt and is handled as
         // reuse instead of minting a second valid descendant.
-        RefreshToken current = refreshTokenRepository
-                .findByTokenHashForUpdate(RefreshTokenGenerator.hash(rawRefreshToken))
+        RefreshToken current = refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
                 .orElseThrow(IdentityErrors::invalidRefreshToken);
 
         Instant now = Instant.now();
@@ -150,18 +157,18 @@ public class AuthService {
             throw IdentityErrors.refreshTokenReuseDetected();
         }
 
+        if (current.isExpired(now)) {
+            current.revoke(now, null);
+            refreshTokenRepository.save(current);
+            throw IdentityErrors.invalidRefreshToken();
+        }
+
         // Absolute session lifetime: rotation inherits the family's expiry and
         // never extends it, so a session dies at familyExpiresAt no matter how
         // often it rotates. The whole family is revoked (all descendants share
         // the same absolute expiry).
         if (current.isFamilyExpired(now)) {
             refreshTokenRepository.revokeFamily(current.getFamilyId(), now);
-            throw IdentityErrors.invalidRefreshToken();
-        }
-
-        if (current.isExpired(now)) {
-            current.revoke(now, null);
-            refreshTokenRepository.save(current);
             throw IdentityErrors.invalidRefreshToken();
         }
 
@@ -201,14 +208,13 @@ public class AuthService {
     }
 
     /**
-     * Revokes the presented token's entire family. Locking mirrors {@link #refresh}:
-     * the presented row is locked first (serializing against a concurrent
-     * rotation of the same token), then every family row is locked in id order
-     * before the bulk revoke, so logout/refresh races always serialize to a
-     * consistent committed state and no descendant can survive or resurrect.
-     * Idempotent: unknown, blank or already-revoked tokens are a no-op, and
-     * other families of the same user are untouched. The endpoint contract
-     * (always 204) is unchanged.
+     * Revokes the presented token's entire family. It takes the same per-user
+     * advisory lock as {@link #refresh} before touching rows, so logout and
+     * rotation serialize to a consistent committed state: a descendant can
+     * neither survive nor be resurrected, and two concurrent logouts cannot
+     * deadlock. Idempotent: unknown, blank or already-revoked tokens are a
+     * no-op, and other families of the same user are untouched. The endpoint
+     * contract (always 204) is unchanged.
      */
     @Transactional
     public void logout(String rawRefreshToken) {
@@ -216,9 +222,9 @@ public class AuthService {
             return;
         }
         refreshTokenRepository
-                .findByTokenHashForUpdate(RefreshTokenGenerator.hash(rawRefreshToken))
+                .findByTokenHash(RefreshTokenGenerator.hash(rawRefreshToken))
                 .ifPresent(token -> {
-                    refreshTokenRepository.lockFamilyRows(token.getFamilyId());
+                    refreshTokenRepository.lockUser(token.getUserId());
                     refreshTokenRepository.revokeFamily(token.getFamilyId(), Instant.now());
                 });
     }
@@ -226,11 +232,19 @@ public class AuthService {
     private AuthSession issueSession(User user) {
         Instant now = Instant.now();
         String rawRefreshToken = RefreshTokenGenerator.generateRawToken();
+        // A family is born with an absolute deadline. The sliding expiry of the
+        // first token is capped by it, and every rotation inherits it unchanged.
+        Instant familyExpiresAt = now.plus(jwtService.absoluteRefreshTtl());
+        Instant expiresAt = now.plus(jwtService.refreshTokenTtl());
+        if (expiresAt.isAfter(familyExpiresAt)) {
+            expiresAt = familyExpiresAt;
+        }
         RefreshToken refreshToken = RefreshToken.issue(
                 user.getId(),
                 RefreshTokenGenerator.hash(rawRefreshToken),
                 UUID.randomUUID(),
-                now.plus(jwtService.refreshTokenTtl()),
+                expiresAt,
+                familyExpiresAt,
                 now
         );
         refreshTokenRepository.save(refreshToken);

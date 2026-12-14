@@ -27,6 +27,11 @@ class RefreshTokenRepositoryAdapter implements RefreshTokenRepository {
     }
 
     @Override
+    public Optional<UUID> findUserIdByTokenHash(String tokenHash) {
+        return repository.findUserIdByTokenHash(tokenHash);
+    }
+
+    @Override
     public Optional<RefreshToken> findByTokenHashForUpdate(String tokenHash) {
         return repository.findByTokenHashForUpdate(tokenHash);
     }
@@ -42,8 +47,8 @@ class RefreshTokenRepositoryAdapter implements RefreshTokenRepository {
     }
 
     @Override
-    public void lockFamilyRows(UUID familyId) {
-        repository.lockFamilyRows(familyId);
+    public void lockUser(UUID userId) {
+        repository.lockUser(userId);
     }
 
     @Override

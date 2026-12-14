@@ -48,6 +48,9 @@ class AuthServiceTest {
     @Mock
     private RefreshTokenRepository refreshTokenRepository;
 
+    @Mock
+    private LoginThrottlingService loginThrottlingService;
+
     private PasswordEncoder passwordEncoder;
     private JwtService jwtService;
     private AuthService authService;
@@ -61,7 +64,8 @@ class AuthServiceTest {
                 roleRepository,
                 refreshTokenRepository,
                 passwordEncoder,
-                jwtService
+                jwtService,
+                loginThrottlingService
         );
         lenient().when(refreshTokenRepository.save(any(RefreshToken.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -195,6 +199,8 @@ class AuthServiceTest {
                 Instant.now().plusSeconds(3600),
                 Instant.now()
         );
+        when(refreshTokenRepository.findUserIdByTokenHash(
+                RefreshTokenGenerator.hash(rawRefreshToken))).thenReturn(Optional.of(current.getUserId()));
         when(refreshTokenRepository.findByTokenHashForUpdate(
                 RefreshTokenGenerator.hash(rawRefreshToken))).thenReturn(Optional.of(current));
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
@@ -233,6 +239,8 @@ class AuthServiceTest {
         );
         revoked.revoke(Instant.now().minusSeconds(5), UUID.randomUUID());
 
+        when(refreshTokenRepository.findUserIdByTokenHash(
+                RefreshTokenGenerator.hash(rawRefreshToken))).thenReturn(Optional.of(revoked.getUserId()));
         when(refreshTokenRepository.findByTokenHashForUpdate(
                 RefreshTokenGenerator.hash(rawRefreshToken))).thenReturn(Optional.of(revoked));
 
@@ -254,6 +262,8 @@ class AuthServiceTest {
                 Instant.now().minusSeconds(60),
                 Instant.now().minusSeconds(120)
         );
+        when(refreshTokenRepository.findUserIdByTokenHash(
+                RefreshTokenGenerator.hash(rawRefreshToken))).thenReturn(Optional.of(expired.getUserId()));
         when(refreshTokenRepository.findByTokenHashForUpdate(
                 RefreshTokenGenerator.hash(rawRefreshToken))).thenReturn(Optional.of(expired));
 
@@ -277,6 +287,8 @@ class AuthServiceTest {
                 Instant.now().plusSeconds(3600),
                 Instant.now()
         );
+        when(refreshTokenRepository.findUserIdByTokenHash(
+                RefreshTokenGenerator.hash(rawRefreshToken))).thenReturn(Optional.of(token.getUserId()));
         when(refreshTokenRepository.findByTokenHashForUpdate(
                 RefreshTokenGenerator.hash(rawRefreshToken))).thenReturn(Optional.of(token));
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
@@ -290,7 +302,7 @@ class AuthServiceTest {
     }
 
     @Test
-    void logoutRevokesPresentedToken() {
+    void logoutRevokesTheWholePresentedFamily() {
         String rawRefreshToken = "logout-refresh-token";
         RefreshToken token = RefreshToken.issue(
                 UUID.randomUUID(),
@@ -304,8 +316,8 @@ class AuthServiceTest {
 
         authService.logout(rawRefreshToken);
 
-        assertThat(token.isRevoked()).isTrue();
-        verify(refreshTokenRepository).save(token);
+        verify(refreshTokenRepository).lockUser(token.getUserId());
+        verify(refreshTokenRepository).revokeFamily(eq(token.getFamilyId()), any(Instant.class));
     }
 
     @Test
