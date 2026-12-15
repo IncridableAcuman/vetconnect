@@ -59,7 +59,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiErrorResponse> handleUploadTooLarge(MaxUploadSizeExceededException ex) {
-        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(
                 ApiErrorResponse.of("PAYLOAD_TOO_LARGE", "Uploaded file exceeds the maximum allowed size", List.of())
         );
     }

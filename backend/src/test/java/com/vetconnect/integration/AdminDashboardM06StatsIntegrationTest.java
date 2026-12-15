@@ -8,7 +8,6 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -31,7 +30,7 @@ class AdminDashboardM06StatsIntegrationTest extends AbstractPostgresIntegrationT
     private static final String DASHBOARD_PATH = "/api/v1/admin/dashboard";
 
     @Autowired
-    private TestRestTemplate restTemplate;
+    private ApiTestClient restTemplate;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;

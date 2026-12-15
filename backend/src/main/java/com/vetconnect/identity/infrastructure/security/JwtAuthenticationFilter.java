@@ -1,6 +1,6 @@
 package com.vetconnect.identity.infrastructure.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.vetconnect.identity.api.IdentityQueryPort;
 import com.vetconnect.identity.api.IdentityUserSummary;
 import com.vetconnect.identity.application.JwtService;
@@ -38,12 +38,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter
 
     private final JwtService jwtService;
     private final IdentityQueryPort identityQueryPort;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
     public JwtAuthenticationFilter(
             JwtService jwtService,
             IdentityQueryPort identityQueryPort,
-            ObjectMapper objectMapper
+            JsonMapper objectMapper
     ) {
         this.jwtService = jwtService;
         this.identityQueryPort = identityQueryPort;

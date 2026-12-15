@@ -27,7 +27,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,7 +42,7 @@ class AuthHardeningIntegrationTest extends AbstractPostgresIntegrationTest {
     private static final Pattern MAX_AGE_PATTERN = Pattern.compile("Max-Age=(\\d+)");
 
     @Autowired
-    private TestRestTemplate restTemplate;
+    private ApiTestClient restTemplate;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;

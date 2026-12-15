@@ -11,9 +11,9 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -33,7 +33,8 @@ import org.springframework.test.context.DynamicPropertySource;
  * over local test HTTP; actual TLS termination is performed by Nginx in production.</p>
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
+@Import(ApiTestClientConfig.class)
 @ActiveProfiles("prod")
 class ProdProfileCookieSecurityE2ETest {
 
@@ -52,7 +53,7 @@ class ProdProfileCookieSecurityE2ETest {
     }
 
     @Autowired
-    private TestRestTemplate restTemplate;
+    private ApiTestClient restTemplate;
 
     @Test
     void prodProfileEmitsSecureHttpOnlySameSiteLaxCookiesAndEnforcesProdCorsOrigin() {

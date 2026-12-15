@@ -10,7 +10,6 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -28,7 +27,7 @@ class VeterinaryApiIntegrationTest extends AbstractPostgresIntegrationTest {
     private static final String PASSWORD = "Password123";
 
     @Autowired
-    private TestRestTemplate restTemplate;
+    private ApiTestClient restTemplate;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;

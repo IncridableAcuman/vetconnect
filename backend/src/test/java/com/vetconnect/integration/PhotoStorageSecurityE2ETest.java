@@ -23,7 +23,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -55,7 +54,7 @@ class PhotoStorageSecurityE2ETest extends AbstractPostgresIntegrationTest {
     private static final byte[] PNG_SIGNATURE = new byte[]{
             (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3};
 
-    @Autowired private TestRestTemplate restTemplate;
+    @Autowired private ApiTestClient restTemplate;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private Environment environment;
     @MockitoSpyBean private LivestockPhotoRepository photoRepository;

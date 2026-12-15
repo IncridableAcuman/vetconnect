@@ -19,7 +19,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -35,7 +34,7 @@ class C53AccountLoginThrottlingIntegrationTest extends AbstractPostgresIntegrati
     private static final int MAX_FAILURES = 5;
 
     @Autowired
-    private TestRestTemplate restTemplate;
+    private ApiTestClient restTemplate;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;

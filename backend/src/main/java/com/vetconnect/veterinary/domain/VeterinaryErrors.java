@@ -28,7 +28,7 @@ public final class VeterinaryErrors {
     public static BusinessException invalidStateTransition(String message) {
         return new BusinessException(
                 "INVALID_STATE_TRANSITION",
-                HttpStatus.UNPROCESSABLE_ENTITY,
+                HttpStatus.UNPROCESSABLE_CONTENT,
                 message
         );
     }

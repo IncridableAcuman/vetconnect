@@ -1,6 +1,6 @@
 package com.vetconnect.shared.ratelimit;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.vetconnect.shared.api.ApiErrorResponse;
 import com.vetconnect.shared.config.AppProperties;
 import com.vetconnect.shared.config.CorrelationIdContext;
@@ -39,13 +39,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private final RateLimitProperties properties;
     private final InMemoryRateLimiter limiter;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
     private final AppProperties appProperties;
 
     public RateLimitFilter(
             RateLimitProperties properties,
             InMemoryRateLimiter limiter,
-            ObjectMapper objectMapper,
+            JsonMapper objectMapper,
             AppProperties appProperties
     ) {
         this.properties = properties;

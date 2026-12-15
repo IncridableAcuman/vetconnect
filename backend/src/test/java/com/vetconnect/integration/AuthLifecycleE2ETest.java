@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -44,7 +43,7 @@ class AuthLifecycleE2ETest extends AbstractPostgresIntegrationTest {
     private static final String PASSWORD = "Password123";
 
     @Autowired
-    private TestRestTemplate restTemplate;
+    private ApiTestClient restTemplate;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -237,6 +236,37 @@ class AuthLifecycleE2ETest extends AbstractPostgresIntegrationTest {
                 .encodeToString("{\"alg\":\"none\"}".getBytes(StandardCharsets.UTF_8));
         String algNoneToken = algNoneHeader + "." + parts[1] + ".";
         assertErrorEnvelope(getMe(algNoneToken), HttpStatus.UNAUTHORIZED, "UNAUTHORIZED");
+    }
+
+    @Test
+    void unsupportedAlgorithmAndMalformedTokenFormatsAreRejectedWithoutInternalDetail() {
+        ResponseEntity<Map> registered = register(
+                restTemplate, randomPhone(), PASSWORD, "Jwt", "Algorithm", null);
+        String validToken = accessToken(registered);
+        String[] parts = validToken.split("\\.");
+
+        // Asymmetric header on an HMAC token: the server only accepts its own HMAC algorithm.
+        String rs256Header = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("{\"alg\":\"RS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
+        ResponseEntity<Map> rs256 = getMe(rs256Header + "." + parts[1] + "." + parts[2]);
+        assertErrorEnvelope(rs256, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED");
+
+        // Algorithm confusion: HS512 header with an HS256 signature must not verify.
+        String hs512Header = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("{\"alg\":\"HS512\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
+        ResponseEntity<Map> hs512 = getMe(hs512Header + "." + parts[1] + "." + parts[2]);
+        assertErrorEnvelope(hs512, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED");
+
+        // Malformed token formats must fail closed with the same generic envelope.
+        for (String malformed : List.of("not-a-jwt", "a.b", "a.b.c", "...", "")) {
+            ResponseEntity<Map> response = getMe(malformed);
+            assertErrorEnvelope(response, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED");
+            assertThat(response.getBody().toString())
+                    .as("No internal parser detail may leak for %s", malformed)
+                    .doesNotContain("io.jsonwebtoken")
+                    .doesNotContain("Exception")
+                    .doesNotContain("at com.vetconnect");
+        }
     }
 
     @Test

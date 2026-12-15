@@ -6,7 +6,6 @@ import com.vetconnect.shared.config.CorrelationIdContext;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -16,7 +15,7 @@ import org.springframework.http.ResponseEntity;
 class ApplicationContextIntegrationTest extends AbstractPostgresIntegrationTest {
 
     @Autowired
-    private TestRestTemplate restTemplate;
+    private ApiTestClient restTemplate;
 
     @Test
     void healthEndpointReturnsEnvelopeAndPropagatesCorrelationId() {

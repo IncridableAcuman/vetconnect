@@ -42,21 +42,18 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-liquibase'
-    // Stop-gap Jackson 2 support: the application's filters inject a Jackson 2
-    // ObjectMapper while Boot 4 auto-configures Jackson 3 by default. jjwt-jackson
-    // also requires Jackson 2. Migrating these writers to Jackson 3 is a later
-    // checkpoint; see PHASE_C5_5 §5.1.
-    implementation 'org.springframework.boot:spring-boot-jackson2'
     implementation "io.jsonwebtoken:jjwt-api:${jjwtVersion}"
 
     runtimeOnly 'org.postgresql:postgresql'
     runtimeOnly "io.jsonwebtoken:jjwt-impl:${jjwtVersion}"
+    // jjwt-jackson still uses Jackson 2 at runtime. It is the only remaining
+    // Jackson 2 consumer; application code uses Boot 4's Jackson 3 stack.
     runtimeOnly "io.jsonwebtoken:jjwt-jackson:${jjwtVersion}"
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
     testImplementation 'org.springframework.boot:spring-boot-testcontainers'
-    // TestRestTemplate moved to org.springframework.boot.resttestclient in Boot 4.
+    // RestTestClient and @AutoConfigureRestTestClient live in Boot's resttestclient module.
     testImplementation 'org.springframework.boot:spring-boot-resttestclient'
     testImplementation 'org.springframework.boot:spring-boot-restclient'
     // Testcontainers 2.0 renamed the modules; the Boot 4 BOM manages these.

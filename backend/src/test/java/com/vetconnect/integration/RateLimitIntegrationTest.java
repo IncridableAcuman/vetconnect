@@ -8,7 +8,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.TestPropertySource;
@@ -26,7 +25,7 @@ import org.springframework.test.context.TestPropertySource;
 class RateLimitIntegrationTest extends AbstractPostgresIntegrationTest {
 
     @Autowired
-    private TestRestTemplate restTemplate;
+    private ApiTestClient restTemplate;
 
     @Test
     void loginIsThrottledAfterConfiguredLimit() {
@@ -37,7 +36,11 @@ class RateLimitIntegrationTest extends AbstractPostgresIntegrationTest {
         ResponseEntity<Map> third = login(restTemplate, phone, "WrongPassword1");
 
         assertThat(first.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        // One request consumes exactly one token: the limiter must not run twice
+        // per request (the filter is also a servlet-registered bean).
+        assertThat(first.getHeaders().getFirst("X-RateLimit-Remaining")).isEqualTo("1");
         assertThat(second.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(second.getHeaders().getFirst("X-RateLimit-Remaining")).isEqualTo("0");
 
         assertThat(third.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
         assertThat(third.getHeaders().getFirst("Retry-After")).isNotBlank();

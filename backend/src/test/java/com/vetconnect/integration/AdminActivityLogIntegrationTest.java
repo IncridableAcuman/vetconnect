@@ -16,7 +16,6 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -33,7 +32,7 @@ class AdminActivityLogIntegrationTest extends AbstractPostgresIntegrationTest {
     private static final String BASE = "/api/v1/admin/activity-log";
     private static final String ADMIN_PASSWORD = "AdminPassword1";
 
-    @Autowired private TestRestTemplate restTemplate;
+    @Autowired private ApiTestClient restTemplate;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private PasswordEncoder passwordEncoder;
 

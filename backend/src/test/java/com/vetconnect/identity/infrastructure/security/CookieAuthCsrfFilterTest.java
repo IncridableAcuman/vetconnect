@@ -2,7 +2,7 @@ package com.vetconnect.identity.infrastructure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.vetconnect.shared.config.AppProperties;
 import com.vetconnect.shared.security.SecurityHeaders;
 import java.util.List;
@@ -22,7 +22,7 @@ class CookieAuthCsrfFilterTest {
 
     private final CookieAuthCsrfFilter filter = new CookieAuthCsrfFilter(
             new AppProperties(new AppProperties.Cors(List.of(ALLOWED_ORIGIN)), null),
-            new ObjectMapper().findAndRegisterModules());
+            JsonMapper.builder().findAndAddModules().build());
 
     private Result invoke(MockHttpServletRequest request) throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();

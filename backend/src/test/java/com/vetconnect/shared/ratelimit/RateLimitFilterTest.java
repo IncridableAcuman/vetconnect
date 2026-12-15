@@ -2,7 +2,7 @@ package com.vetconnect.shared.ratelimit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.vetconnect.shared.config.AppProperties;
 import java.time.Duration;
 import java.util.List;
@@ -23,7 +23,7 @@ class RateLimitFilterTest {
         return new RateLimitFilter(
                 properties,
                 new InMemoryRateLimiter(),
-                new ObjectMapper().findAndRegisterModules(),
+                JsonMapper.builder().findAndAddModules().build(),
                 new AppProperties(new AppProperties.Cors(List.of("http://localhost:5173")), null));
     }
 

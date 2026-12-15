@@ -22,7 +22,6 @@ import java.util.UUID;
 import javax.crypto.SecretKey;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -43,7 +42,7 @@ class AuthTokenSecurityE2ETest extends AbstractPostgresIntegrationTest {
 
     private static final String PASSWORD = "Password123";
 
-    @Autowired private TestRestTemplate restTemplate;
+    @Autowired private ApiTestClient restTemplate;
     @Autowired private Environment environment;
 
     @Test

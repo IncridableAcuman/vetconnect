@@ -20,7 +20,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -41,7 +40,7 @@ class AdminUserModerationIntegrationTest extends AbstractPostgresIntegrationTest
 
     private static final String PASSWORD = "Password123";
 
-    @Autowired private TestRestTemplate restTemplate;
+    @Autowired private ApiTestClient restTemplate;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private PlatformTransactionManager transactionManager;
     @MockitoSpyBean private RefreshTokenRepository refreshTokenRepository;
@@ -428,7 +427,7 @@ class AdminUserModerationIntegrationTest extends AbstractPostgresIntegrationTest
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> findInDirectory(String token, String query) {
-        // Pass the raw query: TestRestTemplate's URI template handler performs the
+        // Pass the raw query: ApiTestClient's URI template handler performs the
         // single required encoding. Pre-encoding would double-encode '%'.
         ResponseEntity<Map> response = restTemplate.exchange(
                 "/api/v1/admin/users?q={q}&page=0&size=10",

@@ -12,7 +12,6 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
@@ -33,7 +32,7 @@ class ModerationAuditIntegrationTest extends AbstractPostgresIntegrationTest {
 
     @Autowired private AdminAuditPort adminAuditPort;
     @Autowired private JdbcTemplate jdbcTemplate;
-    @Autowired private TestRestTemplate restTemplate;
+    @Autowired private ApiTestClient restTemplate;
     @Autowired private PlatformTransactionManager transactionManager;
 
     @Test

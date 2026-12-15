@@ -1,6 +1,6 @@
 package com.vetconnect.identity.infrastructure.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.vetconnect.shared.api.ApiErrorResponse;
 import com.vetconnect.shared.config.AppProperties;
 import com.vetconnect.shared.security.SecurityFilterContributor;
@@ -44,9 +44,9 @@ public class CookieAuthCsrfFilter extends OncePerRequestFilter
     private static final UrlPathHelper PATH_HELPER = new UrlPathHelper();
 
     private final AppProperties appProperties;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
-    public CookieAuthCsrfFilter(AppProperties appProperties, ObjectMapper objectMapper) {
+    public CookieAuthCsrfFilter(AppProperties appProperties, JsonMapper objectMapper) {
         this.appProperties = appProperties;
         this.objectMapper = objectMapper;
     }

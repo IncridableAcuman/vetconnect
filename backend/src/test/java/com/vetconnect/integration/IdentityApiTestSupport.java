@@ -5,7 +5,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -47,7 +46,7 @@ final class IdentityApiTestSupport {
     }
 
     static ResponseEntity<Map> register(
-            TestRestTemplate restTemplate,
+            ApiTestClient restTemplate,
             String phoneNumber,
             String password,
             String firstName,
@@ -65,7 +64,7 @@ final class IdentityApiTestSupport {
     }
 
     static ResponseEntity<Map> login(
-            TestRestTemplate restTemplate,
+            ApiTestClient restTemplate,
             String phoneNumber,
             String password
     ) {
@@ -114,7 +113,7 @@ final class IdentityApiTestSupport {
     }
 
     static ResponseEntity<Map> refresh(
-            TestRestTemplate restTemplate,
+            ApiTestClient restTemplate,
             String refreshCookie
     ) {
         return restTemplate.exchange(
@@ -125,7 +124,7 @@ final class IdentityApiTestSupport {
         );
     }
 
-    static ResponseEntity<Map> logout(TestRestTemplate restTemplate, String refreshCookie) {
+    static ResponseEntity<Map> logout(ApiTestClient restTemplate, String refreshCookie) {
         HttpHeaders headers = refreshCookie == null
                 ? csrfOnlyHeaders()
                 : refreshRequestHeaders(refreshCookie);

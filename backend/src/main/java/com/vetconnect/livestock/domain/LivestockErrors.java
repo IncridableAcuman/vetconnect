@@ -25,7 +25,7 @@ public final class LivestockErrors {
     public static BusinessException invalidStateTransition(String message) {
         return new BusinessException(
                 "INVALID_STATE_TRANSITION",
-                HttpStatus.UNPROCESSABLE_ENTITY,
+                HttpStatus.UNPROCESSABLE_CONTENT,
                 message
         );
     }
@@ -73,7 +73,7 @@ public final class LivestockErrors {
     public static BusinessException tooManyPhotos() {
         return new BusinessException(
                 "TOO_MANY_PHOTOS",
-                HttpStatus.UNPROCESSABLE_ENTITY,
+                HttpStatus.UNPROCESSABLE_CONTENT,
                 "A listing may have at most " + LivestockPhoto.MAX_PHOTOS_PER_LISTING + " photos"
         );
     }
@@ -81,7 +81,7 @@ public final class LivestockErrors {
     public static BusinessException invalidPhoto(String message) {
         return new BusinessException(
                 "INVALID_PHOTO",
-                HttpStatus.UNPROCESSABLE_ENTITY,
+                HttpStatus.UNPROCESSABLE_CONTENT,
                 message
         );
     }
@@ -89,7 +89,7 @@ public final class LivestockErrors {
     public static BusinessException photoTooLarge(long maxBytes) {
         return new BusinessException(
                 "PAYLOAD_TOO_LARGE",
-                HttpStatus.PAYLOAD_TOO_LARGE,
+                HttpStatus.CONTENT_TOO_LARGE,
                 "Photo exceeds the maximum size of " + maxBytes + " bytes"
         );
     }
