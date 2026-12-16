@@ -10,6 +10,9 @@ public interface SpringDataLivestockPhotoRepository extends JpaRepository<Livest
 
     List<LivestockPhoto> findByListingIdOrderByDisplayOrderAscIdAsc(UUID listingId);
 
+    List<LivestockPhoto> findByListingIdInOrderByListingIdAscDisplayOrderAscIdAsc(
+            java.util.Collection<UUID> listingIds);
+
     long countByListingId(UUID listingId);
 
     void deleteByListingId(UUID listingId);

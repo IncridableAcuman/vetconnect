@@ -33,6 +33,14 @@ class LivestockPhotoRepositoryAdapter implements LivestockPhotoRepository {
     }
 
     @Override
+    public List<LivestockPhoto> findByListingIds(java.util.Collection<UUID> listingIds) {
+        if (listingIds == null || listingIds.isEmpty()) {
+            return List.of();
+        }
+        return repository.findByListingIdInOrderByListingIdAscDisplayOrderAscIdAsc(listingIds);
+    }
+
+    @Override
     public long countByListingId(UUID listingId) {
         return repository.countByListingId(listingId);
     }

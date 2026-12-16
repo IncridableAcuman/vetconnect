@@ -65,6 +65,7 @@ test.describe('Veterinary profiles', () => {
       const card = guest
         .locator('div')
         .filter({ has: guest.getByRole('heading', { name: fullName }) })
+        .filter({ has: guest.getByRole('link', { name: 'Batafsil' }) })
         .last();
       await expect(card).toBeVisible();
       await expect(card.getByText(title, { exact: true })).toBeVisible();

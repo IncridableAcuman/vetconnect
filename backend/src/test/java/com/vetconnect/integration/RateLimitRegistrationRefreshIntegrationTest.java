@@ -8,9 +8,17 @@ import static com.vetconnect.integration.IdentityApiTestSupport.registerBody;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.vetconnect.identity.application.RefreshTokenGenerator;
+import com.vetconnect.shared.ratelimit.InMemoryRateLimiter;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -37,7 +45,24 @@ import org.springframework.test.context.TestPropertySource;
         "vetconnect.rate-limit.refresh.requests=2",
         "vetconnect.rate-limit.refresh.window=PT1M"
 })
+@Import(RateLimitRegistrationRefreshIntegrationTest.FixedRateLimitClock.class)
 class RateLimitRegistrationRefreshIntegrationTest extends AbstractPostgresIntegrationTest {
+
+    /**
+     * Epoch-aligned fixed window with a frozen clock: the whole burst runs in the
+     * same window, so the assertions no longer depend on where the real clock is
+     * relative to a one-minute boundary. Production keeps the system clock.
+     */
+    @TestConfiguration
+    static class FixedRateLimitClock {
+
+        @Bean
+        @Primary
+        InMemoryRateLimiter fixedClockRateLimiter() {
+            return new InMemoryRateLimiter(
+                    Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
+        }
+    }
 
     private static final String PASSWORD = "Password123";
 

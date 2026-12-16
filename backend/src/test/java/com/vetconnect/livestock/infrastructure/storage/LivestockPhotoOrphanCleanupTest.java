@@ -111,6 +111,11 @@ class LivestockPhotoOrphanCleanupTest {
         }
 
         @Override
+        public List<LivestockPhoto> findByListingIds(java.util.Collection<UUID> listingIds) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public long countByListingId(UUID listingId) {
             throw new UnsupportedOperationException();
         }

@@ -18,6 +18,12 @@ public interface LivestockPhotoRepository {
     /** Ordered photos for a listing (displayOrder asc, id tiebreaker). */
     List<LivestockPhoto> findByListingId(UUID listingId);
 
+    /**
+     * Ordered photos for several listings in one query, grouped by the caller.
+     * Used by page mappings so a page of N listings does not issue N queries.
+     */
+    List<LivestockPhoto> findByListingIds(java.util.Collection<UUID> listingIds);
+
     long countByListingId(UUID listingId);
 
     void delete(LivestockPhoto photo);

@@ -5,9 +5,17 @@ import static com.vetconnect.integration.IdentityApiTestSupport.login;
 import static com.vetconnect.integration.IdentityApiTestSupport.randomPhone;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.vetconnect.shared.ratelimit.InMemoryRateLimiter;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.TestPropertySource;
@@ -22,7 +30,20 @@ import org.springframework.test.context.TestPropertySource;
         "vetconnect.rate-limit.auth.requests=2",
         "vetconnect.rate-limit.auth.window=PT1M"
 })
+@Import(RateLimitIntegrationTest.FixedRateLimitClock.class)
 class RateLimitIntegrationTest extends AbstractPostgresIntegrationTest {
+
+    /** Frozen, epoch-aligned clock: the three login calls always share one window. */
+    @TestConfiguration
+    static class FixedRateLimitClock {
+
+        @Bean
+        @Primary
+        InMemoryRateLimiter fixedClockRateLimiter() {
+            return new InMemoryRateLimiter(
+                    Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
+        }
+    }
 
     @Autowired
     private ApiTestClient restTemplate;

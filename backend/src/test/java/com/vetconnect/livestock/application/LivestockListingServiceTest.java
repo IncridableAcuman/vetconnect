@@ -452,6 +452,7 @@ class LivestockListingServiceTest {
         @Override public LivestockPhoto save(LivestockPhoto p) { store.removeIf(x -> x.getId().equals(p.getId())); store.add(p); return p; }
         @Override public Optional<LivestockPhoto> findById(UUID id) { return store.stream().filter(p -> p.getId().equals(id)).findFirst(); }
         @Override public List<LivestockPhoto> findByListingId(UUID listingId) { return store.stream().filter(p -> p.getListingId().equals(listingId)).sorted((a,b)->a.getDisplayOrder()-b.getDisplayOrder()).toList(); }
+        @Override public List<LivestockPhoto> findByListingIds(java.util.Collection<UUID> listingIds) { return store.stream().filter(p -> listingIds.contains(p.getListingId())).sorted((a,b)->a.getDisplayOrder()-b.getDisplayOrder()).toList(); }
         @Override public long countByListingId(UUID listingId) { return store.stream().filter(p -> p.getListingId().equals(listingId)).count(); }
         @Override public void delete(LivestockPhoto p) { store.removeIf(x -> x.getId().equals(p.getId())); }
         @Override public void deleteByListingId(UUID listingId) { store.removeIf(p -> p.getListingId().equals(listingId)); }

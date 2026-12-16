@@ -29,7 +29,9 @@ import com.vetconnect.shared.location.api.RegionDto;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -99,7 +101,10 @@ public class LivestockListingService implements LivestockModerationPort {
         int safePage = Math.max(page, 0);
         int safeSize = clampSize(size);
         LivestockListingPage result = listingRepository.findActiveByOwner(ownerUserId, safePage, safeSize);
-        List<LivestockDtos.LivestockOwnerDto> items = result.items().stream().map(this::toOwnerDto).toList();
+        MappingContext context = preload(result.items());
+        List<LivestockDtos.LivestockOwnerDto> items = result.items().stream()
+                .map(listing -> toOwnerDto(listing, context))
+                .toList();
         return pageResponse(items, safePage, safeSize, result.totalElements());
     }
 
@@ -310,7 +315,10 @@ public class LivestockListingService implements LivestockModerationPort {
         LivestockListingPage result = listingRepository.findPublic(
                 filter == null ? LivestockListingFilter.none() : filter, safePage, safeSize,
                 sort == null ? LivestockSort.DEFAULT : sort);
-        List<LivestockDtos.LivestockPublicDto> items = result.items().stream().map(this::toPublicDto).toList();
+        MappingContext context = preload(result.items());
+        List<LivestockDtos.LivestockPublicDto> items = result.items().stream()
+                .map(listing -> toPublicDto(listing, context))
+                .toList();
         return pageResponse(items, safePage, safeSize, result.totalElements());
     }
 
@@ -333,7 +341,10 @@ public class LivestockListingService implements LivestockModerationPort {
         int safePage = Math.max(page, 0);
         int safeSize = clampSize(size);
         LivestockListingPage result = listingRepository.findForModeration(status, safePage, safeSize);
-        List<LivestockDtos.LivestockModerationDto> items = result.items().stream().map(this::toModerationDto).toList();
+        MappingContext context = preload(result.items());
+        List<LivestockDtos.LivestockModerationDto> items = result.items().stream()
+                .map(listing -> toModerationDto(listing, context))
+                .toList();
         return pageResponse(items, safePage, safeSize, result.totalElements());
     }
 
@@ -524,11 +535,6 @@ public class LivestockListingService implements LivestockModerationPort {
 
     // ---- mapping ----
 
-    private List<LivestockDtos.LivestockPhotoDto> photos(UUID listingId) {
-        return photoRepository.findByListingId(listingId).stream()
-                .map(p -> toPhotoDto(listingId, p)).toList();
-    }
-
     private LivestockDtos.LivestockPhotoDto toPhotoDto(UUID listingId, LivestockPhoto p) {
         return new LivestockDtos.LivestockPhotoDto(
                 p.getId(),
@@ -537,39 +543,104 @@ public class LivestockListingService implements LivestockModerationPort {
                 p.isPrimary());
     }
 
+    /**
+     * Batch-loads what a page mapping needs: all photos in one query, region
+     * names in one query, and district names grouped per distinct region (at
+     * most the number of regions in the page). Before this, mapping N listings
+     * issued 3N extra queries (one photo query and two location queries each).
+     */
+    private MappingContext preload(List<LivestockListing> listings) {
+        if (listings.isEmpty()) {
+            return MappingContext.empty();
+        }
+        List<UUID> listingIds = listings.stream().map(LivestockListing::getId).distinct().toList();
+        Map<UUID, List<LivestockPhoto>> photosByListing =
+                photoRepository.findByListingIds(listingIds).stream()
+                        .collect(Collectors.groupingBy(
+                                LivestockPhoto::getListingId,
+                                LinkedHashMap::new,
+                                Collectors.toList()));
+        Map<UUID, String> regionNames = locationQueryPort.findAllRegions().stream()
+                .collect(Collectors.toMap(RegionDto::id, RegionDto::nameUz, (first, ignored) -> first));
+        Map<UUID, String> districtNames = new HashMap<>();
+        listings.stream()
+                .map(LivestockListing::getRegionId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .forEach(regionId -> locationQueryPort.findDistrictsByRegionId(regionId)
+                        .forEach(district -> districtNames.put(district.id(), district.nameUz())));
+        return new MappingContext(photosByListing, regionNames, districtNames);
+    }
+
+    private List<LivestockDtos.LivestockPhotoDto> photos(UUID listingId, MappingContext context) {
+        return context.photos(listingId).stream()
+                .map(p -> toPhotoDto(listingId, p)).toList();
+    }
+
     private LivestockDtos.LivestockPublicDto toPublicDto(LivestockListing l) {
+        return toPublicDto(l, preload(List.of(l)));
+    }
+
+    private LivestockDtos.LivestockPublicDto toPublicDto(LivestockListing l, MappingContext context) {
         return new LivestockDtos.LivestockPublicDto(
                 l.getId(), l.getTitle(), l.getDescription(), l.getLivestockType(), l.getBreed(), l.getGender(),
                 l.getAgeInMonths(), l.getWeightKg(), l.getQuantity(), l.getPrice(), l.getCurrency(),
-                l.getRegionId(), regionName(l.getRegionId()), l.getDistrictId(), districtName(l.getDistrictId()),
-                l.getAddress(), l.getContactPhone(), l.getListingStatus(), photos(l.getId()),
+                l.getRegionId(), context.regionName(l.getRegionId()),
+                l.getDistrictId(), context.districtName(l.getDistrictId()),
+                l.getAddress(), l.getContactPhone(), l.getListingStatus(), photos(l.getId(), context),
                 l.getCreatedAt(), l.getUpdatedAt());
     }
 
     private LivestockDtos.LivestockOwnerDto toOwnerDto(LivestockListing l) {
+        return toOwnerDto(l, preload(List.of(l)));
+    }
+
+    private LivestockDtos.LivestockOwnerDto toOwnerDto(LivestockListing l, MappingContext context) {
         return new LivestockDtos.LivestockOwnerDto(
                 l.getId(), l.getOwnerUserId(), l.getTitle(), l.getDescription(), l.getLivestockType(), l.getBreed(),
                 l.getGender(), l.getAgeInMonths(), l.getWeightKg(), l.getQuantity(), l.getPrice(), l.getCurrency(),
                 l.getRegionId(), l.getDistrictId(), l.getAddress(), l.getContactPhone(),
-                l.getModerationStatus(), l.getListingStatus(), l.getRejectionReason(), photos(l.getId()),
+                l.getModerationStatus(), l.getListingStatus(), l.getRejectionReason(), photos(l.getId(), context),
                 l.getCreatedAt(), l.getUpdatedAt());
     }
 
     private LivestockDtos.LivestockModerationDto toModerationDto(LivestockListing l) {
+        return toModerationDto(l, preload(List.of(l)));
+    }
+
+    private LivestockDtos.LivestockModerationDto toModerationDto(
+            LivestockListing l,
+            MappingContext context
+    ) {
         return new LivestockDtos.LivestockModerationDto(
                 l.getId(), l.getOwnerUserId(), l.getTitle(), l.getDescription(), l.getLivestockType(), l.getBreed(),
                 l.getGender(), l.getAgeInMonths(), l.getWeightKg(), l.getQuantity(), l.getPrice(), l.getCurrency(),
                 l.getRegionId(), l.getDistrictId(), l.getAddress(), l.getContactPhone(),
                 l.getModerationStatus(), l.getListingStatus(), l.getRejectionReason(),
-                l.getReviewedBy(), l.getReviewedAt(), l.isOwnerBlocked(), photos(l.getId()),
+                l.getReviewedBy(), l.getReviewedAt(), l.isOwnerBlocked(), photos(l.getId(), context),
                 l.getCreatedAt(), l.getUpdatedAt());
     }
 
-    private String regionName(UUID regionId) {
-        return locationQueryPort.findRegionById(regionId).map(RegionDto::nameUz).orElse(null);
-    }
+    private record MappingContext(
+            Map<UUID, List<LivestockPhoto>> photosByListing,
+            Map<UUID, String> regionNames,
+            Map<UUID, String> districtNames
+    ) {
 
-    private String districtName(UUID districtId) {
-        return locationQueryPort.findDistrictById(districtId).map(DistrictDto::nameUz).orElse(null);
+        static MappingContext empty() {
+            return new MappingContext(Map.of(), Map.of(), Map.of());
+        }
+
+        List<LivestockPhoto> photos(UUID listingId) {
+            return photosByListing.getOrDefault(listingId, List.of());
+        }
+
+        String regionName(UUID regionId) {
+            return regionId == null ? null : regionNames.get(regionId);
+        }
+
+        String districtName(UUID districtId) {
+            return districtId == null ? null : districtNames.get(districtId);
+        }
     }
 }

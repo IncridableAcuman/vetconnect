@@ -25,7 +25,12 @@ public class InMemoryRateLimiter {
         this(Clock.systemUTC());
     }
 
-    InMemoryRateLimiter(Clock clock) {
+    /**
+     * Test seam: production uses the no-argument constructor (system UTC clock);
+     * integration tests inject a fixed clock so a burst cannot straddle a
+     * fixed-window boundary.
+     */
+    public InMemoryRateLimiter(Clock clock) {
         this.clock = clock;
     }
 
