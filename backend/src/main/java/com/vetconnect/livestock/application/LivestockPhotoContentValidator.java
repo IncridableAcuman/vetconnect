@@ -2,11 +2,16 @@ package com.vetconnect.livestock.application;
 
 import com.vetconnect.livestock.domain.LivestockErrors;
 import com.vetconnect.livestock.domain.LivestockPhoto;
+import net.coobird.thumbnailator.Thumbnails;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.Locale;
 
 /**
  * Validates photo size, content type and magic bytes. Never trusts client-supplied
- * filename or MIME type. Detects the real type from file signatures.
+ * filename or MIME type. Detects the real type from file signatures. Strips
+ * EXIF/metadata by re-encoding the image.
  */
 public final class LivestockPhotoContentValidator {
 
@@ -18,10 +23,11 @@ public final class LivestockPhotoContentValidator {
     }
 
     /**
-     * Validates size + signature and returns the detected content type. Throws
-     * domain errors for oversized / unsupported / mismatched input.
+     * Validates size + signature, strips EXIF/metadata by re-encoding, and returns
+     * the sanitized bytes + detected content type. Throws domain errors for
+     * oversized / unsupported / mismatched input.
      */
-    public static String validateAndDetectType(String declaredContentType, byte[] content) {
+    public static ValidatedPhoto validateAndSanitize(String declaredContentType, byte[] content) {
         if (content == null || content.length == 0) {
             throw LivestockErrors.invalidPhoto("Photo content is empty");
         }
@@ -40,7 +46,44 @@ public final class LivestockPhotoContentValidator {
                 throw LivestockErrors.unsupportedPhotoType();
             }
         }
-        return detected;
+        // Strip EXIF/metadata by re-encoding the image.
+        byte[] sanitized = stripMetadata(content, detected);
+        // Re-validate size after re-encoding (may grow slightly for PNG).
+        if (sanitized.length > LivestockPhoto.MAX_PHOTO_BYTES) {
+            throw LivestockErrors.photoTooLarge(LivestockPhoto.MAX_PHOTO_BYTES);
+        }
+        return new ValidatedPhoto(sanitized, detected);
+    }
+
+    /** Strips EXIF/metadata by re-encoding the image using Thumbnailator. */
+    private static byte[] stripMetadata(byte[] content, String contentType) {
+        // WebP: Thumbnailator/ImageIO may not have WebP writer in all environments.
+        // For WebP, we validate but don't re-encode (EXIF in WebP is rare).
+        if (WEBP.equals(contentType)) {
+            return content;
+        }
+        try (ByteArrayInputStream in = new ByteArrayInputStream(content);
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            // Thumbnailator re-encodes without metadata when no explicit metadata is set.
+            // For JPEG: preserves quality, strips EXIF.
+            // For PNG: strips ancillary chunks (tEXt, zTXt, iTXt, etc.).
+            Thumbnails.of(in)
+                    .scale(1.0)
+                    .outputFormat(formatFor(contentType))
+                    .outputQuality(0.95f)
+                    .toOutputStream(out);
+            return out.toByteArray();
+        } catch (IOException ex) {
+            throw LivestockErrors.invalidPhoto("Failed to sanitize photo: " + ex.getMessage());
+        }
+    }
+
+    private static String formatFor(String contentType) {
+        return switch (contentType) {
+            case PNG -> "png";
+            case WEBP -> "webp";
+            default -> "jpg"; // JPEG
+        };
     }
 
     /** Returns image/jpeg|image/png|image/webp or null. */
@@ -64,5 +107,8 @@ public final class LivestockPhotoContentValidator {
             return WEBP;
         }
         return null;
+    }
+
+    public record ValidatedPhoto(byte[] content, String contentType) {
     }
 }

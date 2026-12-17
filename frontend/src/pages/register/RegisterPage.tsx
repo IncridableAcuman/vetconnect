@@ -14,7 +14,7 @@ export function RegisterPage() {
   }
 
   return (
-    <section className="flex min-h-[70vh] w-full items-center justify-center py-6 lg:py-8">
+    <section className="flex min-h-[70vh] w-full items-center justify-center px-4 py-6 lg:px-0 lg:py-8">
       <AuthCard>
         <RegisterForm onSuccess={() => navigate('/profile', { replace: true })} />
         <p className="text-center text-[15px] text-muted-foreground sm:text-base">

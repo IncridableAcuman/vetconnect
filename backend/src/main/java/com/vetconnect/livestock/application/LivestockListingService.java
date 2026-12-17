@@ -184,15 +184,15 @@ public class LivestockListingService implements LivestockModerationPort {
         if (photoRepository.countByListingId(listingId) >= LivestockPhoto.MAX_PHOTOS_PER_LISTING) {
             throw LivestockErrors.tooManyPhotos();
         }
-        String contentType = LivestockPhotoContentValidator.validateAndDetectType(declaredContentType, content);
+        LivestockPhotoContentValidator.ValidatedPhoto validated = LivestockPhotoContentValidator.validateAndSanitize(declaredContentType, content);
         List<LivestockPhoto> existing = photoRepository.findByListingId(listingId);
         int nextOrder = existing.stream().mapToInt(LivestockPhoto::getDisplayOrder).max().orElse(-1) + 1;
 
-        String storageKey = photoStorage.store(listingId, contentType, content);
+        String storageKey = photoStorage.store(listingId, validated.contentType(), validated.content());
         try {
             boolean firstPrimary = existing.isEmpty();
             LivestockPhoto photo = new LivestockPhoto(
-                    UUID.randomUUID(), listingId, storageKey, contentType, content.length,
+                    UUID.randomUUID(), listingId, storageKey, validated.contentType(), validated.content().length,
                     nextOrder, firstPrimary, Instant.now());
             photo = photoRepository.save(photo);
             listing.onPhotosChanged();

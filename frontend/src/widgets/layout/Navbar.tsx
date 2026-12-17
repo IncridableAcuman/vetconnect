@@ -68,7 +68,7 @@ function LanguageMenu({ className }: { className?: string }) {
   const current = LANGUAGES.find((option) => option.code === language);
 
   return (
-    <div ref={containerRef} className={cn('relative', className)}>
+      <div ref={containerRef} className={cn('relative shrink-0', className)}>
       <button
         type="button"
         aria-haspopup="listbox"
@@ -76,17 +76,17 @@ function LanguageMenu({ className }: { className?: string }) {
         aria-label={t.nav.languageLabel}
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          'flex h-10 items-center gap-1.5 rounded-full border px-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'flex shrink-0 h-9 w-9 items-center justify-center gap-1.5 rounded-full border px-2 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
           open
-            ? 'border-[#cfe4d6] bg-mint text-primary'
-            : 'border-transparent text-[#3d4b43] hover:border-[#e3ebe5] hover:bg-mint hover:text-primary',
+            ? 'border-primary/30 bg-mint text-primary'
+            : 'border-transparent text-[#3d4b43] hover:border-border hover:bg-subtle hover:text-primary',
         )}
       >
-        <Globe className="h-4 w-4" aria-hidden="true" />
-        {current?.short ?? language.toUpperCase()}
+        <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="shrink-0">{current?.short ?? language.toUpperCase()}</span>
         <ChevronDown
           className={cn(
-            'h-3.5 w-3.5 transition-transform duration-200',
+            'h-3.5 w-3.5 shrink-0 transition-transform duration-200',
             open && 'rotate-180',
           )}
           aria-hidden="true"
@@ -97,7 +97,7 @@ function LanguageMenu({ className }: { className?: string }) {
         <div
           role="listbox"
           aria-label={t.nav.languageLabel}
-          className="absolute right-0 top-full z-50 mt-2 w-44 animate-fade-up overflow-hidden rounded-xl border border-[#e3ebe5] bg-white p-1 shadow-[0_18px_40px_-20px_rgba(13,43,29,0.45)]"
+          className="absolute right-0 top-full z-50 mt-2 w-48 animate-fade-up overflow-hidden rounded-xl border border-line bg-white p-1 shadow-[0_24px_48px_-24px_rgba(13,43,29,0.12)]"
         >
           {LANGUAGES.map((option) => {
             const isSelected = option.code === language;
@@ -112,15 +112,17 @@ function LanguageMenu({ className }: { className?: string }) {
                   setOpen(false);
                 }}
                 className={cn(
-                  'flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-mint',
-                  isSelected ? 'text-primary' : 'text-[#3d4b43]',
+                  'flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium transition-colors',
+                  isSelected
+                    ? 'text-primary'
+                    : 'text-[#3d4b43] hover:bg-mint hover:text-primary',
                 )}
               >
                 <span>{option.label}</span>
                 {isSelected ? (
                   <Check className="h-4 w-4" aria-hidden="true" />
                 ) : (
-                  <span className="text-xs font-semibold text-muted-foreground">
+                  <span className="text-[11px] font-semibold text-muted-foreground">
                     {option.short}
                   </span>
                 )}
@@ -208,13 +210,13 @@ export function Navbar() {
     <>
       <Link
         to="/login"
-        className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-primary/50 px-5 text-sm font-semibold text-primary transition-colors hover:bg-primary/5"
+        className="inline-flex w-full justify-center rounded-full border border-primary/50 px-5 text-sm font-semibold text-primary transition-colors hover:bg-primary/5"
       >
         {t.actions.login}
       </Link>
       <Link
         to="/register"
-        className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
+        className="inline-flex w-full justify-center rounded-full bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
       >
         {t.actions.register}
       </Link>
@@ -224,28 +226,28 @@ export function Navbar() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-50 bg-white/95 backdrop-blur transition-shadow duration-300',
+        'sticky top-0 z-50 border-b border-line bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/[0.94]',
         scrolled
-          ? 'border-b border-[#e8f0ea] shadow-[0_10px_30px_-24px_rgba(13,43,29,0.45)]'
-          : 'border-b border-transparent',
+          ? 'shadow-[0_10px_30px_-24px_rgba(13,43,29,0.10)]'
+          : '',
       )}
     >
-      <div className="container flex h-[72px] items-center justify-between gap-3">
-        <Link
-          to="/"
-          onClick={handleLogoClick}
-          aria-label={`${env.appName} — ${t.nav.home}`}
-          className="flex items-center gap-2.5 rounded-md text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <BrandMark className="h-10 w-10 text-primary" />
-          <span className="text-[1.45rem] font-extrabold tracking-tight">
-            {env.appName}
-          </span>
-        </Link>
+      <div className="container flex h-[68px] items-center justify-between gap-3">
+          <Link
+            to="/"
+            onClick={handleLogoClick}
+            aria-label={`${env.appName} — ${t.nav.home}`}
+            className="shrink-0 flex items-center gap-2 rounded-lg text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <BrandMark className="h-8 w-8 shrink-0 text-primary" />
+            <span className="text-lg font-extrabold tracking-tight whitespace-nowrap">
+              {env.appName}
+            </span>
+          </Link>
 
         <nav
           aria-label={t.nav.ariaLabel}
-          className="hidden items-center gap-7 xl:flex"
+          className="hidden lg:flex items-center gap-3"
         >
           {NAV_ITEMS.map((item) => {
             const active = isActive(item.hash);
@@ -256,16 +258,18 @@ export function Navbar() {
                 onClick={(event) => handleNavigate(event, item.hash)}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'relative py-1 text-[15px] font-medium transition-colors hover:text-primary',
-                  active ? 'text-primary' : 'text-[#3d4b43]',
+                  'relative flex items-center whitespace-nowrap px-2 py-2 text-[12.5px] font-medium transition-colors duration-200 xl:px-3 xl:text-[13px]',
+                  active
+                    ? 'text-primary'
+                    : 'text-[#3d4b43]/85 hover:text-primary',
                 )}
               >
                 {t.nav[item.key]}
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'absolute inset-x-0 -bottom-1 h-0.5 origin-left rounded-full bg-primary transition-transform duration-300',
-                    active ? 'scale-x-100' : 'scale-x-0',
+                    'absolute bottom-0 left-1/2 -translate-x-1/2 w-2 h-[2px] rounded-full bg-primary scale-x-0 transition-transform duration-200',
+                    active && 'scale-x-100',
                   )}
                 />
               </Link>
@@ -277,18 +281,25 @@ export function Navbar() {
           <LanguageMenu />
 
           {user ? (
-            <div className="hidden items-center gap-2 sm:flex">
+            <div className="hidden lg:flex items-center gap-3">
               {hasRole(user, 'ADMIN') ? (
-                <span className="hidden items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary md:inline-flex">
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span
+                  className="hidden xl:inline-flex shrink-0 items-center gap-1.5 rounded-full bg-mint px-2.5 py-1 text-[11px] font-semibold text-primary"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   {t.actions.admin}
                 </span>
               ) : null}
               {!hasRole(user, 'PROVIDER') && !hasRole(user, 'ADMIN') ? (
-                <Button variant="ghost" size="sm" asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  asChild
+                  className="hidden xl:inline-flex shrink-0 rounded-full text-[12px]"
+                >
                   <Link
                     to="/provider-application"
-                    className="hidden rounded-full md:inline-flex"
+                    className="min-w-[fit]"
                   >
                     {t.actions.provider}
                   </Link>
@@ -298,26 +309,34 @@ export function Navbar() {
                 variant="outline"
                 size="sm"
                 asChild
-                className="rounded-full border-primary/50 text-primary hover:bg-primary/5 hover:text-primary"
+                className="rounded-full shrink-0 min-w-[fit] text-[12.5px]"
               >
-                <Link to="/profile">
-                  <UserRound className="h-4 w-4" aria-hidden="true" />
-                  {displayName(user)}
+                <Link
+                  to="/profile"
+                  title={displayName(user)}
+                  className="flex items-center gap-2"
+                >
+                  <UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate max-w-[160px]">
+                    {displayName(user)}
+                  </span>
                 </Link>
               </Button>
-              <LogoutButton />
+              <LogoutButton
+                className="shrink-0 text-[12.5px] font-medium text-destructive hover:bg-danger-soft hover:text-danger"
+              />
             </div>
           ) : (
-            <div className="hidden items-center gap-2 sm:flex">
+            <div className="hidden lg:flex items-center gap-3">
               <Link
                 to="/login"
-                className="inline-flex h-10 items-center rounded-full border border-primary/50 px-5 text-sm font-semibold text-primary transition-colors hover:bg-primary/5 sm:px-6"
+                className="flex h-9 items-center justify-center whitespace-nowrap rounded-full border border-primary/50 px-4 text-[12.5px] font-medium text-primary transition-colors hover:bg-primary/5"
               >
                 {t.actions.login}
               </Link>
               <Link
                 to="/register"
-                className="inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary/90 sm:px-6"
+                className="flex h-9 items-center justify-center whitespace-nowrap rounded-full bg-primary px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-primary/90"
               >
                 {t.actions.register}
               </Link>
@@ -330,7 +349,7 @@ export function Navbar() {
             aria-controls="mobile-navigation"
             aria-label={mobileOpen ? t.nav.closeMenu : t.nav.openMenu}
             onClick={() => setMobileOpen((value) => !value)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#e3ebe5] text-[#3d4b43] transition-colors hover:bg-mint hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:hidden"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line text-[#3d4b43] transition-colors hover:bg-subtle hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
           >
             {mobileOpen ? (
               <X className="h-5 w-5" aria-hidden="true" />
@@ -345,7 +364,7 @@ export function Navbar() {
         <nav
           id="mobile-navigation"
           aria-label={t.nav.ariaLabel}
-          className="animate-fade-up border-t border-[#e8f0ea] bg-white xl:hidden"
+          className="animate-fade-up border-t border-line bg-white lg:hidden"
         >
           <div className="container flex flex-col py-3">
             {NAV_ITEMS.map((item) => {
@@ -357,8 +376,10 @@ export function Navbar() {
                   onClick={(event) => handleNavigate(event, item.hash)}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'rounded-lg px-3 py-2.5 text-[15px] font-medium transition-colors hover:bg-mint hover:text-primary',
-                    active ? 'bg-mint/70 text-primary' : 'text-[#3d4b43]',
+                    'block rounded-lg px-4 py-3 text-[14px] font-medium transition-colors',
+                    active
+                      ? 'bg-mint text-primary'
+                      : 'text-[#3d4b43] hover:bg-subtle hover:text-primary',
                   )}
                 >
                   {t.nav[item.key]}
@@ -366,27 +387,33 @@ export function Navbar() {
               );
             })}
 
-            <div className="my-3 h-px bg-[#eef4ef]" aria-hidden="true" />
+            <div className="my-3 h-px bg-line" aria-hidden="true" />
 
-            <div className="flex flex-wrap gap-2 px-1">
+            <div className="flex flex-wrap gap-2 px-3 py-2">
               {LANGUAGES.map((option) => (
-                <LanguagePill key={option.code} code={option.code} />
+                <LanguagePill
+                  key={option.code}
+                  code={option.code}
+                  onClose={() => setMobileOpen(false)}
+                />
               ))}
             </div>
 
             {user ? (
-              <div className="mt-3 flex flex-col gap-2 sm:hidden">
+              <div className="mt-3 flex flex-col gap-2">
                 <Link
                   to="/profile"
-                  className="inline-flex h-11 items-center justify-center rounded-full border border-primary/50 px-5 text-sm font-semibold text-primary transition-colors hover:bg-primary/5"
+                  className="flex w-full items-center justify-center rounded-full border border-primary/50 px-5 text-sm font-semibold text-primary transition-colors hover:bg-primary/5"
                 >
                   <UserRound className="mr-2 h-4 w-4" aria-hidden="true" />
                   {displayName(user)}
                 </Link>
-                <LogoutButton />
+                <LogoutButton
+                  className="w-full justify-center text-destructive hover:bg-danger-soft hover:text-danger"
+                />
               </div>
             ) : (
-              <div className="mt-3 flex gap-2 sm:hidden">
+              <div className="mt-3 flex flex-col gap-2">
                 {mobileAuthButtons}
               </div>
             )}
@@ -397,7 +424,13 @@ export function Navbar() {
   );
 }
 
-function LanguagePill({ code }: { code: (typeof LANGUAGES)[number]['code'] }) {
+function LanguagePill({
+  code,
+  onClose,
+}: {
+  code: (typeof LANGUAGES)[number]['code'];
+  onClose?: () => void;
+}) {
   const { language, setLanguage } = useI18n();
   const option = LANGUAGES.find((item) => item.code === code);
   if (!option) {
@@ -410,15 +443,18 @@ function LanguagePill({ code }: { code: (typeof LANGUAGES)[number]['code'] }) {
     <button
       type="button"
       aria-pressed={isSelected}
-      onClick={() => setLanguage(option.code)}
+      onClick={() => {
+        setLanguage(option.code);
+        onClose?.();
+      }}
       className={cn(
-        'inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors',
+        'inline-flex h-8 items-center justify-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold transition-colors',
         isSelected
           ? 'border-primary/30 bg-mint text-primary'
-          : 'border-[#e3ebe5] text-[#3d4b43] hover:bg-mint hover:text-primary',
+          : 'border-line text-[#3d4b43] hover:bg-subtle hover:text-primary',
       )}
     >
-      <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+      <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       {option.short}
     </button>
   );

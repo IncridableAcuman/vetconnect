@@ -22,6 +22,9 @@ import com.vetconnect.shared.exception.ResourceNotFoundException;
 import com.vetconnect.shared.location.api.DistrictDto;
 import com.vetconnect.shared.location.api.LocationQueryPort;
 import com.vetconnect.shared.location.api.RegionDto;
+import net.coobird.thumbnailator.Thumbnails;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -32,6 +35,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -338,7 +342,14 @@ class LivestockListingServiceTest {
     // ---- helpers ----
 
     private static byte[] png() {
-        return new byte[] { (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0, 1, 2, 3 };
+        try {
+            BufferedImage img = new BufferedImage(10, 10, BufferedImage.TYPE_INT_ARGB);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ImageIO.write(img, "png", out);
+            return out.toByteArray();
+        } catch (Exception ex) {
+            throw new RuntimeException("Failed to create test PNG", ex);
+        }
     }
 
     private static LivestockDtos.CreateLivestockCommand createCmd(String title) {
