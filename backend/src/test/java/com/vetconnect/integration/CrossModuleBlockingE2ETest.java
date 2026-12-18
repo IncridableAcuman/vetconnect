@@ -232,8 +232,7 @@ class CrossModuleBlockingE2ETest extends AbstractPostgresIntegrationTest {
     }
 
     private UUID uploadPhoto(Session owner, UUID listingId) {
-        byte[] png = new byte[]{
-                (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3};
+        byte[] png = TestImageFixtures.png(4, 4);
         ByteArrayResource resource = new ByteArrayResource(png) {
             @Override
             public String getFilename() {

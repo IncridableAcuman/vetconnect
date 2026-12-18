@@ -54,9 +54,15 @@ describe('App foundation', () => {
       }),
     ).toBeInTheDocument();
 
-    expect(screen.getByRole('heading', { name: 'Veterinarlar' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Dorixonalar' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Chorva e’lonlari' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Malakali veterinarlar' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Veterinariya dorixonalari' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Chorva savdosi' }),
+    ).toBeInTheDocument();
 
     expect(screen.getByRole('heading', { name: 'VetConnect haqida' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Bog‘lanish' })).toBeInTheDocument();

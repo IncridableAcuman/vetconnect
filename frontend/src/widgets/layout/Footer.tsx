@@ -39,7 +39,7 @@ export function Footer() {
               <Link
                 key={link.key}
                 to={link.href}
-                className="relative rounded-sm transition-colors after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-white after:transition-transform after:duration-300 hover:text-white hover:after:scale-x-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="relative inline-flex min-h-11 items-center rounded-sm transition-colors after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-white after:transition-transform after:duration-300 hover:text-white hover:after:scale-x-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 {t.nav[link.key]}
               </Link>

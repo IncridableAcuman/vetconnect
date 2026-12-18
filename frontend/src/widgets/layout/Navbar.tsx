@@ -68,7 +68,7 @@ function LanguageMenu({ className }: { className?: string }) {
   const current = LANGUAGES.find((option) => option.code === language);
 
   return (
-      <div ref={containerRef} className={cn('relative shrink-0', className)}>
+    <div ref={containerRef} className={cn('relative shrink-0', className)}>
       <button
         type="button"
         aria-haspopup="listbox"
@@ -76,7 +76,7 @@ function LanguageMenu({ className }: { className?: string }) {
         aria-label={t.nav.languageLabel}
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          'flex shrink-0 h-9 w-9 items-center justify-center gap-1.5 rounded-full border px-2 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+          'flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border px-2.5 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
           open
             ? 'border-primary/30 bg-mint text-primary'
             : 'border-transparent text-[#3d4b43] hover:border-border hover:bg-subtle hover:text-primary',
@@ -210,13 +210,13 @@ export function Navbar() {
     <>
       <Link
         to="/login"
-        className="inline-flex w-full justify-center rounded-full border border-primary/50 px-5 text-sm font-semibold text-primary transition-colors hover:bg-primary/5"
+        className="inline-flex h-11 w-full items-center justify-center rounded-full border border-primary/50 px-5 text-sm font-semibold text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         {t.actions.login}
       </Link>
       <Link
         to="/register"
-        className="inline-flex w-full justify-center rounded-full bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
+        className="inline-flex h-11 w-full items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         {t.actions.register}
       </Link>
@@ -232,22 +232,22 @@ export function Navbar() {
           : '',
       )}
     >
-      <div className="container flex h-[68px] items-center justify-between gap-3">
+      <div className="container flex h-[68px] items-center justify-between gap-1.5 lg:gap-3">
           <Link
             to="/"
             onClick={handleLogoClick}
             aria-label={`${env.appName} — ${t.nav.home}`}
-            className="shrink-0 flex items-center gap-2 rounded-lg text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="shrink-0 flex items-center gap-2 rounded-lg py-1.5 text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <BrandMark className="h-8 w-8 shrink-0 text-primary" />
-            <span className="text-lg font-extrabold tracking-tight whitespace-nowrap">
+            <span className="whitespace-nowrap text-base font-extrabold tracking-tight sm:text-lg">
               {env.appName}
             </span>
           </Link>
 
         <nav
           aria-label={t.nav.ariaLabel}
-          className="hidden lg:flex items-center gap-3"
+          className="hidden xl:flex items-center gap-3"
         >
           {NAV_ITEMS.map((item) => {
             const active = isActive(item.hash);
@@ -258,7 +258,7 @@ export function Navbar() {
                 onClick={(event) => handleNavigate(event, item.hash)}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'relative flex items-center whitespace-nowrap px-2 py-2 text-[12.5px] font-medium transition-colors duration-200 xl:px-3 xl:text-[13px]',
+                  'relative flex items-center whitespace-nowrap rounded-sm px-2 py-2 text-[12.5px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 xl:px-3 xl:text-[13px]',
                   active
                     ? 'text-primary'
                     : 'text-[#3d4b43]/85 hover:text-primary',
@@ -281,7 +281,7 @@ export function Navbar() {
           <LanguageMenu />
 
           {user ? (
-            <div className="hidden lg:flex items-center gap-3">
+            <div className="hidden xl:flex items-center gap-3">
               {hasRole(user, 'ADMIN') ? (
                 <span
                   className="hidden xl:inline-flex shrink-0 items-center gap-1.5 rounded-full bg-mint px-2.5 py-1 text-[11px] font-semibold text-primary"
@@ -327,7 +327,7 @@ export function Navbar() {
               />
             </div>
           ) : (
-            <div className="hidden lg:flex items-center gap-3">
+            <div className="hidden xl:flex items-center gap-3">
               <Link
                 to="/login"
                 className="flex h-9 items-center justify-center whitespace-nowrap rounded-full border border-primary/50 px-4 text-[12.5px] font-medium text-primary transition-colors hover:bg-primary/5"
@@ -349,7 +349,7 @@ export function Navbar() {
             aria-controls="mobile-navigation"
             aria-label={mobileOpen ? t.nav.closeMenu : t.nav.openMenu}
             onClick={() => setMobileOpen((value) => !value)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line text-[#3d4b43] transition-colors hover:bg-subtle hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line text-[#3d4b43] transition-colors hover:bg-subtle hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 xl:hidden"
           >
             {mobileOpen ? (
               <X className="h-5 w-5" aria-hidden="true" />
@@ -364,7 +364,7 @@ export function Navbar() {
         <nav
           id="mobile-navigation"
           aria-label={t.nav.ariaLabel}
-          className="animate-fade-up border-t border-line bg-white lg:hidden"
+          className="animate-fade-up border-t border-line bg-white xl:hidden"
         >
           <div className="container flex flex-col py-3">
             {NAV_ITEMS.map((item) => {
@@ -376,7 +376,7 @@ export function Navbar() {
                   onClick={(event) => handleNavigate(event, item.hash)}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'block rounded-lg px-4 py-3 text-[14px] font-medium transition-colors',
+                    'block rounded-lg px-4 py-3 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                     active
                       ? 'bg-mint text-primary'
                       : 'text-[#3d4b43] hover:bg-subtle hover:text-primary',
@@ -403,7 +403,7 @@ export function Navbar() {
               <div className="mt-3 flex flex-col gap-2">
                 <Link
                   to="/profile"
-                  className="flex w-full items-center justify-center rounded-full border border-primary/50 px-5 text-sm font-semibold text-primary transition-colors hover:bg-primary/5"
+                  className="flex h-11 w-full items-center justify-center rounded-full border border-primary/50 px-5 text-sm font-semibold text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   <UserRound className="mr-2 h-4 w-4" aria-hidden="true" />
                   {displayName(user)}
@@ -448,7 +448,7 @@ function LanguagePill({
         onClose?.();
       }}
       className={cn(
-        'inline-flex h-8 items-center justify-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold transition-colors',
+        'inline-flex h-11 items-center justify-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
         isSelected
           ? 'border-primary/30 bg-mint text-primary'
           : 'border-line text-[#3d4b43] hover:bg-subtle hover:text-primary',

@@ -22,6 +22,7 @@ export function isLanguage(value: string | null | undefined): value is Language 
 
 export interface NavMessages {
   ariaLabel: string;
+  skipToContent: string;
   home: string;
   veterinarians: string;
   pharmacies: string;
@@ -42,6 +43,7 @@ export interface ActionMessages {
 }
 
 export interface HeroMessages {
+  eyebrow: string;
   title: string;
   accent: string;
   description: string;
@@ -53,8 +55,7 @@ export interface HeroMessages {
 export interface ServiceCopy {
   title: string;
   description: string;
-  alt: string;
-  view: string;
+  cta: string;
 }
 
 export interface ServicesMessages {
@@ -74,6 +75,7 @@ export interface StatsMessages {
 }
 
 export interface FeaturedCopy {
+  eyebrow: string;
   title: string;
   description: string;
   cta: string;
@@ -85,13 +87,18 @@ export interface FeaturedCopy {
   loading: string;
 }
 
+export interface FeaturedLivestockCopy extends FeaturedCopy {
+  allListingsCta: string;
+}
+
 export interface FeaturedMessages {
   veterinarians: FeaturedCopy;
   pharmacies: FeaturedCopy;
-  livestock: FeaturedCopy;
+  livestock: FeaturedLivestockCopy;
 }
 
 export interface HowItWorksMessages {
+  eyebrow: string;
   title: string;
   description: string;
   ownerTitle: string;
@@ -102,6 +109,7 @@ export interface HowItWorksMessages {
 }
 
 export interface ContactMessages {
+  eyebrow: string;
   title: string;
   description: string;
   unavailableTitle: string;
@@ -111,6 +119,7 @@ export interface ContactMessages {
 }
 
 export interface LandingAboutMessages {
+  eyebrow: string;
   title: string;
   paragraphs: readonly string[];
   audienceTitle: string;
@@ -118,6 +127,7 @@ export interface LandingAboutMessages {
 }
 
 export interface LandingMessages {
+  servicesEyebrow: string;
   servicesTitle: string;
   servicesDescription: string;
   about: LandingAboutMessages;
@@ -210,6 +220,7 @@ const uz: Messages = {
   },
   nav: {
     ariaLabel: 'Asosiy navigatsiya',
+    skipToContent: 'Asosiy kontentga o‘tish',
     home: 'Bosh sahifa',
     veterinarians: 'Veterinarlar',
     pharmacies: 'Dorixonalar',
@@ -228,10 +239,11 @@ const uz: Messages = {
     admin: 'Administrator',
   },
   hero: {
+    eyebrow: 'Chorvachilik uchun yagona platforma',
     title: 'VetConnect — chorvachilik uchun',
     accent: 'bitta platforma',
     description: 'Veterinar, dorixona va chorva e’lonlarini bir joyda toping!',
-    primaryCta: 'Xizmatlarni ko‘rish',
+    primaryCta: 'Veterinar topish',
     secondaryCta: 'Chorva e’lonlarini ko‘rish',
     imageAlt: 'Yaylovda o‘tlab yurgan qoramol podasi',
   },
@@ -276,22 +288,22 @@ const uz: Messages = {
   services: {
     ariaLabel: 'Asosiy xizmatlar',
     veterinarians: {
-      title: 'Veterinarlar',
-      description: 'Hududingizdagi tajribali veterinarlarni toping',
-      alt: 'Veterinar buzoqni tekshirmoqda',
-      view: 'Ko‘rish',
+      title: 'Malakali veterinarlar',
+      description:
+        'Hududingizdagi veterinar mutaxassislarni toping va ular haqidagi ma’lumotlar bilan tanishing.',
+      cta: 'Veterinarlarni ko‘rish',
     },
     pharmacies: {
-      title: 'Dorixonalar',
-      description: 'Veterinariya dorixonalarini topib, bog‘laning',
-      alt: 'Veterinariya dorixonasi javonlari',
-      view: 'Ko‘rish',
+      title: 'Veterinariya dorixonalari',
+      description:
+        'Veterinariya dorixonalari va ularning filiallari haqida ma’lumot oling.',
+      cta: 'Dorixonalarni ko‘rish',
     },
     livestock: {
-      title: 'Chorva e’lonlari',
-      description: 'Sog‘lom chorva mollarini sotib oling yoki soting',
-      alt: 'Yaylovda turgan qoramol',
-      view: 'Ko‘rish',
+      title: 'Chorva savdosi',
+      description:
+        'Sotuvdagi chorva e’lonlarini ko‘ring yoki o‘z e’loningizni joylashtiring.',
+      cta: 'E’lonlarni ko‘rish',
     },
   },
   stats: {
@@ -316,10 +328,12 @@ const uz: Messages = {
     imageAlt: 'Fermer xo‘jaligi tasviri',
   },
   landing: {
-    servicesTitle: 'Platforma xizmatlari',
+    servicesEyebrow: 'BIZNING XIZMATLAR',
+    servicesTitle: 'Chorvachilik uchun barcha kerakli xizmatlar bir joyda',
     servicesDescription:
-      'VetConnect chorvadorlar, veterinar mutaxassislar va veterinariya dorixonalarini bir joyda bog‘laydi.',
+      'Ishonchli veterinarlarni toping, veterinariya dorixonalarini qidiring va chorva e’lonlarini ko‘rib chiqing.',
     about: {
+      eyebrow: 'PLATFORMA HAQIDA',
       title: 'VetConnect haqida',
       paragraphs: [
         'VetConnect — O‘zbekistondagi chorvadorlar, veterinar mutaxassislar va veterinariya dorixonalarini bir platformada birlashtiruvchi raqamli xizmat. Platforma orqali kerakli mutaxassisni topish, dorixona manzilini aniqlash va chorva e’lonlarini ko‘rib chiqish mumkin.',
@@ -335,9 +349,10 @@ const uz: Messages = {
     },
     featured: {
       veterinarians: {
-        title: 'Tasdiqlangan veterinar mutaxassislari',
+        eyebrow: 'ISHONCHLI MUTAXASSISLAR',
+        title: 'Malakali veterinarlar bilan tanishing',
         description:
-          'Hududingizdagi administrator tomonidan tasdiqlangan veterinar profillari.',
+          'Hududingizdagi veterinariya mutaxassislarini toping va ular haqidagi ma’lumotlarni ko‘ring.',
         cta: 'Barcha veterinarlar',
         emptyTitle: 'Hozircha tasdiqlangan veterinar yo‘q',
         emptyText:
@@ -348,9 +363,10 @@ const uz: Messages = {
         loading: 'Veterinarlar yuklanmoqda',
       },
       pharmacies: {
-        title: 'Veterinariya dorixonalari',
+        eyebrow: 'VETERINARIYA DORIXONALARI',
+        title: 'Kerakli dorixonani oson toping',
         description:
-          'Tasdiqlangan dorixona filiallari — manzil, telefon va ish vaqti bilan.',
+          'Hududingizdagi veterinariya dorixonalari va ularning filiallari bilan tanishing.',
         cta: 'Barcha dorixonalar',
         emptyTitle: 'Hozircha tasdiqlangan dorixona yo‘q',
         emptyText:
@@ -361,13 +377,15 @@ const uz: Messages = {
         loading: 'Dorixonalar yuklanmoqda',
       },
       livestock: {
-        title: 'So‘nggi chorva e’lonlari',
+        eyebrow: 'BOZORDAGI TAKLIFLAR',
+        title: 'Siz uchun eng yaxshi chorva e’lonlari',
         description:
-          'Tasdiqlangan va faol chorva e’lonlari: narxi, zoti va hududi bilan.',
+          'Sotuvdagi chorva hayvonlari bilan tanishing va o‘zingizga mos taklifni toping.',
         cta: 'Chorva bozori',
-        emptyTitle: 'Hozircha faol e’lon yo‘q',
+        allListingsCta: 'Barcha e’lonlar',
+        emptyTitle: 'Hozircha e’lonlar mavjud emas',
         emptyText:
-          'Tasdiqlangan e’lonlar paydo bo‘lishi bilan shu bo‘limda ko‘rsatiladi.',
+          'Tasdiqlangan va faol e’lonlar paydo bo‘lishi bilan shu bo‘limda ko‘rsatiladi.',
         emptyCta: 'Chorva e’lonlari',
         errorText: 'Chorva e’lonlarini yuklab bo‘lmadi.',
         retry: 'Qayta urinish',
@@ -375,6 +393,7 @@ const uz: Messages = {
       },
     },
     howItWorks: {
+      eyebrow: 'QANDAY ISHLAYDI',
       title: 'VetConnect qanday ishlaydi?',
       description: 'Platformadan foydalanish oddiy va tushunarli.',
       ownerTitle: 'Chorvadorlar uchun',
@@ -395,6 +414,7 @@ const uz: Messages = {
       providerCta: 'Provayder bo‘lish',
     },
     contact: {
+      eyebrow: 'ALOQA',
       title: 'Bog‘lanish',
       description:
         'VetConnect bo‘yicha savollaringiz bormi? Rasmiy aloqa kanallari tayyorlangach shu yerda e’lon qilinadi.',
@@ -425,6 +445,7 @@ const ru: Messages = {
   },
   nav: {
     ariaLabel: 'Основная навигация',
+    skipToContent: 'Перейти к основному содержимому',
     home: 'Главная',
     veterinarians: 'Ветеринары',
     pharmacies: 'Аптеки',
@@ -443,10 +464,11 @@ const ru: Messages = {
     admin: 'Администратор',
   },
   hero: {
+    eyebrow: 'Единая платформа для животноводства',
     title: 'VetConnect — единая платформа',
     accent: 'для животноводства',
     description: 'Ветеринары, аптеки и объявления о скоте — всё в одном месте!',
-    primaryCta: 'Смотреть услуги',
+    primaryCta: 'Найти ветеринара',
     secondaryCta: 'Смотреть объявления скота',
     imageAlt: 'Стадо крупного рогатого скота на пастбище',
   },
@@ -491,22 +513,22 @@ const ru: Messages = {
   services: {
     ariaLabel: 'Основные услуги',
     veterinarians: {
-      title: 'Ветеринары',
-      description: 'Найдите опытных ветеринаров в вашем районе',
-      alt: 'Ветеринар осматривает телёнка',
-      view: 'Смотреть',
+      title: 'Квалифицированные ветеринары',
+      description:
+        'Найдите ветеринарных специалистов в вашем районе и ознакомьтесь с информацией о них.',
+      cta: 'Смотреть ветеринаров',
     },
     pharmacies: {
-      title: 'Аптеки',
-      description: 'Найдите ветеринарные аптеки и свяжитесь с ними',
-      alt: 'Полки ветеринарной аптеки',
-      view: 'Смотреть',
+      title: 'Ветеринарные аптеки',
+      description:
+        'Узнайте о ветеринарных аптеках и их филиалах.',
+      cta: 'Смотреть аптеки',
     },
     livestock: {
-      title: 'Объявления скота',
-      description: 'Покупайте или продавайте здоровый скот',
-      alt: 'Крупный рогатый скот на пастбище',
-      view: 'Смотреть',
+      title: 'Торговля скотом',
+      description:
+        'Просмотрите объявления о скоте на продажу или разместите своё объявление.',
+      cta: 'Смотреть объявления',
     },
   },
   stats: {
@@ -531,10 +553,12 @@ const ru: Messages = {
     imageAlt: 'Изображение фермерского хозяйства',
   },
   landing: {
-    servicesTitle: 'Услуги платформы',
+    servicesEyebrow: 'НАШИ УСЛУГИ',
+    servicesTitle: 'Все необходимые услуги для животноводства в одном месте',
     servicesDescription:
-      'VetConnect объединяет животноводов, ветеринаров и ветеринарные аптеки в одном месте.',
+      'Найдите надёжных ветеринаров, найдите ветеринарные аптеки и просмотрите объявления о скоте.',
     about: {
+      eyebrow: 'О ПЛАТФОРМЕ',
       title: 'О VetConnect',
       paragraphs: [
         'VetConnect — цифровая платформа, объединяющая животноводов Узбекистана, ветеринаров и ветеринарные аптеки. Здесь можно найти специалиста, узнать адрес аптеки и просмотреть объявления о скоте.',
@@ -550,8 +574,10 @@ const ru: Messages = {
     },
     featured: {
       veterinarians: {
-        title: 'Проверенные ветеринары',
-        description: 'Профили ветеринаров, одобренные администратором.',
+        eyebrow: 'НАДЁЖНЫЕ СПЕЦИАЛИСТЫ',
+        title: 'Познакомьтесь с квалифицированными ветеринарами',
+        description:
+          'Найдите ветеринарных специалистов в вашем регионе и ознакомьтесь с информацией о них.',
         cta: 'Все ветеринары',
         emptyTitle: 'Пока нет одобренных ветеринаров',
         emptyText: 'Новые специалисты появятся здесь после одобрения.',
@@ -561,9 +587,10 @@ const ru: Messages = {
         loading: 'Загрузка ветеринаров',
       },
       pharmacies: {
-        title: 'Ветеринарные аптеки',
+        eyebrow: 'ВЕТЕРИНАРНЫЕ АПТЕКИ',
+        title: 'Легко найдите нужную аптеку',
         description:
-          'Одобренные филиалы аптек — с адресом, телефоном и часами работы.',
+          'Ознакомьтесь с ветеринарными аптеками и их филиалами в вашем регионе.',
         cta: 'Все аптеки',
         emptyTitle: 'Пока нет одобренных аптек',
         emptyText: 'Филиалы появятся здесь после одобрения.',
@@ -573,12 +600,14 @@ const ru: Messages = {
         loading: 'Загрузка аптек',
       },
       livestock: {
-        title: 'Последние объявления скота',
+        eyebrow: 'ПРЕДЛОЖЕНИЯ НА РЫНКЕ',
+        title: 'Лучшие объявления скота для вас',
         description:
-          'Одобренные и активные объявления — с ценой, породой и регионом.',
+          'Ознакомьтесь с животными в продаже и найдите подходящее предложение.',
         cta: 'Рынок скота',
-        emptyTitle: 'Пока нет активных объявлений',
-        emptyText: 'Одобренные объявления появятся здесь.',
+        allListingsCta: 'Все объявления',
+        emptyTitle: 'Объявлений пока нет',
+        emptyText: 'Одобренные и активные объявления появятся в этом разделе.',
         emptyCta: 'Объявления скота',
         errorText: 'Не удалось загрузить объявления скота.',
         retry: 'Повторить',
@@ -586,6 +615,7 @@ const ru: Messages = {
       },
     },
     howItWorks: {
+      eyebrow: 'КАК ЭТО РАБОТАЕТ',
       title: 'Как работает VetConnect?',
       description: 'Пользоваться платформой просто и понятно.',
       ownerTitle: 'Для животноводов',
@@ -606,6 +636,7 @@ const ru: Messages = {
       providerCta: 'Стать провайдером',
     },
     contact: {
+      eyebrow: 'КОНТАКТЫ',
       title: 'Контакты',
       description:
         'Есть вопросы о VetConnect? Официальные каналы связи будут опубликованы здесь.',
@@ -636,6 +667,7 @@ const en: Messages = {
   },
   nav: {
     ariaLabel: 'Main navigation',
+    skipToContent: 'Skip to main content',
     home: 'Home',
     veterinarians: 'Veterinarians',
     pharmacies: 'Pharmacies',
@@ -654,10 +686,11 @@ const en: Messages = {
     admin: 'Administrator',
   },
   hero: {
+    eyebrow: 'The leading platform for livestock farming',
     title: 'VetConnect — one platform',
     accent: 'for livestock',
     description: 'Find veterinarians, pharmacies and livestock listings in one place!',
-    primaryCta: 'Explore services',
+    primaryCta: 'Find a veterinarian',
     secondaryCta: 'Browse livestock listings',
     imageAlt: 'Herd of cattle grazing in a pasture',
   },
@@ -702,22 +735,21 @@ const en: Messages = {
   services: {
     ariaLabel: 'Core services',
     veterinarians: {
-      title: 'Veterinarians',
-      description: 'Find experienced veterinarians near you',
-      alt: 'A veterinarian examining a calf',
-      view: 'View',
+      title: 'Qualified veterinarians',
+      description:
+        'Find veterinary specialists in your area and learn more about them.',
+      cta: 'View veterinarians',
     },
     pharmacies: {
-      title: 'Pharmacies',
-      description: 'Find veterinary pharmacies and get in touch',
-      alt: 'Shelves inside a veterinary pharmacy',
-      view: 'View',
+      title: 'Veterinary pharmacies',
+      description: 'Learn about veterinary pharmacies and their branches.',
+      cta: 'View pharmacies',
     },
     livestock: {
-      title: 'Livestock listings',
-      description: 'Buy or sell healthy livestock',
-      alt: 'Cattle standing in a pasture',
-      view: 'View',
+      title: 'Livestock trade',
+      description:
+        'Browse livestock listings for sale or post your own listing.',
+      cta: 'View listings',
     },
   },
   stats: {
@@ -742,10 +774,12 @@ const en: Messages = {
     imageAlt: 'A farm landscape',
   },
   landing: {
-    servicesTitle: 'Platform services',
+    servicesEyebrow: 'OUR SERVICES',
+    servicesTitle: 'All the services you need for livestock in one place',
     servicesDescription:
-      'VetConnect connects livestock owners, veterinarians and veterinary pharmacies in one place.',
+      'Find trusted veterinarians, search veterinary pharmacies and browse livestock listings.',
     about: {
+      eyebrow: 'ABOUT THE PLATFORM',
       title: 'About VetConnect',
       paragraphs: [
         'VetConnect is a digital service that brings livestock owners, veterinarians and veterinary pharmacies in Uzbekistan together on one platform. You can find a specialist, look up a pharmacy address and browse livestock listings.',
@@ -761,9 +795,10 @@ const en: Messages = {
     },
     featured: {
       veterinarians: {
-        title: 'Approved veterinarians',
+        eyebrow: 'TRUSTED SPECIALISTS',
+        title: 'Meet qualified veterinarians',
         description:
-          'Veterinarian profiles approved by an administrator.',
+          'Find veterinary specialists in your area and learn about them.',
         cta: 'All veterinarians',
         emptyTitle: 'No approved veterinarians yet',
         emptyText: 'New specialists will appear here once they are approved.',
@@ -773,9 +808,10 @@ const en: Messages = {
         loading: 'Loading veterinarians',
       },
       pharmacies: {
-        title: 'Veterinary pharmacies',
+        eyebrow: 'VETERINARY PHARMACIES',
+        title: 'Find the pharmacy you need with ease',
         description:
-          'Approved pharmacy branches with address, phone and opening hours.',
+          'Get to know veterinary pharmacies and their branches in your area.',
         cta: 'All pharmacies',
         emptyTitle: 'No approved pharmacies yet',
         emptyText: 'Branches will appear here once they are approved.',
@@ -785,12 +821,14 @@ const en: Messages = {
         loading: 'Loading pharmacies',
       },
       livestock: {
-        title: 'Latest livestock listings',
+        eyebrow: 'OFFERS ON THE MARKET',
+        title: 'The best livestock listings for you',
         description:
-          'Approved and active listings with price, breed and location.',
+          'Browse the livestock for sale and find the offer that suits you.',
         cta: 'Livestock marketplace',
-        emptyTitle: 'No active listings yet',
-        emptyText: 'Approved listings will appear here.',
+        allListingsCta: 'All listings',
+        emptyTitle: 'No listings available yet',
+        emptyText: 'Approved and active listings will appear in this section.',
         emptyCta: 'Livestock listings',
         errorText: 'Could not load livestock listings.',
         retry: 'Try again',
@@ -798,6 +836,7 @@ const en: Messages = {
       },
     },
     howItWorks: {
+      eyebrow: 'HOW IT WORKS',
       title: 'How does VetConnect work?',
       description: 'Using the platform is simple and clear.',
       ownerTitle: 'For livestock owners',
@@ -818,6 +857,7 @@ const en: Messages = {
       providerCta: 'Become a provider',
     },
     contact: {
+      eyebrow: 'CONTACT',
       title: 'Contact',
       description:
         'Have questions about VetConnect? Official contact channels will be published here.',

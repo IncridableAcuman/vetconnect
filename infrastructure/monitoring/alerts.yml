@@ -19,6 +19,24 @@ groups:
           summary: "PostgreSQL is unreachable"
           operator_action: "Check the postgres container and its healthcheck; verify disk space before restarting."
 
+      - alert: FrontendDown
+        expr: probe_success{job="blackbox", instance=~".*frontend.*"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "VetConnect frontend is not serving HTTP 200"
+          operator_action: "Check the frontend container and Nginx logs; rebuild the frontend image if assets are missing."
+
+      - alert: ProxyDown
+        expr: probe_success{job="blackbox", instance=~".*proxy.*"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "VetConnect TLS proxy health endpoint is down"
+          operator_action: "Check the proxy container, certificate validity and Nginx error log."
+
       - alert: ContainerRestarted
         expr: delta(vetconnect_container_restarts_total[15m]) > 0
         labels:
@@ -26,6 +44,15 @@ groups:
         annotations:
           summary: "A VetConnect container restarted"
           operator_action: "Inspect `docker inspect` and the container logs for the cause."
+
+      - alert: ContainerUnhealthy
+        expr: vetconnect_container_healthy == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "A VetConnect container reports unhealthy"
+          operator_action: "Run `docker compose -f docker-compose.prod.yml ps` and inspect the failing healthcheck."
 
   - name: vetconnect-http
     rules:

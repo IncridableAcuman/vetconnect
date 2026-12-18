@@ -11,6 +11,7 @@ const SKELETON_COUNT = 3;
 interface FeaturedSectionProps {
   /** Stable anchor id used by the public navigation. */
   id: string;
+  eyebrow: string;
   title: string;
   description: string;
   ctaLabel: string;
@@ -32,6 +33,7 @@ interface FeaturedSectionProps {
  */
 export function FeaturedSection({
   id,
+  eyebrow,
   title,
   description,
   ctaLabel,
@@ -59,16 +61,21 @@ export function FeaturedSection({
       <div className="container">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-mint text-primary">
-              {icon}
-            </span>
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-mint text-primary">
+                {icon}
+              </span>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary sm:text-[13px]">
+                {eyebrow}
+              </p>
+            </div>
             <h2
               id={headingId}
-              className="mt-3 text-2xl font-extrabold tracking-tight text-ink sm:text-[1.7rem]"
+              className="mt-3 break-words text-[1.75rem] font-extrabold leading-tight tracking-tight text-ink sm:text-4xl"
             >
               {title}
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#5b6a60] sm:text-[15px]">
+            <p className="mt-3 text-sm leading-relaxed text-[#5b6a60] sm:text-base">
               {description}
             </p>
           </div>
@@ -76,7 +83,7 @@ export function FeaturedSection({
           <Button
             asChild
             variant="outline"
-            className="w-fit shrink-0 rounded-full border-primary/40 bg-white px-5 text-sm font-semibold text-primary hover:bg-mint hover:text-primary"
+            className="h-11 w-full shrink-0 rounded-full border-primary/40 bg-white px-5 text-sm font-semibold text-primary hover:bg-mint hover:text-primary sm:w-fit"
           >
             <Link to={ctaHref}>
               {ctaLabel}
@@ -89,18 +96,24 @@ export function FeaturedSection({
           <div
             role="status"
             aria-label={copy.loading}
-            className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            className="mt-8 grid gap-5 sm:grid-cols-2 lg:mt-10 lg:grid-cols-3 lg:gap-6"
           >
             {Array.from({ length: SKELETON_COUNT }, (_, index) => (
               <div
                 key={index}
                 style={{ animationDelay: `${index * 60}ms` }}
-                className="animate-stagger-in rounded-2xl border border-[#e3ebe5] bg-white p-5"
+                className="animate-stagger-in rounded-2xl border border-line bg-white p-5"
               >
-                <Skeleton className="h-4 w-2/3" />
-                <Skeleton className="mt-3 h-3 w-1/2" />
-                <Skeleton className="mt-2 h-3 w-3/4" />
-                <Skeleton className="mt-6 h-3 w-1/3" />
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
+                  <div className="min-w-0 flex-1">
+                    <Skeleton className="h-4 w-2/3" />
+                    <Skeleton className="mt-2 h-3 w-1/2" />
+                  </div>
+                </div>
+                <Skeleton className="mt-4 h-3 w-3/4" />
+                <Skeleton className="mt-2 h-3 w-1/2" />
+                <Skeleton className="mt-4 h-11 w-full rounded-xl" />
               </div>
             ))}
             <span className="sr-only">{copy.loading}</span>
@@ -129,14 +142,14 @@ export function FeaturedSection({
             <p className="mt-1 max-w-md text-sm text-[#5b6a60]">{copy.emptyText}</p>
             <Link
               to={ctaHref}
-              className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-primary/80"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-sm text-sm font-semibold text-primary hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               {copy.emptyCta}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         ) : (
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:mt-10 lg:grid-cols-3 lg:gap-6">
             {renderItems()}
           </div>
         )}

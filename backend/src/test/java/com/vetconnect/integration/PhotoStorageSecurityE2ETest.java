@@ -51,8 +51,7 @@ class PhotoStorageSecurityE2ETest extends AbstractPostgresIntegrationTest {
 
     private static final String PASSWORD = "Password123";
     private static final String ADMIN_PASSWORD = "AdminPassword1";
-    private static final byte[] PNG_SIGNATURE = new byte[]{
-            (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3};
+    private static final byte[] VALID_PNG = TestImageFixtures.png(4, 4);
 
     @Autowired private ApiTestClient restTemplate;
     @Autowired private JdbcTemplate jdbcTemplate;
@@ -81,7 +80,7 @@ class PhotoStorageSecurityE2ETest extends AbstractPostgresIntegrationTest {
         // trusted to override the detected signature.
         ResponseEntity<Map> response = upload(
                 owner.accessToken(), listingId,
-                namedResource(PNG_SIGNATURE, "photo.png"), MediaType.IMAGE_JPEG);
+                namedResource(VALID_PNG, "photo.png"), MediaType.IMAGE_JPEG);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
         assertThat(codeOf(response)).isEqualTo("UNSUPPORTED_MEDIA_TYPE");
@@ -95,7 +94,7 @@ class PhotoStorageSecurityE2ETest extends AbstractPostgresIntegrationTest {
 
         ResponseEntity<Map> uploaded = upload(
                 owner.accessToken(), listingId,
-                namedResource(PNG_SIGNATURE, "../../evil.png"), null);
+                namedResource(VALID_PNG, "../../evil.png"), null);
         assertThat(uploaded.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         UUID photoId = UUID.fromString(String.valueOf(data(uploaded).get("id")));
         assertThat(String.valueOf(data(uploaded).get("url")))
@@ -124,13 +123,13 @@ class PhotoStorageSecurityE2ETest extends AbstractPostgresIntegrationTest {
         Session admin = registerWithRole("ADMIN", ADMIN_PASSWORD);
         UUID listingId = createListing(owner);
         ResponseEntity<Map> uploaded = upload(
-                owner.accessToken(), listingId, namedResource(PNG_SIGNATURE, "cow.png"), null);
+                owner.accessToken(), listingId, namedResource(VALID_PNG, "cow.png"), null);
         assertThat(uploaded.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         UUID photoId = UUID.fromString(String.valueOf(data(uploaded).get("id")));
 
         // Guest upload attempt (no credentials at all).
         ResponseEntity<Map> guestUpload = upload(
-                null, listingId, namedResource(PNG_SIGNATURE, "cow.png"), null);
+                null, listingId, namedResource(VALID_PNG, "cow.png"), null);
         assertThat(guestUpload.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(photoCount(listingId)).isEqualTo(1);
 
@@ -167,7 +166,7 @@ class PhotoStorageSecurityE2ETest extends AbstractPostgresIntegrationTest {
         ResponseEntity<String> response = restTemplate.exchange(
                 "/api/v1/my/livestock/" + listingId + "/photos", HttpMethod.POST,
                 multipartEntity(owner.accessToken(),
-                        namedResource(PNG_SIGNATURE, "cow.png"), null),
+                        namedResource(VALID_PNG, "cow.png"), null),
                 String.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);

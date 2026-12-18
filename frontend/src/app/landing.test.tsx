@@ -338,7 +338,7 @@ describe('landing navigation', () => {
     fireEvent.click(within(desktopNav()).getByRole('link', { name: 'Dorixonalar' }));
 
     expect(
-      await screen.findByRole('heading', { name: 'Veterinariya dorixonalari' }),
+      await screen.findByRole('heading', { level: 2, name: 'Kerakli dorixonani oson toping' }),
     ).toBeInTheDocument();
     await waitFor(() => expect(window.location.hash).toBe('#dorixonalar'));
     expect(window.location.pathname).toBe('/');
@@ -400,7 +400,7 @@ describe('landing section API states', () => {
 
     expect(await screen.findByText('Hozircha tasdiqlangan veterinar yo‘q')).toBeInTheDocument();
     expect(screen.getByText('Hozircha tasdiqlangan dorixona yo‘q')).toBeInTheDocument();
-    expect(screen.getByText('Hozircha faol e’lon yo‘q')).toBeInTheDocument();
+    expect(screen.getByText('Hozircha e’lonlar mavjud emas')).toBeInTheDocument();
 
     const emptyLinks = screen.getAllByRole('link', { name: /katalogi|Chorva e’lonlari/ });
     expect(emptyLinks.length).toBeGreaterThanOrEqual(3);

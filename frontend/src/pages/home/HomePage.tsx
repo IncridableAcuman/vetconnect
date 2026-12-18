@@ -2,12 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, type ComponentType } from 'react';
 import {
   ArrowRight,
+  Building2,
   CheckCircle2,
   ClipboardList,
   Cross,
-  HeartPulse,
   Mail,
-  Search,
   ShieldCheck,
   Stethoscope,
   Store,
@@ -18,45 +17,54 @@ import { fetchLivestock, livestockQueryKeys } from '@/entities/livestock';
 import { fetchPharmacies, pharmacyQueryKeys } from '@/entities/pharmacy';
 import { fetchVeterinarians, veterinarianQueryKeys } from '@/entities/veterinarian';
 import { useI18n } from '@/shared/i18n';
+import { cn } from '@/shared/lib/cn';
 import { scrollBehavior } from '@/shared/lib/scroll';
 import { BrandMark } from '@/shared/ui/brand-mark';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Reveal } from '@/shared/ui/reveal';
 import { LivestockCard } from '@/widgets/livestock-card';
 import { PharmacyCard } from '@/widgets/pharmacy-card';
 import { VeterinarianCard } from '@/widgets/veterinarian-card';
 import { FeaturedSection } from './ui/FeaturedSection';
+import { FeaturedLivestockSection } from './ui/FeaturedLivestockSection';
 
 type ServiceKey = 'veterinarians' | 'pharmacies' | 'livestock';
 
 type UiIcon = ComponentType<{ className?: string }>;
 
 const FEATURED_SIZE = 3;
+/** Four cards fill the 4-column row on wide screens; the same page also feeds the counts. */
+const FEATURED_LIVESTOCK_SIZE = 4;
 const FEATURED_SORT = 'createdAt,desc';
 
 const SERVICES: readonly {
   key: ServiceKey;
   href: string;
-  image: string;
   icon: UiIcon;
+  iconBg: string;
+  iconColor: string;
 }[] = [
   {
     key: 'veterinarians',
     href: '/veterinarians',
-    image: '/images/veterinarian.jpg',
-    icon: HeartPulse,
+    icon: Stethoscope,
+    iconBg: 'bg-mint',
+    iconColor: 'text-primary',
   },
   {
     key: 'pharmacies',
     href: '/pharmacies',
-    image: '/images/pharmacy.jpg',
-    icon: Cross,
+    icon: Building2,
+    iconBg: 'bg-info-soft',
+    iconColor: 'text-info',
   },
   {
     key: 'livestock',
     href: '/livestock',
-    image: '/images/cattle.jpg',
     icon: BrandMark,
+    iconBg: 'bg-warning-soft',
+    iconColor: 'text-warning',
   },
 ] as const;
 
@@ -75,8 +83,8 @@ export function HomePage() {
   });
 
   const livestockQuery = useQuery({
-    queryKey: livestockQueryKeys.list({}, 0, FEATURED_SIZE, FEATURED_SORT),
-    queryFn: () => fetchLivestock({}, 0, FEATURED_SIZE, FEATURED_SORT),
+    queryKey: livestockQueryKeys.list({}, 0, FEATURED_LIVESTOCK_SIZE, FEATURED_SORT),
+    queryFn: () => fetchLivestock({}, 0, FEATURED_LIVESTOCK_SIZE, FEATURED_SORT),
   });
 
   // Anchor navigation: works when landing directly on `/#section` and when the
@@ -96,7 +104,7 @@ export function HomePage() {
 
   const veterinarians = (veterinariansQuery.data?.items ?? []).slice(0, FEATURED_SIZE);
   const pharmacies = (pharmaciesQuery.data?.items ?? []).slice(0, FEATURED_SIZE);
-  const livestock = (livestockQuery.data?.items ?? []).slice(0, FEATURED_SIZE);
+  const livestock = (livestockQuery.data?.items ?? []).slice(0, FEATURED_LIVESTOCK_SIZE);
 
   const stats = [
     {
@@ -128,71 +136,57 @@ export function HomePage() {
     <div className="overflow-x-hidden bg-white">
       {/* ------------------------------- Hero ------------------------------- */}
       <section className="relative overflow-hidden bg-mint" aria-labelledby="hero-heading">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-24 top-10 h-64 w-64 animate-float rounded-full bg-primary/5 blur-2xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-1/3 h-48 w-48 animate-float-slow rounded-full bg-primary/10 blur-3xl"
-        />
-
-        <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-[60%] animate-fade-in lg:block">
-          <img
-            src="/images/hero-cattle.jpg"
-            alt={t.hero.imageAlt}
-            className="h-full w-full object-cover object-[58%_center]"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-mint via-mint/35 to-transparent" />
-        </div>
-
         <div className="container relative z-10">
-          <div className="max-w-xl py-14 lg:py-20">
-            <h1
-              id="hero-heading"
-              className="animate-fade-up text-[2.25rem] font-extrabold leading-[1.12] tracking-tight text-ink sm:text-5xl lg:text-[3.4rem]"
-            >
-              {t.hero.title} <span className="text-primary">{t.hero.accent}</span>
-            </h1>
-            <p
-              className="mt-5 max-w-md animate-fade-up text-base font-medium leading-relaxed text-[#445049] sm:text-[1.05rem]"
-              style={{ animationDelay: '120ms' }}
-            >
-              {t.hero.description}
-            </p>
-            <div
-              className="mt-8 flex animate-fade-up flex-wrap items-center gap-3"
-              style={{ animationDelay: '220ms' }}
-            >
-              <Button
-                asChild
-                className="h-12 rounded-full bg-primary px-6 text-[15px] font-semibold text-white shadow-sm transition-transform duration-300 hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0"
-              >
-                <a href="#xizmatlar">
-                  <Search className="h-[18px] w-[18px]" aria-hidden="true" />
-                  {t.hero.primaryCta}
-                  <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />
-                </a>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                className="h-12 rounded-full border-primary/40 bg-white/80 px-6 text-[15px] font-semibold text-primary transition-transform duration-300 hover:-translate-y-0.5 hover:bg-white hover:text-primary active:translate-y-0"
-              >
-                <Link to="/livestock">
-                  <ClipboardList className="h-[18px] w-[18px]" aria-hidden="true" />
-                  {t.hero.secondaryCta}
-                </Link>
-              </Button>
+          <div className="max-w-5xl py-14 lg:py-24">
+            <div className="lg:grid lg:grid-cols-2 lg:gap-10 lg:items-center">
+              <div className="lg:pr-10">
+                <div className="flex items-center gap-2 mb-6">
+                  <Badge>{t.hero.eyebrow}</Badge>
+                </div>
+                <h1
+                  id="hero-heading"
+                  className="text-4xl font-extrabold leading-[1.12] tracking-tight text-ink sm:text-5xl lg:text-6xl"
+                >
+                  {t.hero.title} <span className="text-primary">{t.hero.accent}</span>
+                </h1>
+                <p className="mt-6 max-w-lg text-lg leading-relaxed text-[#445049] sm:text-xl">
+                  {t.hero.description}
+                </p>
+                <div className="mt-10 flex flex-col sm:flex-row gap-4">
+                  <Button
+                    asChild
+                    className="w-full sm:w-auto h-12 rounded-full bg-primary px-6 text-sm font-semibold text-white shadow-sm hover:bg-primary/90"
+                  >
+                    <Link to="/veterinarians">
+                      <Stethoscope className="h-5 w-5 shrink-0" aria-hidden="true" />
+                      {t.hero.primaryCta}
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="w-full sm:w-auto h-12 rounded-full border-primary/40 bg-white px-6 text-sm font-semibold text-primary shadow-sm hover:bg-mint hover:text-primary/90"
+                  >
+                    <Link to="/livestock">
+                      <ClipboardList className="h-5 w-5 shrink-0" aria-hidden="true" />
+                      {t.hero.secondaryCta}
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+              <div className="lg:pl-10 mt-8 lg:mt-0">
+                <div className="relative h-[360px] w-full rounded-2xl overflow-hidden shadow-[0_24px_48px_-24px_rgba(13,43,29,0.10)] sm:h-[440px]">
+                  <img
+                    src="/images/hero-cattle.jpg"
+                    alt={t.hero.imageAlt}
+                    className="h-full w-full object-cover object-center"
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
+                  />
+                </div>
+              </div>
             </div>
-          </div>
-
-          <div className="animate-fade-in pb-10 lg:hidden" style={{ animationDelay: '260ms' }}>
-            <img
-              src="/images/hero-cattle.jpg"
-              alt={t.hero.imageAlt}
-              className="h-48 w-full rounded-2xl object-cover object-[58%_center] shadow-[0_18px_40px_-28px_rgba(13,43,29,0.55)] sm:h-64"
-            />
           </div>
         </div>
       </section>
@@ -201,70 +195,72 @@ export function HomePage() {
       <section
         id="xizmatlar"
         aria-labelledby="xizmatlar-heading"
-        className="container relative z-20 -mt-12 scroll-mt-24 lg:-mt-16"
+        className="scroll-mt-24 bg-white py-12 lg:py-16"
       >
-        <div className="rounded-3xl border border-[#e3ebe5] bg-white p-5 shadow-[0_18px_40px_-28px_rgba(13,43,29,0.55)] sm:p-6">
-          <div className="mb-5 flex flex-col gap-2 px-1 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2
-                id="xizmatlar-heading"
-                className="text-xl font-extrabold tracking-tight text-ink sm:text-2xl"
-              >
-                {t.landing.servicesTitle}
-              </h2>
-              <p className="mt-1 max-w-xl text-sm leading-relaxed text-[#5b6a60]">
-                {t.landing.servicesDescription}
-              </p>
-            </div>
+        <div className="container">
+          <div className="mx-auto max-w-3xl text-center">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary sm:text-[13px]">
+              {t.landing.servicesEyebrow}
+            </p>
+            <h2
+              id="xizmatlar-heading"
+              className="mt-3 text-[1.75rem] font-extrabold leading-tight tracking-tight text-ink sm:text-4xl"
+            >
+              {t.landing.servicesTitle}
+            </h2>
+            <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-[#5b6a60] sm:text-base">
+              {t.landing.servicesDescription}
+            </p>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-3">
+          <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:mt-12 lg:grid-cols-3 lg:gap-6" role="list">
             {SERVICES.map((service, index) => {
               const Icon = service.icon;
               const copy = t.services[service.key];
               return (
-                <Reveal key={service.key} delay={index * 110}>
-                  <article className="group flex h-full overflow-hidden rounded-2xl border border-[#e3ebe5] bg-white transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-[0_26px_50px_-28px_rgba(13,43,29,0.55)] sm:flex-row">
-                    <div className="flex flex-1 flex-col p-5">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-mint text-primary transition-transform duration-300 group-hover:scale-110">
-                        <Icon className="h-[22px] w-[22px]" aria-hidden="true" />
-                      </span>
-                      <h3 className="mt-3 text-[17px] font-bold text-ink">{copy.title}</h3>
-                      <p className="mt-1 max-w-[210px] text-[13px] leading-snug text-muted-foreground">
+                <li key={service.key} className="h-full">
+                  <Reveal delay={index * 110} className="h-full">
+                    <Link
+                      to={service.href}
+                      className="group flex h-full flex-col rounded-2xl border border-line bg-white p-6 transition-[transform,border-color,box-shadow,background-color] duration-300 ease-expo hover:-translate-y-1 hover:border-primary/30 hover:shadow-[0_20px_40px_-24px_rgba(13,43,29,0.15)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:translate-y-0 active:bg-subtle sm:p-7"
+                    >
+                      <div
+                        aria-hidden="true"
+                        className={cn(
+                          'flex h-12 w-12 shrink-0 items-center justify-center rounded-xl',
+                          service.iconBg,
+                          service.iconColor,
+                        )}
+                      >
+                        <Icon className="h-6 w-6" />
+                      </div>
+                      <h3 className="mt-5 text-xl font-bold tracking-tight text-ink">
+                        {copy.title}
+                      </h3>
+                      <p className="mt-2.5 text-sm leading-relaxed text-[#5b6a60] sm:text-[15px]">
                         {copy.description}
                       </p>
-                      <Link
-                        to={service.href}
-                        className="mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-semibold text-primary hover:text-primary/80"
-                      >
-                        {copy.view}
+                      <span className="mt-auto inline-flex items-center gap-2 pt-6 text-sm font-semibold text-primary">
+                        {copy.cta}
                         <ArrowRight
-                          className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1"
+                          className="h-4 w-4 shrink-0 transition-transform duration-300 ease-expo group-hover:translate-x-1"
                           aria-hidden="true"
                         />
-                      </Link>
-                    </div>
-                    <div className="relative h-32 w-full shrink-0 overflow-hidden sm:h-auto sm:w-[44%]">
-                      <img
-                        src={service.image}
-                        alt={copy.alt}
-                        loading="lazy"
-                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                      />
-                      <div className="absolute inset-0 hidden bg-gradient-to-r from-white via-white/30 to-transparent sm:block" />
-                    </div>
-                  </article>
-                </Reveal>
+                      </span>
+                    </Link>
+                  </Reveal>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </div>
       </section>
 
       {/* ----------------------- Real platform counts ----------------------- */}
       {hasStats || statsLoading ? (
-        <section aria-label={t.stats.ariaLabel} className="container mt-8">
-          <Reveal className="rounded-2xl bg-mint px-6 py-6">
+        <section aria-label={t.stats.ariaLabel} className="scroll-mt-24 bg-white py-12 lg:py-16">
+          <Reveal className="container">
+            <div className="rounded-2xl bg-mint px-6 py-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-base font-bold text-ink">{t.stats.title}</h2>
@@ -279,7 +275,7 @@ export function HomePage() {
                     <li key={stat.key}>
                       <Link
                         to={stat.href}
-                        className="group flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="group flex min-h-[44px] items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <Icon
                           className="h-7 w-7 shrink-0 text-primary transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110"
@@ -306,13 +302,15 @@ export function HomePage() {
                 })}
               </ul>
             </div>
+            </div>
           </Reveal>
-        </section>
+      </section>
       ) : null}
 
       {/* --------------------------- Veterinarians ------------------------- */}
       <FeaturedSection
         id="veterinarlar"
+        eyebrow={t.landing.featured.veterinarians.eyebrow}
         title={t.landing.featured.veterinarians.title}
         description={t.landing.featured.veterinarians.description}
         ctaLabel={t.landing.featured.veterinarians.cta}
@@ -333,6 +331,7 @@ export function HomePage() {
       {/* ----------------------------- Pharmacies -------------------------- */}
       <FeaturedSection
         id="dorixonalar"
+        eyebrow={t.landing.featured.pharmacies.eyebrow}
         title={t.landing.featured.pharmacies.title}
         description={t.landing.featured.pharmacies.description}
         ctaLabel={t.landing.featured.pharmacies.cta}
@@ -352,14 +351,10 @@ export function HomePage() {
       />
 
       {/* ------------------------------ Livestock -------------------------- */}
-      <FeaturedSection
+      <FeaturedLivestockSection
         id="chorva-elonlari"
-        title={t.landing.featured.livestock.title}
-        description={t.landing.featured.livestock.description}
-        ctaLabel={t.landing.featured.livestock.cta}
-        ctaHref="/livestock"
         copy={t.landing.featured.livestock}
-        icon={<BrandMark className="h-[22px] w-[22px]" aria-hidden="true" />}
+        ctaHref="/livestock"
         isLoading={livestockQuery.isLoading}
         isError={livestockQuery.isError}
         itemCount={livestock.length}
@@ -379,21 +374,23 @@ export function HomePage() {
       >
         <div className="container">
           <div className="max-w-2xl">
-            <span className="block h-1 w-12 rounded-full bg-primary" aria-hidden="true" />
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary sm:text-[13px]">
+              {t.landing.howItWorks.eyebrow}
+            </p>
             <h2
               id="qanday-ishlaydi-heading"
-              className="mt-3 text-2xl font-extrabold tracking-tight text-ink sm:text-[1.7rem]"
+              className="mt-3 text-[1.75rem] font-extrabold leading-tight tracking-tight text-ink sm:text-4xl"
             >
               {t.landing.howItWorks.title}
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#5b6a60] sm:text-[15px]">
+            <p className="mt-3 text-sm leading-relaxed text-[#5b6a60] sm:text-base">
               {t.landing.howItWorks.description}
             </p>
           </div>
 
           <div className="mt-6 grid gap-4 lg:grid-cols-2">
             <Reveal className="h-full">
-              <div className="h-full rounded-2xl border border-[#e3ebe5] bg-white p-6">
+              <div className="h-full rounded-2xl border border-line bg-white p-6">
                 <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
                   <UserRound className="h-5 w-5 text-primary" aria-hidden="true" />
                   {t.landing.howItWorks.ownerTitle}
@@ -415,11 +412,11 @@ export function HomePage() {
                   <Button
                     asChild
                     variant="outline"
-                    className="rounded-full border-primary/40 text-primary hover:bg-mint hover:text-primary"
+                    className="h-11 rounded-full border-primary/40 text-primary hover:bg-mint hover:text-primary"
                   >
                     <Link to="/livestock">{t.landing.featured.livestock.cta}</Link>
                   </Button>
-                  <Button asChild variant="ghost" className="rounded-full text-primary hover:bg-mint hover:text-primary">
+                  <Button asChild variant="ghost" className="h-11 rounded-full text-primary hover:bg-mint hover:text-primary">
                     <Link to="/register">{t.actions.register}</Link>
                   </Button>
                 </div>
@@ -427,7 +424,7 @@ export function HomePage() {
             </Reveal>
 
             <Reveal delay={120} className="h-full">
-              <div className="h-full rounded-2xl border border-[#e3ebe5] bg-white p-6">
+              <div className="h-full rounded-2xl border border-line bg-white p-6">
                 <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
                   <ShieldCheck className="h-5 w-5 text-primary" aria-hidden="true" />
                   {t.landing.howItWorks.providerTitle}
@@ -446,7 +443,7 @@ export function HomePage() {
                   ))}
                 </ol>
                 <div className="mt-5">
-                  <Button asChild className="rounded-full bg-primary text-white hover:bg-primary/90">
+                  <Button asChild className="h-12 rounded-full bg-primary text-white hover:bg-primary/90">
                     <Link to="/provider-application">{t.landing.howItWorks.providerCta}</Link>
                   </Button>
                 </div>
@@ -460,18 +457,20 @@ export function HomePage() {
       <section
         id="haqida"
         aria-labelledby="haqida-heading"
-        className="container scroll-mt-24 py-12 lg:py-16"
+        className="scroll-mt-24 bg-white py-12 lg:py-16"
       >
-        <div className="grid items-start gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-12">
+        <div className="container grid items-start gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-12">
           <Reveal>
-            <span className="block h-1 w-12 rounded-full bg-primary" aria-hidden="true" />
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary sm:text-[13px]">
+              {t.landing.about.eyebrow}
+            </p>
             <h2
               id="haqida-heading"
-              className="mt-3 text-2xl font-extrabold tracking-tight text-ink sm:text-[1.7rem]"
+              className="mt-3 text-[1.75rem] font-extrabold leading-tight tracking-tight text-ink sm:text-4xl"
             >
               {t.landing.about.title}
             </h2>
-            <div className="mt-3 space-y-3 text-sm leading-relaxed text-[#4f5f55] sm:text-[15px]">
+            <div className="mt-3 space-y-3 text-sm leading-relaxed text-[#4f5f55] sm:text-base">
               {t.landing.about.paragraphs.map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
               ))}
@@ -534,17 +533,16 @@ export function HomePage() {
       >
         <div className="container">
           <div className="mx-auto max-w-3xl text-center">
-            <span
-              className="mx-auto block h-1 w-12 rounded-full bg-primary"
-              aria-hidden="true"
-            />
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary sm:text-[13px]">
+              {t.landing.contact.eyebrow}
+            </p>
             <h2
               id="boglanish-heading"
-              className="mt-3 text-2xl font-extrabold tracking-tight text-ink sm:text-[1.7rem]"
+              className="mt-3 text-[1.75rem] font-extrabold leading-tight tracking-tight text-ink sm:text-4xl"
             >
               {t.landing.contact.title}
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#5b6a60] sm:text-[15px]">
+            <p className="mt-3 text-sm leading-relaxed text-[#5b6a60] sm:text-base">
               {t.landing.contact.description}
             </p>
           </div>
@@ -560,13 +558,13 @@ export function HomePage() {
               {t.landing.contact.unavailableText}
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-              <Button asChild className="rounded-full bg-primary text-white hover:bg-primary/90">
+              <Button asChild className="h-12 rounded-full bg-primary text-white hover:bg-primary/90">
                 <Link to="/register">{t.landing.contact.registerCta}</Link>
               </Button>
               <Button
                 asChild
                 variant="outline"
-                className="rounded-full border-primary/40 text-primary hover:bg-mint hover:text-primary"
+                className="h-11 rounded-full border-primary/40 text-primary hover:bg-mint hover:text-primary"
               >
                 <Link to="/provider-application">{t.landing.contact.providerCta}</Link>
               </Button>
