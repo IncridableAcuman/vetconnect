@@ -249,6 +249,7 @@ public final class LivestockDtos {
             UUID reviewedBy,
             Instant reviewedAt,
             boolean isOwnerBlocked,
+            Instant deletedAt,
             List<LivestockPhotoDto> photos,
             Instant createdAt,
             Instant updatedAt

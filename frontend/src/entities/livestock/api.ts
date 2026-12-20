@@ -21,8 +21,8 @@ export const livestockQueryKeys = {
   detail: (id: string) => [...livestockQueryKeys.details(), id] as const,
   myListings: ['livestock', 'me'] as const,
   myListing: (id: string) => ['livestock', 'me', id] as const,
-  moderation: (status: LivestockApprovalStatus | 'ALL', page: number, size: number) =>
-    ['livestock', 'moderation', { status, page, size }] as const,
+  moderation: (status: LivestockApprovalStatus | 'ALL', page: number, size: number, deleted?: boolean) =>
+    ['livestock', 'moderation', { status, page, size, deleted }] as const,
   moderationDetail: (id: string) => ['livestock', 'moderation', 'detail', id] as const,
 };
 
@@ -96,9 +96,10 @@ export function setPrimaryLivestockPhoto(id: string, photoId: string): Promise<L
 }
 
 // Admin
-export function fetchModerationLivestock(status: LivestockApprovalStatus | 'ALL', page: number, size: number): Promise<PageResponse<LivestockModeration>> {
+export function fetchModerationLivestock(status: LivestockApprovalStatus | 'ALL', page: number, size: number, deleted?: boolean): Promise<PageResponse<LivestockModeration>> {
   const params = new URLSearchParams();
   params.set('page', String(page)); params.set('size', String(size)); params.set('status', status);
+  if (deleted !== undefined) params.set('deleted', String(deleted));
   return apiGet<PageResponse<LivestockModeration>>(`/admin/livestock?${params.toString()}`);
 }
 export function fetchModerationLivestockDetail(id: string): Promise<LivestockModeration> {
@@ -109,4 +110,16 @@ export function approveLivestock(id: string): Promise<LivestockModeration> {
 }
 export function rejectLivestock(id: string, reason: string): Promise<LivestockModeration> {
   return apiPost<LivestockModeration>(`/admin/livestock/${id}/reject`, { reason });
+}
+export function activateAdminLivestock(id: string): Promise<LivestockModeration> {
+  return apiPost<LivestockModeration>(`/admin/livestock/${id}/activate`);
+}
+export function deactivateAdminLivestock(id: string): Promise<LivestockModeration> {
+  return apiPost<LivestockModeration>(`/admin/livestock/${id}/deactivate`);
+}
+export function deleteAdminLivestock(id: string): Promise<void> {
+  return apiDelete(`/admin/livestock/${id}`);
+}
+export function restoreAdminLivestock(id: string): Promise<LivestockModeration> {
+  return apiPost<LivestockModeration>(`/admin/livestock/${id}/restore`);
 }

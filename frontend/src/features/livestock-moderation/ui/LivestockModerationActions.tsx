@@ -2,10 +2,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { CheckCircle2, CircleAlert, ShieldCheck, XCircle } from 'lucide-react';
 import {
+  activateAdminLivestock,
   approveLivestock,
+  deactivateAdminLivestock,
+  deleteAdminLivestock,
   livestockQueryKeys,
   rejectLivestock,
+  restoreAdminLivestock,
   type LivestockApprovalStatus,
+  type LivestockListingStatus,
   type LivestockModeration,
 } from '@/entities/livestock';
 import { ApiClientError } from '@/shared/api/apiClient';
@@ -20,6 +25,8 @@ const MAX_REASON = 2000;
 interface LivestockModerationActionsProps {
   listingId: string;
   moderationStatus: LivestockApprovalStatus;
+  listingStatus?: LivestockListingStatus;
+  deletedAt?: string | null;
   onReviewed?: (listing: LivestockModeration) => void;
 }
 
@@ -32,10 +39,15 @@ interface LivestockModerationActionsProps {
 export function LivestockModerationActions({
   listingId,
   moderationStatus,
+  listingStatus = 'ACTIVE',
+  deletedAt = null,
   onReviewed,
 }: LivestockModerationActionsProps) {
   const queryClient = useQueryClient();
   const [confirmApprove, setConfirmApprove] = useState(false);
+  const [confirmToggleActive, setConfirmToggleActive] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmRestore, setConfirmRestore] = useState(false);
   const [rejectMode, setRejectMode] = useState(false);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string | null>(null);
@@ -75,6 +87,51 @@ export function LivestockModerationActions({
     onError: (error) => setFormError(messageOf(error)),
   });
 
+  const toggleActiveMutation = useMutation({
+    mutationFn: () =>
+      listingStatus === 'ACTIVE' ? deactivateAdminLivestock(listingId) : activateAdminLivestock(listingId),
+    onSuccess: async (listing) => {
+      setConfirmToggleActive(false);
+      setFormError(null);
+      setNotice(listing.listingStatus === 'ACTIVE' ? 'E’lon faollashtirildi.' : 'E’lon nofaol qilindi.');
+      await invalidate();
+      onReviewed?.(listing);
+    },
+    onError: (error) => {
+      setConfirmToggleActive(false);
+      setFormError(messageOf(error));
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: () => deleteAdminLivestock(listingId),
+    onSuccess: async () => {
+      setConfirmDelete(false);
+      setFormError(null);
+      setNotice('E’lon o‘chirildi.');
+      await invalidate();
+    },
+    onError: (error) => {
+      setConfirmDelete(false);
+      setFormError(messageOf(error));
+    },
+  });
+
+  const restoreMutation = useMutation({
+    mutationFn: () => restoreAdminLivestock(listingId),
+    onSuccess: async (listing) => {
+      setConfirmRestore(false);
+      setFormError(null);
+      setNotice('E’lon tiklandi.');
+      await invalidate();
+      onReviewed?.(listing);
+    },
+    onError: (error) => {
+      setConfirmRestore(false);
+      setFormError(messageOf(error));
+    },
+  });
+
   const submitReject = () => {
     const trimmed = reason.trim();
     if (trimmed.length < MIN_REASON) {
@@ -90,9 +147,11 @@ export function LivestockModerationActions({
     rejectMutation.mutate(trimmed);
   };
 
-  const busy = approveMutation.isPending || rejectMutation.isPending;
-  const canApprove = moderationStatus === 'PENDING';
-  const canReject = moderationStatus === 'PENDING' || moderationStatus === 'APPROVED';
+  const busy = approveMutation.isPending || rejectMutation.isPending
+    || toggleActiveMutation.isPending || deleteMutation.isPending || restoreMutation.isPending;
+  const isDeleted = Boolean(deletedAt);
+  const canApprove = !isDeleted && moderationStatus === 'PENDING';
+  const canReject = !isDeleted && (moderationStatus === 'PENDING' || moderationStatus === 'APPROVED');
 
   return (
     <div className="space-y-3">
@@ -107,35 +166,64 @@ export function LivestockModerationActions({
         </p>
       ) : null}
 
-      {canApprove || canReject ? (
-        <div className="flex flex-wrap gap-2">
-          {canApprove ? (
-            <Button
-              type="button"
-              onClick={() => { setFormError(null); setConfirmApprove(true); }}
-              disabled={busy}
-            >
-              <ShieldCheck className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              {approveMutation.isPending ? 'Tasdiqlanmoqda…' : 'Tasdiqlash'}
-            </Button>
-          ) : null}
-          {canReject ? (
+      <div className="flex flex-wrap gap-2">
+        {canApprove ? (
+          <Button
+            type="button"
+            onClick={() => { setFormError(null); setConfirmApprove(true); }}
+            disabled={busy}
+          >
+            <ShieldCheck className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            {approveMutation.isPending ? 'Tasdiqlanmoqda…' : 'Tasdiqlash'}
+          </Button>
+        ) : null}
+        {canReject ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setRejectMode((value) => !value)}
+            disabled={busy}
+            className="text-danger hover:text-danger"
+          >
+            <XCircle className="mr-1.5 h-4 w-4" aria-hidden="true" /> Rad etish
+          </Button>
+        ) : null}
+        {!isDeleted ? (
+          <>
             <Button
               type="button"
               variant="outline"
-              onClick={() => setRejectMode((value) => !value)}
+              onClick={() => { setFormError(null); setConfirmToggleActive(true); }}
               disabled={busy}
-              className="text-danger hover:text-danger"
             >
-              <XCircle className="mr-1.5 h-4 w-4" aria-hidden="true" /> Rad etish
+              {listingStatus === 'ACTIVE' ? 'Nofaol qilish' : 'Faollashtirish'}
             </Button>
-          ) : null}
-        </div>
-      ) : (
+            <Button
+              type="button"
+              variant="outline"
+              className="border-danger/40 text-danger hover:bg-danger-soft"
+              onClick={() => { setFormError(null); setConfirmDelete(true); }}
+              disabled={busy}
+            >
+              O‘chirish
+            </Button>
+          </>
+        ) : (
+          <Button
+            type="button"
+            onClick={() => { setFormError(null); setConfirmRestore(true); }}
+            disabled={busy}
+          >
+            Tiklash
+          </Button>
+        )}
+      </div>
+
+      {!isDeleted && !canApprove && !canReject ? (
         <p className="rounded-lg border border-line bg-subtle px-3 py-2 text-[12px] text-muted-foreground">
           Bu holatda moderatsiya amallari mavjud emas. E’lon qayta yuborilishini egasi amalga oshiradi.
         </p>
-      )}
+      ) : null}
 
       {rejectMode ? (
         <div className="space-y-2 rounded-xl border border-line bg-white p-3">
@@ -168,6 +256,40 @@ export function LivestockModerationActions({
         pending={approveMutation.isPending}
         onConfirm={() => approveMutation.mutate()}
         onCancel={() => setConfirmApprove(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmToggleActive}
+        title={listingStatus === 'ACTIVE' ? 'E’lonni nofaol qilasizmi?' : 'E’lonni faollashtirasizmi?'}
+        description={
+          listingStatus === 'ACTIVE'
+            ? 'Nofaol e’lon ommaviy katalogda ko‘rinmaydi, lekin tasdiqlash holati saqlanadi.'
+            : 'Faollashtirilgach tasdiqlangan e’lon yana ommaviy katalogda ko‘rinadi.'
+        }
+        confirmLabel={listingStatus === 'ACTIVE' ? 'Nofaol qilish' : 'Faollashtirish'}
+        pending={toggleActiveMutation.isPending}
+        onConfirm={() => toggleActiveMutation.mutate()}
+        onCancel={() => setConfirmToggleActive(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Ushbu e’lonni o‘chirasizmi?"
+        description="E’lon ommaviy katalog va egasi panelidan yashiriladi, keyinchalik tiklash mumkin."
+        confirmLabel="O‘chirish"
+        pending={deleteMutation.isPending}
+        onConfirm={() => deleteMutation.mutate()}
+        onCancel={() => setConfirmDelete(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmRestore}
+        title="O‘chirilgan e’lonni tiklaysizmi?"
+        description="E’lon avvalgi moderatsiya va e’lon holati bilan tiklanadi."
+        confirmLabel="Tiklash"
+        pending={restoreMutation.isPending}
+        onConfirm={() => restoreMutation.mutate()}
+        onCancel={() => setConfirmRestore(false)}
       />
     </div>
   );

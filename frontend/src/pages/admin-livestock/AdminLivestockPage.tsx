@@ -46,11 +46,12 @@ const FILTERS: { key: StatusFilter; label: string }[] = [
 export function AdminLivestockPage() {
   const [status, setStatus] = useState<StatusFilter>('PENDING');
   const [page, setPage] = useState(0);
+  const [showDeleted, setShowDeleted] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const listQuery = useQuery({
-    queryKey: livestockQueryKeys.moderation(status, page, PAGE_SIZE),
-    queryFn: () => fetchModerationLivestock(status, page, PAGE_SIZE),
+    queryKey: livestockQueryKeys.moderation(status, page, PAGE_SIZE, showDeleted ? true : undefined),
+    queryFn: () => fetchModerationLivestock(status, page, PAGE_SIZE, showDeleted ? true : undefined),
   });
 
   const items = listQuery.data?.items ?? [];
@@ -93,6 +94,19 @@ export function AdminLivestockPage() {
             {item.label}
           </button>
         ))}
+        <button
+          type="button"
+          aria-pressed={showDeleted}
+          onClick={() => { setShowDeleted((value) => !value); setPage(0); setExpandedId(null); }}
+          className={cn(
+            'rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-colors',
+            showDeleted
+              ? 'border-danger/20 bg-danger-soft text-danger'
+              : 'border-line bg-white text-muted-foreground hover:text-ink',
+          )}
+        >
+          O‘chirilganlar
+        </button>
       </div>
 
       {listQuery.isLoading ? (
@@ -149,9 +163,9 @@ function ModerationCard({
   const detailQuery = useQuery({
     queryKey: livestockQueryKeys.moderationDetail(listing.id),
     queryFn: () => fetchModerationLivestockDetail(listing.id),
-    enabled: expanded,
+    enabled: expanded && !listing.deletedAt,
   });
-  const data = detailQuery.data ?? listing;
+  const data = listing.deletedAt ? listing : (detailQuery.data ?? listing);
   const primary = listing.photos.find((photo) => photo.primary) ?? listing.photos[0];
 
   return (
@@ -245,7 +259,12 @@ function ModerationCard({
                 <p className="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-ink">{data.description}</p>
               </div>
 
-              <LivestockModerationActions listingId={data.id} moderationStatus={data.moderationStatus} />
+              <LivestockModerationActions
+                listingId={data.id}
+                moderationStatus={data.moderationStatus}
+                listingStatus={data.listingStatus}
+                deletedAt={data.deletedAt}
+              />
             </>
           )}
         </div>

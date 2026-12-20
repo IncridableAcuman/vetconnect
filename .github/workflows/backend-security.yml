@@ -32,8 +32,19 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Backend tests (includes architecture tests)
+      - name: Backend tests (includes architecture and Liquibase migration tests)
         run: ./gradlew --no-daemon test --max-workers=1
+
+      - name: Upload backend test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: |
+            backend/build/reports/tests/test
+            backend/build/test-results/test
+          if-no-files-found: warn
+          retention-days: 14
 
   sca:
     runs-on: ubuntu-latest

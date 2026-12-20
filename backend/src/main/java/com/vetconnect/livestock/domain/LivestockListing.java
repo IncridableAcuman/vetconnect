@@ -203,6 +203,17 @@ public class LivestockListing extends BaseAuditableEntity {
         this.deletedAt = Objects.requireNonNull(now, "deletedAt");
     }
 
+    /**
+     * ADMIN restore of a soft-deleted listing. Moderation and listing status are
+     * preserved exactly as they were before deletion.
+     */
+    public void restore() {
+        if (this.deletedAt == null) {
+            throw LivestockErrors.invalidStateTransition("Listing is not deleted");
+        }
+        this.deletedAt = null;
+    }
+
     public void markOwnerBlocked() {
         this.ownerBlocked = true;
     }

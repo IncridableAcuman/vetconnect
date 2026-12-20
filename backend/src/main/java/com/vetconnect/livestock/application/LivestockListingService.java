@@ -111,6 +111,10 @@ public class LivestockListingService implements LivestockModerationPort {
         validateLocation(details.regionId(), details.districtId());
         LivestockListing listing = LivestockListing.create(ownerUserId, details);
         listing = listingRepository.save(listing);
+        notifyOwner(listing, "LIVESTOCK_CREATED", "LISTING",
+                "Listing submitted",
+                "Your livestock listing was submitted for review.",
+                "livestock.created:" + listing.getId());
         return toOwnerDto(listing);
     }
 
@@ -151,8 +155,22 @@ public class LivestockListingService implements LivestockModerationPort {
         LivestockListing listing = findActiveOwned(ownerUserId, listingId);
         LivestockListingDetails details = toDetails(command);
         validateLocation(details.regionId(), details.districtId());
+        ApprovalStatus previousModeration = listing.getModerationStatus();
         listing.updateDetails(details); // sensitive-edit reapproval in domain
-        return toOwnerDto(listingRepository.save(listing));
+        LivestockListing saved = listingRepository.save(listing);
+        if (previousModeration == ApprovalStatus.APPROVED
+                && saved.getModerationStatus() == ApprovalStatus.PENDING) {
+            notifyOwner(saved, "LIVESTOCK_SUBMITTED", "LISTING",
+                    "Listing submitted for review",
+                    "Your updated listing is awaiting moderation again.",
+                    null);
+        } else {
+            notifyOwner(saved, "LIVESTOCK_UPDATED", "LISTING",
+                    "Listing updated",
+                    "Your livestock listing was updated.",
+                    null);
+        }
+        return toOwnerDto(saved);
     }
 
     /** Non-sensitive listing-status change; no reapproval. */
@@ -165,7 +183,22 @@ public class LivestockListingService implements LivestockModerationPort {
         requireOwner(ownerUserId);
         LivestockListing listing = findActiveOwned(ownerUserId, listingId);
         listing.changeListingStatus(status);
-        return toOwnerDto(listingRepository.save(listing));
+        LivestockListing saved = listingRepository.save(listing);
+        switch (saved.getListingStatus()) {
+            case SOLD -> notifyOwner(saved, "LIVESTOCK_SOLD", "LISTING",
+                    "Listing marked as sold",
+                    "Your livestock listing was marked as sold and is hidden from the catalog.",
+                    null);
+            case INACTIVE -> notifyOwner(saved, "LIVESTOCK_DEACTIVATED", "LISTING",
+                    "Listing deactivated",
+                    "Your livestock listing was deactivated and is hidden from the catalog.",
+                    null);
+            case ACTIVE -> notifyOwner(saved, "LIVESTOCK_ACTIVATED", "LISTING",
+                    "Listing activated",
+                    "Your livestock listing is active again.",
+                    null);
+        }
+        return toOwnerDto(saved);
     }
 
     @Transactional
@@ -173,7 +206,12 @@ public class LivestockListingService implements LivestockModerationPort {
         requireOwner(ownerUserId);
         LivestockListing listing = findActiveOwned(ownerUserId, listingId);
         listing.resubmit();
-        return toOwnerDto(listingRepository.save(listing));
+        LivestockListing saved = listingRepository.save(listing);
+        notifyOwner(saved, "LIVESTOCK_SUBMITTED", "LISTING",
+                "Listing submitted for review",
+                "Your livestock listing was resubmitted for moderation.",
+                null);
+        return toOwnerDto(saved);
     }
 
     /**
@@ -186,7 +224,11 @@ public class LivestockListingService implements LivestockModerationPort {
         requireOwner(ownerUserId);
         LivestockListing listing = findActiveOwned(ownerUserId, listingId);
         listing.softDelete(Instant.now());
-        listingRepository.save(listing);
+        LivestockListing saved = listingRepository.save(listing);
+        notifyOwner(saved, "LIVESTOCK_DELETED", "LISTING",
+                "Listing deleted",
+                "Your livestock listing was deleted.",
+                "livestock.deleted:" + saved.getId());
     }
 
     // ---------------- photos (owner-only, max 5, ordering, primary) ----------------
@@ -357,9 +399,17 @@ public class LivestockListingService implements LivestockModerationPort {
     public PageResponse<LivestockDtos.LivestockModerationDto> listForModeration(
             ApprovalStatus status, int page, int size
     ) {
+        return listForModeration(status, false, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<LivestockDtos.LivestockModerationDto> listForModeration(
+            ApprovalStatus status, Boolean deleted, int page, int size
+    ) {
         int safePage = Math.max(page, 0);
         int safeSize = clampSize(size);
-        LivestockListingPage result = listingRepository.findForModeration(status, safePage, safeSize);
+        LivestockListingPage result = listingRepository.findForModeration(
+                status, deleted, safePage, safeSize);
         MappingContext context = preload(result.items());
         List<LivestockDtos.LivestockModerationDto> items = result.items().stream()
                 .map(listing -> toModerationDto(listing, context))
@@ -379,7 +429,7 @@ public class LivestockListingService implements LivestockModerationPort {
         listing.approve(reviewerId, Instant.now());
         LivestockListing saved = listingRepository.save(listing);
         recordAudit(reviewerId, saved, AdminAuditAction.APPROVE, null, previousStatus);
-        notifyOwner(saved, "LIVESTOCK_APPROVED", "Listing approved",
+        notifyOwner(saved, "LIVESTOCK_APPROVED", "MODERATION", "Listing approved",
                 "Your listing was approved and is now publicly visible.",
                 "livestock.approved:" + saved.getId() + ":" + saved.getReviewedAt().toEpochMilli());
         return toModerationDto(saved);
@@ -392,16 +442,71 @@ public class LivestockListingService implements LivestockModerationPort {
         listing.reject(reviewerId, reason, Instant.now());
         LivestockListing saved = listingRepository.save(listing);
         recordAudit(reviewerId, saved, AdminAuditAction.REJECT, saved.getRejectionReason(), previousStatus);
-        notifyOwner(saved, "LIVESTOCK_REJECTED", "Listing rejected",
+        notifyOwner(saved, "LIVESTOCK_REJECTED", "MODERATION", "Listing rejected",
                 "Your listing was rejected."
                         + (saved.getRejectionReason() == null ? "" : " Reason: " + saved.getRejectionReason()),
                 "livestock.rejected:" + saved.getId() + ":" + saved.getReviewedAt().toEpochMilli());
         return toModerationDto(saved);
     }
 
+    /** ADMIN deactivation: hides the listing without changing moderation state. */
+    @Transactional
+    public LivestockDtos.LivestockModerationDto deactivateByAdmin(UUID listingId, UUID actorId) {
+        LivestockListing listing = loadActive(listingId);
+        String previousStatus = listing.getListingStatus().name();
+        listing.changeListingStatus(LivestockListingStatus.INACTIVE);
+        LivestockListing saved = listingRepository.save(listing);
+        recordLifecycleAudit(actorId, saved, AdminAuditAction.DEACTIVATE,
+                Map.of("previousStatus", previousStatus, "newStatus", "INACTIVE"));
+        notifyOwner(saved, "LIVESTOCK_DEACTIVATED", "MODERATION", "Listing deactivated",
+                "Your livestock listing was deactivated by an administrator.", null);
+        return toModerationDto(saved);
+    }
+
+    /** ADMIN activation: makes a non-deleted listing ACTIVE again. */
+    @Transactional
+    public LivestockDtos.LivestockModerationDto activateByAdmin(UUID listingId, UUID actorId) {
+        LivestockListing listing = loadActive(listingId);
+        String previousStatus = listing.getListingStatus().name();
+        listing.changeListingStatus(LivestockListingStatus.ACTIVE);
+        LivestockListing saved = listingRepository.save(listing);
+        recordLifecycleAudit(actorId, saved, AdminAuditAction.ACTIVATE,
+                Map.of("previousStatus", previousStatus, "newStatus", "ACTIVE"));
+        notifyOwner(saved, "LIVESTOCK_ACTIVATED", "MODERATION", "Listing activated",
+                "Your livestock listing was activated by an administrator.", null);
+        return toModerationDto(saved);
+    }
+
+    /** ADMIN soft delete. The listing disappears from owner and public views. */
+    @Transactional
+    public void softDeleteByAdmin(UUID listingId, UUID actorId) {
+        LivestockListing listing = loadActive(listingId);
+        listing.softDelete(Instant.now());
+        LivestockListing saved = listingRepository.save(listing);
+        recordLifecycleAudit(actorId, saved, AdminAuditAction.SOFT_DELETE,
+                Map.of("previousStatus", saved.getModerationStatus().name(), "newStatus", "DELETED"));
+        notifyOwner(saved, "LIVESTOCK_DELETED", "MODERATION", "Listing deleted",
+                "Your livestock listing was removed by an administrator.", null);
+    }
+
+    /** ADMIN restore of a soft-deleted listing; moderation/listing status is preserved. */
+    @Transactional
+    public LivestockDtos.LivestockModerationDto restoreByAdmin(UUID listingId, UUID actorId) {
+        LivestockListing listing = listingRepository.findById(listingId)
+                .orElseThrow(LivestockErrors::listingNotFound);
+        listing.restore();
+        LivestockListing saved = listingRepository.save(listing);
+        recordLifecycleAudit(actorId, saved, AdminAuditAction.RESTORE,
+                Map.of("previousStatus", "DELETED", "newStatus", saved.getModerationStatus().name()));
+        notifyOwner(saved, "LIVESTOCK_RESTORED", "MODERATION", "Listing restored",
+                "Your livestock listing was restored by an administrator.", null);
+        return toModerationDto(saved);
+    }
+
     private void notifyOwner(
             LivestockListing listing,
             String type,
+            String category,
             String title,
             String message,
             String dedupeKey
@@ -409,13 +514,31 @@ public class LivestockListingService implements LivestockModerationPort {
         notificationPublisher.publish(new NotificationEvent(
                 listing.getOwnerUserId(),
                 type,
-                "MODERATION",
+                category,
                 title,
                 message,
                 "LIVESTOCK_LISTING",
                 listing.getId().toString(),
-                "/profile/listings/" + listing.getId(),
+                type.endsWith("_DELETED")
+                        ? "/profile/listings"
+                        : "/profile/listings/" + listing.getId(),
                 dedupeKey
+        ));
+    }
+
+    private void recordLifecycleAudit(
+            UUID actorId,
+            LivestockListing listing,
+            AdminAuditAction action,
+            Map<String, String> metadata
+    ) {
+        adminAuditPort.record(new AdminAuditEvent(
+                actorId,
+                AdminAuditTargetType.LIVESTOCK_LISTING,
+                listing.getId(),
+                action,
+                null,
+                metadata
         ));
     }
 
@@ -663,7 +786,7 @@ public class LivestockListingService implements LivestockModerationPort {
                 l.getGender(), l.getAgeInMonths(), l.getWeightKg(), l.getQuantity(), l.getPrice(), l.getCurrency(),
                 l.getRegionId(), l.getDistrictId(), l.getAddress(), l.getContactPhone(),
                 l.getModerationStatus(), l.getListingStatus(), l.getRejectionReason(),
-                l.getReviewedBy(), l.getReviewedAt(), l.isOwnerBlocked(), photos(l.getId(), context),
+                l.getReviewedBy(), l.getReviewedAt(), l.isOwnerBlocked(), l.getDeletedAt(), photos(l.getId(), context),
                 l.getCreatedAt(), l.getUpdatedAt());
     }
 

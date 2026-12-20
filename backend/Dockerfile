@@ -11,7 +11,8 @@ RUN ./gradlew bootJar --no-daemon -x test
 FROM eclipse-temurin:21-jre-alpine AS runtime
 WORKDIR /app
 
-RUN apk add --no-cache wget \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache wget \
     && addgroup -S vetconnect && adduser -S vetconnect -G vetconnect
 
 COPY --from=build /app/build/libs/*.jar app.jar

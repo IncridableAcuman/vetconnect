@@ -420,8 +420,10 @@ class LivestockListingServiceTest {
         @Override public LivestockListingPage findPublic(LivestockListingFilter f, int page, int size, LivestockSort sort) {
             return slice(store.stream().filter(LivestockListing::isPubliclyVisible).toList(), page, size);
         }
-        @Override public LivestockListingPage findForModeration(ApprovalStatus status, int page, int size) {
-            return slice(store.stream().filter(l -> l.getDeletedAt() == null).filter(l -> status == null || l.getModerationStatus() == status).toList(), page, size);
+        @Override public LivestockListingPage findForModeration(ApprovalStatus status, Boolean deleted, int page, int size) {
+            return slice(store.stream()
+                    .filter(l -> deleted == null || (deleted ? l.getDeletedAt() != null : l.getDeletedAt() == null))
+                    .filter(l -> status == null || l.getModerationStatus() == status).toList(), page, size);
         }
         @Override
         public long countPendingReview() { return store.stream().filter(l -> l.getDeletedAt() == null).filter(l -> l.getModerationStatus() == ApprovalStatus.PENDING).count(); }

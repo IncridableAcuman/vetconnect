@@ -17,7 +17,9 @@ x-logging: &default-logging
 
 services:
   postgres:
-    image: postgres:16-alpine
+    build:
+      context: .
+      dockerfile: infrastructure/docker/postgres.Dockerfile
     container_name: vetconnect-prod-postgres
     restart: unless-stopped
     environment:
@@ -33,6 +35,8 @@ services:
       retries: 5
       start_period: 10s
     logging: *default-logging
+    mem_limit: ${POSTGRES_MEM_LIMIT:-512m}
+    cpus: ${POSTGRES_CPUS:-1.0}
     # Deliberately no ports: the database is internal-only.
 
   backend:
@@ -72,6 +76,7 @@ services:
       ADMIN_BOOTSTRAP_EMAIL: ${ADMIN_BOOTSTRAP_EMAIL:-}
       LIVESTOCK_STORAGE_ROOT: /var/lib/vetconnect/livestock-photos
       LIVESTOCK_CLEANUP_ENABLED: ${LIVESTOCK_CLEANUP_ENABLED:-true}
+      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=70.0}
     volumes:
       - livestock_photos:/var/lib/vetconnect/livestock-photos
     expose:
@@ -83,6 +88,8 @@ services:
       retries: 5
       start_period: 30s
     logging: *default-logging
+    mem_limit: ${BACKEND_MEM_LIMIT:-1024m}
+    cpus: ${BACKEND_CPUS:-1.5}
     # Deliberately no ports: accessed only through the TLS proxy.
 
   frontend:
@@ -99,18 +106,22 @@ services:
       backend:
         condition: service_healthy
     expose:
-      - "80"
+      - "8080"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null 2>&1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null 2>&1"]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 10s
     logging: *default-logging
+    mem_limit: ${FRONTEND_MEM_LIMIT:-128m}
+    cpus: ${FRONTEND_CPUS:-0.5}
     # Deliberately no ports: the proxy is the only public entry point.
 
   proxy:
-    image: nginx:1.27-alpine
+    build:
+      context: .
+      dockerfile: infrastructure/docker/nginx.Dockerfile
     container_name: vetconnect-prod-proxy
     restart: unless-stopped
     depends_on:
@@ -133,6 +144,8 @@ services:
       retries: 3
       start_period: 10s
     logging: *default-logging
+    mem_limit: ${PROXY_MEM_LIMIT:-128m}
+    cpus: ${PROXY_CPUS:-0.5}
 
 volumes:
   postgres_data:

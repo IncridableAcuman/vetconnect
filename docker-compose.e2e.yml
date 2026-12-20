@@ -2,10 +2,15 @@
 # Usage (from repo root):
 #   docker compose -p vetconnect-e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build postgres backend
 # with the documented E2E_* env vars (see frontend/e2e/README.md).
-# This file only renames containers so the isolated E2E project can never
-# collide with the normal development containers (vetconnect-postgres etc.).
+# This file renames containers so the isolated E2E project can never collide
+# with development containers, and raises auth rate limits for the test suite.
 services:
   postgres:
     container_name: vetconnect-e2e-postgres
   backend:
     container_name: vetconnect-e2e-backend
+    environment:
+      RATE_LIMIT_AUTH_REQUESTS: "1000"
+      RATE_LIMIT_REFRESH_REQUESTS: "1000"
+      RATE_LIMIT_UPLOAD_REQUESTS: "1000"
+      RATE_LIMIT_PUBLIC_SEARCH_REQUESTS: "1000"

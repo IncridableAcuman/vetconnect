@@ -86,7 +86,12 @@ public class PharmacyBranchService implements PharmacyModerationPort {
         PharmacyBranchDetails details = toDetails(command);
         validateLocation(details.regionId(), details.districtId());
         PharmacyBranch branch = PharmacyBranch.create(providerUserId, details);
-        return toOwnerDto(branchRepository.save(branch));
+        PharmacyBranch saved = branchRepository.save(branch);
+        notifyProvider(saved, "PHARMACY_CREATED", "LISTING",
+                "Pharmacy branch submitted",
+                "Your pharmacy branch was created and submitted for review.",
+                "pharmacy.created:" + saved.getId());
+        return toOwnerDto(saved);
     }
 
     @Transactional(readOnly = true)
@@ -124,8 +129,20 @@ public class PharmacyBranchService implements PharmacyModerationPort {
         PharmacyBranch branch = findActiveOwnedBranch(providerUserId, branchId);
         PharmacyBranchDetails details = toDetails(command);
         validateLocation(details.regionId(), details.districtId());
+        ApprovalStatus previousApproval = branch.getApprovalStatus();
         branch.updateDetails(details);
-        return toOwnerDto(branchRepository.save(branch));
+        PharmacyBranch saved = branchRepository.save(branch);
+        if (previousApproval == ApprovalStatus.APPROVED
+                && saved.getApprovalStatus() == ApprovalStatus.PENDING) {
+            notifyProvider(saved, "PHARMACY_SUBMITTED", "LISTING",
+                    "Pharmacy branch submitted for review",
+                    "Your updated pharmacy branch is awaiting moderation again.", null);
+        } else {
+            notifyProvider(saved, "PHARMACY_UPDATED", "LISTING",
+                    "Pharmacy branch updated",
+                    "Your pharmacy branch details were updated.", null);
+        }
+        return toOwnerDto(saved);
     }
 
     @Transactional
@@ -133,7 +150,11 @@ public class PharmacyBranchService implements PharmacyModerationPort {
         requireProvider(providerUserId);
         PharmacyBranch branch = findActiveOwnedBranch(providerUserId, branchId);
         branch.resubmit();
-        return toOwnerDto(branchRepository.save(branch));
+        PharmacyBranch saved = branchRepository.save(branch);
+        notifyProvider(saved, "PHARMACY_SUBMITTED", "LISTING",
+                "Pharmacy branch submitted for review",
+                "Your pharmacy branch was resubmitted for moderation.", null);
+        return toOwnerDto(saved);
     }
 
     @Transactional
@@ -141,7 +162,11 @@ public class PharmacyBranchService implements PharmacyModerationPort {
         requireProvider(providerUserId);
         PharmacyBranch branch = findActiveOwnedBranch(providerUserId, branchId);
         branch.activate();
-        return toOwnerDto(branchRepository.save(branch));
+        PharmacyBranch saved = branchRepository.save(branch);
+        notifyProvider(saved, "PHARMACY_ACTIVATED", "LISTING",
+                "Pharmacy branch activated",
+                "Your pharmacy branch was activated.", null);
+        return toOwnerDto(saved);
     }
 
     @Transactional
@@ -149,7 +174,11 @@ public class PharmacyBranchService implements PharmacyModerationPort {
         requireProvider(providerUserId);
         PharmacyBranch branch = findActiveOwnedBranch(providerUserId, branchId);
         branch.deactivate();
-        return toOwnerDto(branchRepository.save(branch));
+        PharmacyBranch saved = branchRepository.save(branch);
+        notifyProvider(saved, "PHARMACY_DEACTIVATED", "LISTING",
+                "Pharmacy branch deactivated",
+                "Your pharmacy branch was deactivated and is hidden from the catalog.", null);
+        return toOwnerDto(saved);
     }
 
     @Transactional
@@ -157,7 +186,10 @@ public class PharmacyBranchService implements PharmacyModerationPort {
         requireProvider(providerUserId);
         PharmacyBranch branch = findActiveOwnedBranch(providerUserId, branchId);
         branch.softDelete(Instant.now());
-        branchRepository.save(branch);
+        PharmacyBranch saved = branchRepository.save(branch);
+        notifyProvider(saved, "PHARMACY_DELETED", "LISTING",
+                "Pharmacy branch deleted",
+                "Your pharmacy branch was deleted.", "pharmacy.deleted:" + saved.getId());
     }
 
     // ------------------------------------------------------------------
@@ -316,10 +348,21 @@ public class PharmacyBranchService implements PharmacyModerationPort {
             String message,
             String dedupeKey
     ) {
+        notifyProvider(branch, type, "MODERATION", title, message, dedupeKey);
+    }
+
+    private void notifyProvider(
+            PharmacyBranch branch,
+            String type,
+            String category,
+            String title,
+            String message,
+            String dedupeKey
+    ) {
         notificationPublisher.publish(new NotificationEvent(
                 branch.getProviderUserId(),
                 type,
-                "MODERATION",
+                category,
                 title,
                 message,
                 "PHARMACY_PROFILE",

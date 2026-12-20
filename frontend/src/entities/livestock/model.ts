@@ -75,6 +75,7 @@ export interface LivestockModeration extends LivestockOwner {
   reviewedBy: string | null;
   reviewedAt: string | null;
   isOwnerBlocked: boolean;
+  deletedAt: string | null;
 }
 
 /** Owner-editable content. No moderation/owner/listing-status fields. */

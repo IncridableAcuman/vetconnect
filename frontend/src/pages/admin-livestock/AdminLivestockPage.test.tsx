@@ -25,7 +25,7 @@ const L: LivestockModeration = {
   id: '1', ownerUserId: 'o', title: 'Qoramol', description: 'Sog‘lom qoramol', livestockType: 'CATTLE', breed: 'Holstein', gender: 'FEMALE',
   ageInMonths: 24, weightKg: 400, quantity: 2, price: 12000000, currency: 'UZS', regionId: 'r1', districtId: 'd1', address: '12 Navoi',
   contactPhone: '+998901234567', moderationStatus: 'PENDING', listingStatus: 'ACTIVE', rejectionReason: null,
-  reviewedBy: null, reviewedAt: null, isOwnerBlocked: false, photos: [PHOTO],
+  reviewedBy: null, reviewedAt: null, isOwnerBlocked: false, deletedAt: null, photos: [PHOTO],
   createdAt: '2026-12-04T00:00:00Z', updatedAt: '2026-12-04T00:00:00Z',
 };
 

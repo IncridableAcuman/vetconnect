@@ -270,6 +270,38 @@ class NotificationIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(notificationCount(user.userId, "ROLLBACK_TEST")).isZero();
     }
 
+    @Test
+    void pharmacyBranchCreationNotifiesTheProviderOnce() {
+        Auth provider = register("PROVIDER");
+        String branchId = createBranch(provider, validBranchBody("Yangi filial"));
+
+        Map<String, Object> row = latestNotification(provider.userId, "PHARMACY_CREATED");
+        assertThat(row).isNotNull();
+        assertThat(row.get("related_entity_id")).isEqualTo(branchId);
+        assertThat((String) row.get("action_url")).isEqualTo("/provider/pharmacies");
+        assertThat(notificationCount(provider.userId, "PHARMACY_CREATED")).isEqualTo(1);
+    }
+
+    @Test
+    void livestockOwnerActionsNotifyTheOwner() {
+        Auth owner = register("USER");
+        String listingId = createLivestock(owner, validLivestockBody("Notification qoramol"));
+
+        Map<String, Object> created = latestNotification(owner.userId, "LIVESTOCK_CREATED");
+        assertThat(created).isNotNull();
+        assertThat(created.get("related_entity_id")).isEqualTo(listingId);
+
+        org.springframework.http.HttpHeaders headers = jsonHeaders();
+        headers.setBearerAuth(owner.token);
+        ResponseEntity<Map> sold = restTemplate.exchange(
+                "/api/v1/my/livestock/" + listingId + "/status",
+                HttpMethod.PATCH,
+                new HttpEntity<>(Map.of("listingStatus", "SOLD"), headers),
+                Map.class);
+        assertThat(sold.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(latestNotification(owner.userId, "LIVESTOCK_SOLD")).isNotNull();
+    }
+
     // ---------------- helpers ----------------
 
     private record Auth(UUID userId, String token) {
@@ -370,6 +402,39 @@ class NotificationIntegrationTest extends AbstractPostgresIntegrationTest {
                 new HttpEntity<>(body, headers), Map.class);
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         return (String) data(res).get("id");
+    }
+
+    private String createLivestock(Auth owner, Map<String, Object> body) {
+        org.springframework.http.HttpHeaders headers = jsonHeaders();
+        headers.setBearerAuth(owner.token);
+        ResponseEntity<Map> created = restTemplate.exchange(
+                "/api/v1/my/livestock", HttpMethod.POST,
+                new HttpEntity<>(body, headers), Map.class);
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        return (String) data(created).get("id");
+    }
+
+    private Map<String, Object> validLivestockBody(String title) {
+        UUID regionId = jdbcTemplate.queryForObject(
+                "SELECT id FROM regions ORDER BY name_uz LIMIT 1", UUID.class);
+        UUID districtId = jdbcTemplate.queryForObject(
+                "SELECT id FROM districts WHERE region_id = ? ORDER BY name_uz LIMIT 1",
+                UUID.class, regionId);
+        Map<String, Object> body = new HashMap<>();
+        body.put("title", title);
+        body.put("description", "Sog'lom qoramol");
+        body.put("livestockType", "CATTLE");
+        body.put("breed", "Holstein");
+        body.put("gender", "FEMALE");
+        body.put("ageInMonths", 24);
+        body.put("quantity", 1);
+        body.put("price", 1000000);
+        body.put("currency", "UZS");
+        body.put("regionId", regionId.toString());
+        body.put("districtId", districtId.toString());
+        body.put("address", "12 Navoi");
+        body.put("contactPhone", "+998901234567");
+        return body;
     }
 
     private Map<String, Object> validBranchBody(String name) {

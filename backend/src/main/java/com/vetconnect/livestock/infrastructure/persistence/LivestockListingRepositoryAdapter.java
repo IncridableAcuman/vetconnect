@@ -141,10 +141,17 @@ class LivestockListingRepositoryAdapter implements LivestockListingRepository {
     }
 
     @Override
-    public LivestockListingPage findForModeration(ApprovalStatus status, int page, int size) {
+    public LivestockListingPage findForModeration(
+            ApprovalStatus status, Boolean deleted, int page, int size) {
         Specification<LivestockListing> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
-            predicates.add(cb.isNull(root.get("deletedAt")));
+            if (deleted == null) {
+                // no deletion filter
+            } else if (deleted) {
+                predicates.add(cb.isNotNull(root.get("deletedAt")));
+            } else {
+                predicates.add(cb.isNull(root.get("deletedAt")));
+            }
             if (status != null) {
                 predicates.add(cb.equal(root.get("moderationStatus"), status));
             }

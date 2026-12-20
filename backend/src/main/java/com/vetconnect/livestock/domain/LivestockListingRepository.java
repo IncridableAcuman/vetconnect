@@ -38,7 +38,15 @@ public interface LivestockListingRepository {
     );
 
     /** Admin moderation queue: non-deleted, optional status, FIFO. status null = all. */
-    LivestockListingPage findForModeration(ApprovalStatus status, int page, int size);
+    default LivestockListingPage findForModeration(ApprovalStatus status, int page, int size) {
+        return findForModeration(status, false, page, size);
+    }
+
+    /**
+     * Admin moderation queue with an explicit soft-deletion filter.
+     * {@code deleted == null} means both deleted and non-deleted rows.
+     */
+    LivestockListingPage findForModeration(ApprovalStatus status, Boolean deleted, int page, int size);
 
     long countPendingReview();
 

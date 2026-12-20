@@ -11,7 +11,9 @@ import jakarta.validation.Valid;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,14 +39,15 @@ public class AdminLivestockController {
         this.currentUserProvider = currentUserProvider;
     }
 
-    /** Default PENDING; `status` filter; pagination; stable FIFO. */
+    /** Default PENDING; `status` filter; optional `deleted`; pagination; stable FIFO. */
     @GetMapping
     public ApiResponse<PageResponse<LivestockDtos.LivestockModerationDto>> listForReview(
             @RequestParam(defaultValue = "PENDING") String status,
+            @RequestParam(required = false) Boolean deleted,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return ApiResponse.ok(service.listForModeration(parseStatus(status), page, size));
+        return ApiResponse.ok(service.listForModeration(parseStatus(status), deleted, page, size));
     }
 
     @GetMapping("/{id}")
@@ -63,6 +66,27 @@ public class AdminLivestockController {
             @Valid @RequestBody LivestockDtos.RejectLivestockCommand command
     ) {
         return ApiResponse.ok(service.reject(id, currentUserProvider.currentUserId(), command.reason()));
+    }
+
+    @PostMapping("/{id}/activate")
+    public ApiResponse<LivestockDtos.LivestockModerationDto> activate(@PathVariable("id") UUID id) {
+        return ApiResponse.ok(service.activateByAdmin(id, currentUserProvider.currentUserId()));
+    }
+
+    @PostMapping("/{id}/deactivate")
+    public ApiResponse<LivestockDtos.LivestockModerationDto> deactivate(@PathVariable("id") UUID id) {
+        return ApiResponse.ok(service.deactivateByAdmin(id, currentUserProvider.currentUserId()));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> softDelete(@PathVariable("id") UUID id) {
+        service.softDeleteByAdmin(id, currentUserProvider.currentUserId());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/restore")
+    public ApiResponse<LivestockDtos.LivestockModerationDto> restore(@PathVariable("id") UUID id) {
+        return ApiResponse.ok(service.restoreByAdmin(id, currentUserProvider.currentUserId()));
     }
 
     private static ApprovalStatus parseStatus(String status) {

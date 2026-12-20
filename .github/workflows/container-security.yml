@@ -1,0 +1,125 @@
+name: Container security
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "infrastructure/docker/**"
+      - "docker-compose*.yml"
+      - ".github/workflows/container-security.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "infrastructure/docker/**"
+      - "docker-compose*.yml"
+      - ".github/workflows/container-security.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-security-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.77.0
+
+jobs:
+  scan:
+    name: Build and scan production images
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build production images
+        run: |
+          set -euo pipefail
+          docker build -t vetconnect-prod-backend:ci backend
+          docker build -t vetconnect-prod-frontend:ci -f frontend/Dockerfile .
+          docker build -t vetconnect-prod-proxy:ci -f infrastructure/docker/nginx.Dockerfile .
+          docker build -t vetconnect-prod-postgres:ci -f infrastructure/docker/postgres.Dockerfile .
+
+      - name: Trivy scan (CRITICAL/HIGH gate, fail-closed)
+        id: trivy
+        run: |
+          set -euo pipefail
+          mkdir -p trivy-reports/json trivy-reports/sarif
+          docker volume create vetconnect-trivy-cache >/dev/null
+
+          scan() {
+            local name="$1" image="$2"
+            local gate=0 sarif=0
+            echo "::group::Trivy ${name} (${image})"
+
+            set +e
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$PWD/trivy-reports:/out" \
+              -v vetconnect-trivy-cache:/root/.cache \
+              "$TRIVY_IMAGE" image \
+                --quiet --timeout 30m \
+                --severity CRITICAL,HIGH \
+                --exit-code 1 \
+                --format json --output "/out/json/${name}.json" \
+                "${image}"
+            gate=$?
+
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$PWD/trivy-reports:/out" \
+              -v vetconnect-trivy-cache:/root/.cache \
+              "$TRIVY_IMAGE" image \
+                --quiet --timeout 30m \
+                --severity CRITICAL,HIGH \
+                --format sarif --output "/out/sarif/${name}.sarif" \
+                "${image}"
+            sarif=$?
+            set -e
+
+            if [ -f "trivy-reports/json/${name}.json" ]; then
+              echo "--- ${name} severity summary ---"
+              jq -r '[.Results[]?.Vulnerabilities[]?] | group_by(.Severity)[] | "\(.[0].Severity): \(length)"' \
+                "trivy-reports/json/${name}.json" || true
+            fi
+
+            echo "::endgroup::"
+
+            if [ "$gate" -ne 0 ]; then
+              echo "::error::Trivy CRITICAL/HIGH gate failed for ${name} (exit ${gate})"
+              return 1
+            fi
+            if [ "$sarif" -ne 0 ]; then
+              echo "::error::Trivy SARIF scan failed for ${name} (exit ${sarif})"
+              return 1
+            fi
+            return 0
+          }
+
+          failed=0
+          for entry in \
+            "backend:vetconnect-prod-backend:ci" \
+            "frontend:vetconnect-prod-frontend:ci" \
+            "proxy:vetconnect-prod-proxy:ci" \
+            "postgres:vetconnect-prod-postgres:ci"; do
+            name="${entry%%:*}"
+            image="${entry#*:}"
+            scan "$name" "$image" || failed=1
+          done
+
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::One or more container security gates failed"
+            exit 1
+          fi
+
+      - name: Upload Trivy reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-reports
+          path: trivy-reports
+          if-no-files-found: warn
+          retention-days: 14

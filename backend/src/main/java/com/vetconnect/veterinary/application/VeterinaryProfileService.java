@@ -87,7 +87,12 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
         VeterinaryProfileDetails details = toDetails(command);
         validateLocation(details.regionId(), details.districtId());
         VeterinaryProfile profile = VeterinaryProfile.create(providerUserId, details);
-        return toOwnerDto(profileRepository.save(profile));
+        VeterinaryProfile saved = profileRepository.save(profile);
+        notifyProvider(saved, "VETERINARY_SUBMITTED", "LISTING",
+                "Veterinary profile submitted",
+                "Your veterinary profile was created and submitted for review.",
+                "veterinary.created:" + saved.getId());
+        return toOwnerDto(saved);
     }
 
     @Transactional(readOnly = true)
@@ -109,8 +114,20 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
         }
         VeterinaryProfileDetails details = toDetails(command);
         validateLocation(details.regionId(), details.districtId());
+        ApprovalStatus previousApproval = profile.getApprovalStatus();
         profile.updateDetails(details);
-        return toOwnerDto(profileRepository.save(profile));
+        VeterinaryProfile saved = profileRepository.save(profile);
+        if (previousApproval == ApprovalStatus.APPROVED
+                && saved.getApprovalStatus() == ApprovalStatus.PENDING) {
+            notifyProvider(saved, "VETERINARY_SUBMITTED", "LISTING",
+                    "Veterinary profile submitted for review",
+                    "Your updated veterinary profile is awaiting moderation again.", null);
+        } else {
+            notifyProvider(saved, "VETERINARY_UPDATED", "LISTING",
+                    "Veterinary profile updated",
+                    "Your veterinary profile details were updated.", null);
+        }
+        return toOwnerDto(saved);
     }
 
     @Transactional
@@ -118,7 +135,11 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
         requireProvider(providerUserId);
         VeterinaryProfile profile = findActiveOwnedProfile(providerUserId);
         profile.resubmit();
-        return toOwnerDto(profileRepository.save(profile));
+        VeterinaryProfile saved = profileRepository.save(profile);
+        notifyProvider(saved, "VETERINARY_SUBMITTED", "LISTING",
+                "Veterinary profile submitted for review",
+                "Your veterinary profile was resubmitted for moderation.", null);
+        return toOwnerDto(saved);
     }
 
     @Transactional
@@ -126,7 +147,11 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
         requireProvider(providerUserId);
         VeterinaryProfile profile = findActiveOwnedProfile(providerUserId);
         profile.activate();
-        return toOwnerDto(profileRepository.save(profile));
+        VeterinaryProfile saved = profileRepository.save(profile);
+        notifyProvider(saved, "VETERINARY_ACTIVATED", "LISTING",
+                "Veterinary profile activated",
+                "Your veterinary profile was activated.", null);
+        return toOwnerDto(saved);
     }
 
     @Transactional
@@ -134,7 +159,11 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
         requireProvider(providerUserId);
         VeterinaryProfile profile = findActiveOwnedProfile(providerUserId);
         profile.deactivate();
-        return toOwnerDto(profileRepository.save(profile));
+        VeterinaryProfile saved = profileRepository.save(profile);
+        notifyProvider(saved, "VETERINARY_DEACTIVATED", "LISTING",
+                "Veterinary profile deactivated",
+                "Your veterinary profile was deactivated and is hidden from the catalog.", null);
+        return toOwnerDto(saved);
     }
 
     // ------------------------------------------------------------------
@@ -293,10 +322,21 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
             String message,
             String dedupeKey
     ) {
+        notifyProvider(profile, type, "MODERATION", title, message, dedupeKey);
+    }
+
+    private void notifyProvider(
+            VeterinaryProfile profile,
+            String type,
+            String category,
+            String title,
+            String message,
+            String dedupeKey
+    ) {
         notificationPublisher.publish(new NotificationEvent(
                 profile.getProviderUserId(),
                 type,
-                "MODERATION",
+                category,
                 title,
                 message,
                 "VETERINARY_PROFILE",
