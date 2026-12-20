@@ -45,6 +45,17 @@ public interface SpringDataUserRepository extends JpaRepository<User, UUID> {
             @Param("roleNames") Collection<RoleName> roleNames);
 
     @Query("""
+            SELECT count(distinct u) FROM User u JOIN u.roles r
+            WHERE u.accountStatus = :status
+              AND u.id <> :excludedUserId
+              AND r.name IN :roleNames
+            """)
+    long countActiveByRoleNamesExcluding(
+            @Param("status") AccountStatus status,
+            @Param("excludedUserId") UUID excludedUserId,
+            @Param("roleNames") Collection<RoleName> roleNames);
+
+    @Query("""
             SELECT count(u) FROM User u
             WHERE (:textPattern IS NULL
                    OR LOWER(u.firstName) LIKE :textPattern ESCAPE '!'

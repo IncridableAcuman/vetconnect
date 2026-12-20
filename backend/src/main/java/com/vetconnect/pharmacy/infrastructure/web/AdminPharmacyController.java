@@ -11,7 +11,9 @@ import jakarta.validation.Valid;
 import java.util.UUID;
 import java.util.Locale;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -49,12 +51,14 @@ public class AdminPharmacyController {
     @GetMapping
     public ApiResponse<PageResponse<PharmacyDtos.PharmacyModerationDto>> listForReview(
             @RequestParam(defaultValue = "PENDING") String status,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) Boolean deleted,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
         ApprovalStatus effectiveStatus = parseStatus(status);
         return ApiResponse.ok(
-                pharmacyBranchService.listForModeration(effectiveStatus, page, size));
+                pharmacyBranchService.listForModeration(effectiveStatus, active, deleted, page, size));
     }
 
     /**
@@ -99,5 +103,29 @@ public class AdminPharmacyController {
                 currentUserProvider.currentUserId(),
                 command.reason()
         ));
+    }
+
+    @PostMapping("/{id}/activate")
+    public ApiResponse<PharmacyDtos.PharmacyModerationDto> activate(@PathVariable("id") UUID id) {
+        return ApiResponse.ok(pharmacyBranchService.activate(
+                id, currentUserProvider.currentUserId()));
+    }
+
+    @PostMapping("/{id}/deactivate")
+    public ApiResponse<PharmacyDtos.PharmacyModerationDto> deactivate(@PathVariable("id") UUID id) {
+        return ApiResponse.ok(pharmacyBranchService.deactivate(
+                id, currentUserProvider.currentUserId()));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> softDelete(@PathVariable("id") UUID id) {
+        pharmacyBranchService.softDelete(id, currentUserProvider.currentUserId());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/restore")
+    public ApiResponse<PharmacyDtos.PharmacyModerationDto> restore(@PathVariable("id") UUID id) {
+        return ApiResponse.ok(pharmacyBranchService.restore(
+                id, currentUserProvider.currentUserId()));
     }
 }

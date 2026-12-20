@@ -62,8 +62,9 @@ class VeterinaryProfileRepositoryAdapter implements VeterinaryProfileRepository 
     ) {
         Specification<VeterinaryProfile> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
-            // Public visibility: only APPROVED, unblocked, non-deleted.
+            // Public visibility: only APPROVED, operationally active, unblocked, non-deleted.
             predicates.add(cb.equal(root.get("approvalStatus"), ApprovalStatus.APPROVED));
+            predicates.add(cb.isTrue(root.get("active")));
             predicates.add(cb.isFalse(root.get("ownerBlocked")));
             predicates.add(cb.isNull(root.get("deletedAt")));
 
@@ -103,11 +104,29 @@ class VeterinaryProfileRepositoryAdapter implements VeterinaryProfileRepository 
 
     @Override
     public VeterinaryProfilePage findForModeration(ApprovalStatus status, int page, int size) {
+        return findForModeration(status, null, false, page, size);
+    }
+
+    @Override
+    public VeterinaryProfilePage findForModeration(
+            ApprovalStatus status,
+            Boolean active,
+            Boolean deleted,
+            int page,
+            int size
+    ) {
         Specification<VeterinaryProfile> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
-            predicates.add(cb.isNull(root.get("deletedAt")));
+            if (Boolean.TRUE.equals(deleted)) {
+                predicates.add(cb.isNotNull(root.get("deletedAt")));
+            } else {
+                predicates.add(cb.isNull(root.get("deletedAt")));
+            }
             if (status != null) {
                 predicates.add(cb.equal(root.get("approvalStatus"), status));
+            }
+            if (active != null) {
+                predicates.add(cb.equal(root.get("active"), active));
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };

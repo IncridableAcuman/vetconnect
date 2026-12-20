@@ -24,6 +24,22 @@ export interface AdminUsersFilters {
   status?: AccountStatus | 'ALL';
 }
 
+/** Request body for `POST /api/v1/admin/users`. */
+export interface CreateAdminUserInput {
+  phoneNumber: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  email?: string;
+  roles: RoleName[];
+}
+
+/** Response of `POST /api/v1/admin/users/{id}/password-reset`. Never contains a token. */
+export interface PasswordResetInitiation {
+  userId: string;
+  expiresAt: string;
+}
+
 /** Shared block/unblock response contract. */
 export interface AdminModerationActionResponse {
   userId: string;

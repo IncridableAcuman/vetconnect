@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  activateMyVeterinaryProfile,
   APPROVAL_STATUS_LABELS,
+  deactivateMyVeterinaryProfile,
   fetchMyVeterinaryProfile,
   resubmitMyVeterinaryProfile,
   veterinarianQueryKeys,
@@ -11,6 +14,7 @@ import { ApiClientError } from '@/shared/api/apiClient';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { ButtonLoading, DetailPageSkeleton } from '@/shared/ui/loading';
 
 const STATUS_HINTS: Record<ApprovalStatus, string> = {
@@ -21,6 +25,7 @@ const STATUS_HINTS: Record<ApprovalStatus, string> = {
 
 export function ProviderVeterinaryProfileStatusPage() {
   const queryClient = useQueryClient();
+  const [confirmToggle, setConfirmToggle] = useState(false);
 
   const profileQuery = useQuery({
     queryKey: veterinarianQueryKeys.myProfile,
@@ -33,6 +38,17 @@ export function ProviderVeterinaryProfileStatusPage() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: veterinarianQueryKeys.myProfile });
     },
+  });
+
+  const toggleActiveMutation = useMutation({
+    mutationFn: (currentlyActive: boolean) =>
+      currentlyActive ? deactivateMyVeterinaryProfile() : activateMyVeterinaryProfile(),
+    onSuccess: async () => {
+      setConfirmToggle(false);
+      await queryClient.invalidateQueries({ queryKey: veterinarianQueryKeys.myProfile });
+      await queryClient.invalidateQueries({ queryKey: veterinarianQueryKeys.all });
+    },
+    onError: () => setConfirmToggle(false),
   });
 
   if (profileQuery.isLoading) {
@@ -68,6 +84,7 @@ export function ProviderVeterinaryProfileStatusPage() {
   }
 
   const profile = profileQuery.data;
+  const isActive = profile.active !== false;
 
   return (
     <div className="container mx-auto max-w-2xl px-4 py-8">
@@ -82,10 +99,20 @@ export function ProviderVeterinaryProfileStatusPage() {
               </p>
               <p className="text-sm text-muted-foreground">{profile.professionalTitle}</p>
             </div>
-            <Badge>{APPROVAL_STATUS_LABELS[profile.approvalStatus]}</Badge>
+            <div className="flex flex-wrap gap-1.5">
+              <Badge>{APPROVAL_STATUS_LABELS[profile.approvalStatus]}</Badge>
+              <Badge className={isActive ? undefined : 'border-input bg-muted text-muted-foreground'}>
+                {isActive ? 'Faol' : 'Nofaol'}
+              </Badge>
+            </div>
           </div>
 
           <p className="text-sm text-muted-foreground">{STATUS_HINTS[profile.approvalStatus]}</p>
+          {!isActive ? (
+            <p role="status" className="rounded-md border border-input bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+              Profilingiz hozir nofaol. Ommaviy katalogda ko‘rinishi uchun uni qayta faollashtiring.
+            </p>
+          ) : null}
 
           {profile.approvalStatus === 'REJECTED' ? (
             <div className="space-y-3">
@@ -114,14 +141,45 @@ export function ProviderVeterinaryProfileStatusPage() {
               ) : null}
             </div>
           ) : (
-            <Button asChild variant="outline">
-              <Link to="/provider/veterinary-profile">
-                {profile.approvalStatus === 'APPROVED' ? 'Tahrirlash' : 'Profilni tahrirlash'}
-              </Link>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline">
+                <Link to="/provider/veterinary-profile">
+                  {profile.approvalStatus === 'APPROVED' ? 'Tahrirlash' : 'Profilni tahrirlash'}
+                </Link>
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => setConfirmToggle(true)}
+                disabled={toggleActiveMutation.isPending}
+              >
+                {isActive ? 'Profilni nofaol qilish' : 'Profilni faollashtirish'}
+              </Button>
+            </div>
           )}
+
+          {toggleActiveMutation.isError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {toggleActiveMutation.error instanceof ApiClientError
+                ? toggleActiveMutation.error.message
+                : 'Holatni o‘zgartirishda xatolik yuz berdi.'}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={confirmToggle}
+        title={isActive ? 'Profilni nofaol qilasizmi?' : 'Profilni faollashtirasizmi?'}
+        description={
+          isActive
+            ? 'Nofaol holatda profilingiz ommaviy katalogda ko‘rinmaydi.'
+            : 'Faollashtirilgach tasdiqlangan profilingiz ommaviy katalogda ko‘rinadi.'
+        }
+        confirmLabel={isActive ? 'Nofaol qilish' : 'Faollashtirish'}
+        pending={toggleActiveMutation.isPending}
+        onConfirm={() => toggleActiveMutation.mutate(isActive)}
+        onCancel={() => setConfirmToggle(false)}
+      />
     </div>
   );
 }

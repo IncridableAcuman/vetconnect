@@ -17,7 +17,13 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 public abstract class AbstractPostgresIntegrationTest {
 
     @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+            // The suite creates many cached Spring contexts, each with its own
+            // Hikari pool. The default 100 server connections are exhausted by
+            // the pool sum even though no test leaks a connection. Raising the
+            // server limit keeps every context usable without weakening any
+            // test (the earlier attempt to cap Hikari broke concurrency tests).
+            .withCommand("postgres", "-c", "max_connections=500");
 
     static {
         POSTGRES.start();

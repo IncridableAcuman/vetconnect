@@ -104,7 +104,13 @@ export interface SettingsMessages {
     accountNote: string;
     passwordTitle: string;
     passwordDescription: string;
-    passwordUnavailable: string;
+    passwordCurrentLabel: string;
+    passwordNewLabel: string;
+    passwordConfirmLabel: string;
+    passwordSubmit: string;
+    passwordSaving: string;
+    passwordSuccess: string;
+    passwordHint: string;
     sessionTitle: string;
     sessionNote: string;
     logout: string;
@@ -234,8 +240,13 @@ const uz: SettingsMessages = {
     accountNote: 'Hisob holati va rol faqat administrator tomonidan o‘zgartiriladi.',
     passwordTitle: 'Parolni o‘zgartirish',
     passwordDescription: 'Joriy parolni yangilash',
-    passwordUnavailable:
-      'Parolni o‘zgartirish API’si hali mavjud emas. Ishlamaydigan forma ko‘rsatilmaydi — parolni tiklash uchun qo‘llab-quvvatlash xizmatiga murojaat qiling.',
+    passwordCurrentLabel: 'Joriy parol',
+    passwordNewLabel: 'Yangi parol',
+    passwordConfirmLabel: 'Yangi parolni tasdiqlang',
+    passwordSubmit: 'Parolni yangilash',
+    passwordSaving: 'Saqlanmoqda...',
+    passwordSuccess: 'Parol yangilandi. Boshqa qurilmalardagi sessiyalar yopildi.',
+    passwordHint: 'Kamida 8 ta belgi, bitta harf va bitta raqam.',
     sessionTitle: 'Sessiya',
     sessionNote:
       'Bu qurilmadagi sessiyani yopadi va sizni tizimdan chiqaradi. Hisob ma’lumotlaringiz saqlanib qoladi.',
@@ -365,8 +376,13 @@ const ru: SettingsMessages = {
     accountNote: 'Статус аккаунта и роль изменяются только администратором.',
     passwordTitle: 'Смена пароля',
     passwordDescription: 'Обновление текущего пароля',
-    passwordUnavailable:
-      'API смены пароля пока отсутствует. Неработающая форма не отображается — для восстановления пароля обратитесь в службу поддержки.',
+    passwordCurrentLabel: 'Текущий пароль',
+    passwordNewLabel: 'Новый пароль',
+    passwordConfirmLabel: 'Подтвердите новый пароль',
+    passwordSubmit: 'Обновить пароль',
+    passwordSaving: 'Сохранение...',
+    passwordSuccess: 'Пароль обновлён. Сессии на других устройствах закрыты.',
+    passwordHint: 'Минимум 8 символов, одна буква и одна цифра.',
     sessionTitle: 'Сессия',
     sessionNote:
       'Завершает сессию на этом устройстве и выполняет выход. Данные аккаунта сохраняются.',
@@ -496,8 +512,13 @@ const en: SettingsMessages = {
     accountNote: 'Account status and role can only be changed by an administrator.',
     passwordTitle: 'Change password',
     passwordDescription: 'Update your current password',
-    passwordUnavailable:
-      'A password-change API is not available yet. No non-functional form is shown — contact support to recover your password.',
+    passwordCurrentLabel: 'Current password',
+    passwordNewLabel: 'New password',
+    passwordConfirmLabel: 'Confirm new password',
+    passwordSubmit: 'Update password',
+    passwordSaving: 'Saving...',
+    passwordSuccess: 'Password updated. Sessions on other devices were signed out.',
+    passwordHint: 'At least 8 characters with one letter and one digit.',
     sessionTitle: 'Session',
     sessionNote:
       'Ends the session on this device and signs you out. Your account data is kept.',

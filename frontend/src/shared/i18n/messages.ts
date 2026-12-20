@@ -1,3 +1,7 @@
+import {
+  NOTIFICATIONS_MESSAGES,
+  type NotificationsMessages,
+} from './notificationsMessages';
 import { SETTINGS_MESSAGES, type SettingsMessages } from './settingsMessages';
 
 export type Language = 'uz' | 'ru' | 'en';
@@ -196,6 +200,24 @@ export interface AuthMessages {
   registering: string;
   noAccount: string;
   hasAccount: string;
+  forgotPasswordLink: string;
+  forgotPasswordTitle: string;
+  forgotPasswordDescription: string;
+  forgotPasswordEmailLabel: string;
+  forgotPasswordSubmit: string;
+  forgotPasswordSending: string;
+  forgotPasswordSentTitle: string;
+  forgotPasswordSentText: string;
+  resetPasswordTitle: string;
+  resetPasswordDescription: string;
+  resetPasswordNewLabel: string;
+  resetPasswordConfirmLabel: string;
+  resetPasswordSubmit: string;
+  resetPasswordSaving: string;
+  resetPasswordSuccessTitle: string;
+  resetPasswordSuccessText: string;
+  resetPasswordInvalid: string;
+  backToLogin: string;
 }
 
 export interface Messages {
@@ -210,6 +232,7 @@ export interface Messages {
   landing: LandingMessages;
   footer: FooterMessages;
   settings: SettingsMessages;
+  notifications: NotificationsMessages;
 }
 
 const uz: Messages = {
@@ -284,6 +307,27 @@ const uz: Messages = {
     registering: 'Ro‘yxatdan o‘tilmoqda...',
     noAccount: 'Hisobingiz yo‘qmi?',
     hasAccount: 'Hisobingiz bormi?',
+    forgotPasswordLink: 'Parolni unutdingizmi?',
+    forgotPasswordTitle: 'Parolni tiklash',
+    forgotPasswordDescription:
+      'Hisobingizga bog‘langan elektron pochta manzilini kiriting. Tiklash havolasi yuboriladi.',
+    forgotPasswordEmailLabel: 'Elektron pochta',
+    forgotPasswordSubmit: 'Tiklash havolasini yuborish',
+    forgotPasswordSending: 'Yuborilmoqda...',
+    forgotPasswordSentTitle: 'Xat yuborildi',
+    forgotPasswordSentText:
+      'Agar bu manzil hisobga bog‘langan bo‘lsa, tiklash havolasi yuboriladi. Havola 30 daqiqa amal qiladi.',
+    resetPasswordTitle: 'Yangi parol o‘rnatish',
+    resetPasswordDescription: 'Tiklash havolasidagi token bilan yangi parol yarating.',
+    resetPasswordNewLabel: 'Yangi parol',
+    resetPasswordConfirmLabel: 'Yangi parolni tasdiqlang',
+    resetPasswordSubmit: 'Parolni yangilash',
+    resetPasswordSaving: 'Saqlanmoqda...',
+    resetPasswordSuccessTitle: 'Parol yangilandi',
+    resetPasswordSuccessText: 'Yangi parol bilan tizimga kirishingiz mumkin.',
+    resetPasswordInvalid:
+      'Tiklash havolasi yaroqsiz yoki muddati tugagan. Yangi havola so‘rang.',
+    backToLogin: 'Kirish sahifasiga qaytish',
   },
   services: {
     ariaLabel: 'Asosiy xizmatlar',
@@ -435,6 +479,7 @@ const uz: Messages = {
     instagram: 'Instagram',
   },
   settings: SETTINGS_MESSAGES.uz,
+  notifications: NOTIFICATIONS_MESSAGES.uz,
 };
 
 const ru: Messages = {
@@ -509,6 +554,27 @@ const ru: Messages = {
     registering: 'Регистрация...',
     noAccount: 'Нет аккаунта?',
     hasAccount: 'Уже есть аккаунт?',
+    forgotPasswordLink: 'Забыли пароль?',
+    forgotPasswordTitle: 'Восстановление пароля',
+    forgotPasswordDescription:
+      'Введите электронную почту, привязанную к аккаунту. Мы отправим ссылку для восстановления.',
+    forgotPasswordEmailLabel: 'Электронная почта',
+    forgotPasswordSubmit: 'Отправить ссылку',
+    forgotPasswordSending: 'Отправка...',
+    forgotPasswordSentTitle: 'Письмо отправлено',
+    forgotPasswordSentText:
+      'Если этот адрес привязан к аккаунту, ссылка будет отправлена. Ссылка действует 30 минут.',
+    resetPasswordTitle: 'Установка нового пароля',
+    resetPasswordDescription: 'Создайте новый пароль с помощью токена из ссылки.',
+    resetPasswordNewLabel: 'Новый пароль',
+    resetPasswordConfirmLabel: 'Подтвердите новый пароль',
+    resetPasswordSubmit: 'Обновить пароль',
+    resetPasswordSaving: 'Сохранение...',
+    resetPasswordSuccessTitle: 'Пароль обновлён',
+    resetPasswordSuccessText: 'Теперь можно войти с новым паролем.',
+    resetPasswordInvalid:
+      'Ссылка недействительна или истекла. Запросите новую.',
+    backToLogin: 'Вернуться ко входу',
   },
   services: {
     ariaLabel: 'Основные услуги',
@@ -657,6 +723,7 @@ const ru: Messages = {
     instagram: 'Instagram',
   },
   settings: SETTINGS_MESSAGES.ru,
+  notifications: NOTIFICATIONS_MESSAGES.ru,
 };
 
 const en: Messages = {
@@ -731,6 +798,27 @@ const en: Messages = {
     registering: 'Registering...',
     noAccount: 'Don\'t have an account?',
     hasAccount: 'Already have an account?',
+    forgotPasswordLink: 'Forgot password?',
+    forgotPasswordTitle: 'Reset your password',
+    forgotPasswordDescription:
+      'Enter the email address linked to your account. We will send a reset link.',
+    forgotPasswordEmailLabel: 'Email address',
+    forgotPasswordSubmit: 'Send reset link',
+    forgotPasswordSending: 'Sending...',
+    forgotPasswordSentTitle: 'Email sent',
+    forgotPasswordSentText:
+      'If that address belongs to an account, a reset link will be sent. The link expires in 30 minutes.',
+    resetPasswordTitle: 'Set a new password',
+    resetPasswordDescription: 'Choose a new password using the token from your reset link.',
+    resetPasswordNewLabel: 'New password',
+    resetPasswordConfirmLabel: 'Confirm new password',
+    resetPasswordSubmit: 'Update password',
+    resetPasswordSaving: 'Saving...',
+    resetPasswordSuccessTitle: 'Password updated',
+    resetPasswordSuccessText: 'You can now sign in with your new password.',
+    resetPasswordInvalid:
+      'This reset link is invalid or has expired. Request a new one.',
+    backToLogin: 'Back to sign in',
   },
   services: {
     ariaLabel: 'Core services',
@@ -878,6 +966,7 @@ const en: Messages = {
     instagram: 'Instagram',
   },
   settings: SETTINGS_MESSAGES.en,
+  notifications: NOTIFICATIONS_MESSAGES.en,
 };
 
 export const MESSAGES: Record<Language, Messages> = {

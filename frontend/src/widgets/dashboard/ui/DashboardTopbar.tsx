@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { displayName } from '@/entities/user/model';
 import { LogoutButton } from '@/features/auth-logout/ui/LogoutButton';
+import { NotificationBell } from '@/features/notifications';
 import { cn } from '@/shared/lib/cn';
 import { env } from '@/shared/lib/env';
 import { BrandMark } from '@/shared/ui/brand-mark';
@@ -93,6 +94,8 @@ export function DashboardTopbar() {
             <Headphones className="h-4 w-4" aria-hidden="true" />
             Yordam
           </a>
+
+          <NotificationBell />
 
           <div ref={containerRef} className="relative">
             <button

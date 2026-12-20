@@ -181,7 +181,7 @@ export function HomePage() {
                     alt={t.hero.imageAlt}
                     className="h-full w-full object-cover object-center"
                     loading="eager"
-                    fetchPriority="high"
+                    {...{ fetchpriority: 'high' }}
                     decoding="async"
                   />
                 </div>

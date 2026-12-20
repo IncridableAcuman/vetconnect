@@ -14,3 +14,10 @@ logging:
   level:
     com.vetconnect: DEBUG
     liquibase: INFO
+
+vetconnect:
+  security:
+    # Local development has no mail provider: write reset links to an
+    # owner-only outbox file instead of logging the token.
+    password-reset:
+      delivery: file

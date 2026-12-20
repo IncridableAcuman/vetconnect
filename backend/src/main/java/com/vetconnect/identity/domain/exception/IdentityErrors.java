@@ -53,11 +53,63 @@ public final class IdentityErrors {
         );
     }
 
+    public static BusinessException cannotRemoveOwnAdminRole() {
+        return new BusinessException(
+                "CANNOT_REMOVE_OWN_ADMIN_ROLE",
+                HttpStatus.CONFLICT,
+                "An administrator cannot remove their own ADMIN role"
+        );
+    }
+
+    public static BusinessException lastActiveAdmin() {
+        return new BusinessException(
+                "LAST_ACTIVE_ADMIN",
+                HttpStatus.CONFLICT,
+                "The last active administrator cannot lose the ADMIN role"
+        );
+    }
+
+    public static BusinessException unknownRole(String role) {
+        return new BusinessException(
+                "VALIDATION_ERROR",
+                HttpStatus.BAD_REQUEST,
+                "Unsupported role: " + role
+        );
+    }
+
     public static BusinessException invalidUserStateTransition() {
         return new BusinessException(
                 "INVALID_STATE_TRANSITION",
                 HttpStatus.CONFLICT,
                 "Invalid account status transition"
+        );
+    }
+
+    public static BusinessException invalidCurrentPassword() {
+        return new BusinessException(
+                "INVALID_CURRENT_PASSWORD",
+                HttpStatus.BAD_REQUEST,
+                "Current password is incorrect"
+        );
+    }
+
+    public static BusinessException passwordConfirmationMismatch() {
+        return new BusinessException(
+                "PASSWORD_CONFIRMATION_MISMATCH",
+                HttpStatus.BAD_REQUEST,
+                "New password and confirmation do not match"
+        );
+    }
+
+    /**
+     * One generic error for unknown, expired and already-consumed tokens so the
+     * response cannot be used to probe token state.
+     */
+    public static BusinessException invalidPasswordResetToken() {
+        return new BusinessException(
+                "INVALID_PASSWORD_RESET_TOKEN",
+                HttpStatus.BAD_REQUEST,
+                "Password reset link is invalid or has expired"
         );
     }
 

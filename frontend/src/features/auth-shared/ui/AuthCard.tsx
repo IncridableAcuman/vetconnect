@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate, useMatch } from 'react-router-dom';
 import { LogIn, ShieldCheck, UserPlus } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
+import { Card, CardContent, CardDescription, CardHeader } from '@/shared/ui/card';
 import { BrandMark } from '@/shared/ui/brand-mark';
 import { cn } from '@/shared/lib/cn';
 import { useI18n } from '@/shared/i18n';
@@ -41,9 +41,9 @@ export function AuthCard({ children }: AuthCardProps) {
         <div className="mx-auto mb-1 flex h-16 w-16 items-center justify-center rounded-[20px] bg-gradient-to-br from-primary to-[#0e5a36] text-white shadow-xl shadow-primary/30">
           <BrandMark className="h-9 w-9" />
         </div>
-        <CardTitle className="text-[28px] font-extrabold leading-tight tracking-tight text-ink sm:text-[32px]">
+        <h1 className="text-[28px] font-extrabold leading-tight tracking-tight text-ink sm:text-[32px]">
           {isLoginPath ? t.auth.loginTitle : t.auth.registerTitle}
-        </CardTitle>
+        </h1>
         <CardDescription className="mx-auto max-w-sm text-base leading-relaxed">
           {isLoginPath ? t.auth.loginDescription : t.auth.registerDescription}
         </CardDescription>

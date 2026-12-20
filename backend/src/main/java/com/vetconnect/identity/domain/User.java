@@ -99,6 +99,15 @@ public class User extends BaseAuditableEntity {
         roles.add(role);
     }
 
+    /**
+     * Replaces the complete role set with the given seeded roles. Callers must
+     * validate the roles and the admin invariants before invoking this method.
+     */
+    public void replaceRoles(java.util.Collection<Role> newRoles) {
+        roles.clear();
+        roles.addAll(newRoles);
+    }
+
     public boolean hasRole(RoleName roleName) {
         return roles.stream().anyMatch(role -> role.getName() == roleName);
     }
@@ -117,6 +126,14 @@ public class User extends BaseAuditableEntity {
 
     public void changeAccountStatus(AccountStatus status) {
         this.accountStatus = status;
+    }
+
+    /**
+     * Replaces the stored credential with an already-hashed value. The entity
+     * never receives a raw password.
+     */
+    public void changePasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
 
     public boolean isActive() {

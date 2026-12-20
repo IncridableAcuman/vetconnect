@@ -201,7 +201,7 @@ describe('authentication flows', () => {
 
     render(<App />);
 
-    fireEvent.change(screen.getByLabelText('Ism'), {
+    fireEvent.change(await screen.findByLabelText('Ism'), {
       target: { value: 'Dilnoza' },
     });
     fireEvent.change(screen.getByLabelText('Familiya'), {

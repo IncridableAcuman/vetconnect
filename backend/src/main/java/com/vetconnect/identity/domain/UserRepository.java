@@ -42,6 +42,13 @@ public interface UserRepository {
     long countByAccountStatusAndRoleNames(AccountStatus status, Collection<RoleName> roleNames);
 
     /**
+     * Counts distinct ACTIVE accounts holding at least one of the given roles,
+     * excluding one account. Used to enforce the last-active-admin invariant
+     * before an ADMIN role is removed from a user.
+     */
+    long countActiveByRoleNamesExcluding(UUID excludedUserId, Collection<RoleName> roleNames);
+
+    /**
      * Total users matching the optional filters. The query is matched against
      * phone, email and names; wildcard characters are treated literally.
      */

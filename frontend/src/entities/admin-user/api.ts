@@ -1,11 +1,14 @@
-import { apiGet, apiPost } from '@/shared/api/apiClient';
+import { apiGet, apiPatch, apiPost } from '@/shared/api/apiClient';
 import type { PageResponse } from '@/shared/types/api';
+import type { RoleName } from '@/shared/types/auth';
 import type {
   AdminModerationActionResponse,
   AdminUserDetail,
   AdminUsersFilters,
   AdminUsersSort,
   AdminUserSummary,
+  CreateAdminUserInput,
+  PasswordResetInitiation,
 } from './model';
 import { DEFAULT_ADMIN_USERS_SORT } from './model';
 
@@ -65,4 +68,19 @@ export function unblockAdminUser(
     `/admin/users/${id}/unblock`,
     trimmed ? { reason: trimmed } : {},
   );
+}
+
+export function createAdminUser(input: CreateAdminUserInput): Promise<AdminUserDetail> {
+  return apiPost<AdminUserDetail>('/admin/users', input);
+}
+
+export function updateAdminUserRoles(
+  id: string,
+  roles: RoleName[],
+): Promise<AdminUserDetail> {
+  return apiPatch<AdminUserDetail>(`/admin/users/${id}/roles`, { roles });
+}
+
+export function initiateAdminUserPasswordReset(id: string): Promise<PasswordResetInitiation> {
+  return apiPost<PasswordResetInitiation>(`/admin/users/${id}/password-reset`, {});
 }

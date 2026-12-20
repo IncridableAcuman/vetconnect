@@ -1,0 +1,26 @@
+# Staging overlay for docker-compose.prod.yml.
+#
+# Usage (on the staging host, from the repository root):
+#   docker compose \
+#     -f docker-compose.prod.yml \
+#     -f docker-compose.staging.yml \
+#     --env-file /etc/vetconnect/staging.env \
+#     up -d --build
+#
+# It only separates naming from production. All security behaviour (internal
+# network, no published database/backend/frontend ports, TLS proxy, health
+# checks, restart policies) is inherited unchanged from docker-compose.prod.yml.
+# The backend keeps SPRING_PROFILES_ACTIVE=prod because it is the fail-closed
+# profile; staging differs by hostname, data, and secrets, not by weaker
+# security defaults.
+name: vetconnect-staging
+
+services:
+  postgres:
+    container_name: vetconnect-staging-postgres
+  backend:
+    container_name: vetconnect-staging-backend
+  frontend:
+    container_name: vetconnect-staging-frontend
+  proxy:
+    container_name: vetconnect-staging-proxy

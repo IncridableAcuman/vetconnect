@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PharmacyBranch } from '@/entities/pharmacy';
 import { renderWithProviders } from '@/shared/lib/test-utils';
@@ -7,6 +7,7 @@ import { ProviderPharmaciesPage } from './ProviderPharmaciesPage';
 const apiGet = vi.fn();
 const apiPost = vi.fn();
 const apiPut = vi.fn();
+const apiDelete = vi.fn();
 
 vi.mock('@/shared/api/apiClient', async () => {
   const actual = await vi.importActual<typeof import('@/shared/api/apiClient')>(
@@ -17,6 +18,7 @@ vi.mock('@/shared/api/apiClient', async () => {
     apiGet: (...args: unknown[]) => apiGet(...args),
     apiPost: (...args: unknown[]) => apiPost(...args),
     apiPut: (...args: unknown[]) => apiPut(...args),
+    apiDelete: (...args: unknown[]) => apiDelete(...args),
   };
 });
 
@@ -170,6 +172,29 @@ describe('ProviderPharmaciesPage', () => {
         `/provider/pharmacies/${PENDING.id}`,
         expect.objectContaining({ name: 'Yangilangan dorixona' }),
       );
+    });
+  });
+
+  it('deactivates and soft-deletes own branch', async () => {
+    apiPost.mockResolvedValue({ ...PENDING, active: false });
+    apiDelete.mockResolvedValue(undefined);
+
+    renderWithProviders(<ProviderPharmaciesPage />);
+    await screen.findByText('Markaziy dorixona');
+
+    expect(screen.getAllByText('Faol').length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Nofaol qilish' })[0]!);
+
+    await waitFor(() => {
+      expect(apiPost).toHaveBeenCalledWith(`/provider/pharmacies/${PENDING.id}/deactivate`);
+    });
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'O‘chirish' })[0]!);
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'O‘chirish' }));
+
+    await waitFor(() => {
+      expect(apiDelete).toHaveBeenCalledWith(`/provider/pharmacies/${PENDING.id}`);
     });
   });
 });

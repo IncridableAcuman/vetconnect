@@ -1,0 +1,122 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-notifications-table
+      author: kilo
+      changes:
+        - createTable:
+            tableName: notifications
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: recipient_user_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: type
+                  type: VARCHAR(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: category
+                  type: VARCHAR(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: title
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: message
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: related_entity_type
+                  type: VARCHAR(100)
+              - column:
+                  name: related_entity_id
+                  type: VARCHAR(100)
+              - column:
+                  name: action_url
+                  type: VARCHAR(512)
+              - column:
+                  name: dedupe_key
+                  type: VARCHAR(255)
+              - column:
+                  name: is_read
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: read_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: notifications
+            columns:
+              - column:
+                  name: recipient_user_id
+              - column:
+                  name: created_at
+            indexName: idx_notifications_recipient_created
+        - createIndex:
+            tableName: notifications
+            columns:
+              - column:
+                  name: recipient_user_id
+              - column:
+                  name: is_read
+              - column:
+                  name: created_at
+            indexName: idx_notifications_recipient_read_created
+        - createIndex:
+            tableName: notifications
+            columns:
+              - column:
+                  name: recipient_user_id
+              - column:
+                  name: dedupe_key
+            indexName: uq_notifications_recipient_dedupe
+            unique: true
+        - addForeignKeyConstraint:
+            baseTableName: notifications
+            baseColumnNames: recipient_user_id
+            constraintName: fk_notifications_user
+            referencedTableName: users
+            referencedColumnNames: id
+            onDelete: CASCADE
+      rollback:
+        - dropForeignKeyConstraint:
+            baseTableName: notifications
+            constraintName: fk_notifications_user
+        - dropIndex:
+            indexName: uq_notifications_recipient_dedupe
+            tableName: notifications
+        - dropIndex:
+            indexName: idx_notifications_recipient_read_created
+            tableName: notifications
+        - dropIndex:
+            indexName: idx_notifications_recipient_created
+            tableName: notifications
+        - dropTable:
+            tableName: notifications

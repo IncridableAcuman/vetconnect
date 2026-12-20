@@ -67,4 +67,18 @@ public class ProviderVeterinaryProfileController {
                 veterinaryProfileService.resubmitMyProfile(currentUserProvider.currentUserId())
         );
     }
+
+    @PostMapping("/me/activate")
+    public ApiResponse<VeterinaryDtos.VeterinaryProfileDto> activate() {
+        return ApiResponse.ok(
+                veterinaryProfileService.activateMyProfile(currentUserProvider.currentUserId())
+        );
+    }
+
+    @PostMapping("/me/deactivate")
+    public ApiResponse<VeterinaryDtos.VeterinaryProfileDto> deactivate() {
+        return ApiResponse.ok(
+                veterinaryProfileService.deactivateMyProfile(currentUserProvider.currentUserId())
+        );
+    }
 }

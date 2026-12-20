@@ -6,6 +6,7 @@ import type { ApprovalStatus } from '@/entities/veterinarian';
 import { VeterinarianModerationActions } from './VeterinarianModerationActions';
 
 const apiPost = vi.fn();
+const apiDelete = vi.fn();
 
 vi.mock('@/shared/api/apiClient', async () => {
   const actual = await vi.importActual<typeof import('@/shared/api/apiClient')>(
@@ -14,6 +15,7 @@ vi.mock('@/shared/api/apiClient', async () => {
   return {
     ...actual,
     apiPost: (...args: unknown[]) => apiPost(...args),
+    apiDelete: (...args: unknown[]) => apiDelete(...args),
   };
 });
 
@@ -118,5 +120,49 @@ describe('VeterinarianModerationActions', () => {
 
     resolveRequest({ id: PROFILE_ID });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('deactivates, soft-deletes, and restores a veterinary profile', async () => {
+    apiPost.mockResolvedValue({ id: PROFILE_ID, active: false });
+    apiDelete.mockResolvedValue(undefined);
+
+    renderWithProviders(
+      <VeterinarianModerationActions profileId={PROFILE_ID} approvalStatus="APPROVED" active />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nofaol qilish' }));
+    let dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Nofaol qilish' }));
+    await waitFor(() => {
+      expect(apiPost).toHaveBeenCalledWith(`/admin/veterinarians/${PROFILE_ID}/deactivate`);
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent('Profil nofaol qilindi.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'O‘chirish' }));
+    dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'O‘chirish' }));
+    await waitFor(() => {
+      expect(apiDelete).toHaveBeenCalledWith(`/admin/veterinarians/${PROFILE_ID}`);
+    });
+  });
+
+  it('renders only restore action for a soft-deleted veterinary profile', async () => {
+    apiPost.mockResolvedValue({ id: PROFILE_ID, active: true, deletedAt: null });
+
+    renderWithProviders(
+      <VeterinarianModerationActions
+        profileId={PROFILE_ID}
+        approvalStatus="APPROVED"
+        deletedAt="2026-12-19T10:00:00Z"
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Nofaol qilish' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tiklash' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tiklash' }));
+    await waitFor(() => {
+      expect(apiPost).toHaveBeenCalledWith(`/admin/veterinarians/${PROFILE_ID}/restore`);
+    });
   });
 });

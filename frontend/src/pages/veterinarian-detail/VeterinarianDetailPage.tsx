@@ -45,7 +45,7 @@ export function VeterinarianDetailPage() {
       <Card>
         <CardContent className="space-y-4 p-6">
           <header>
-            <h1 className="text-2xl font-bold">{fullName}</h1>
+            <h1 className="break-words text-2xl font-bold">{fullName}</h1>
             <p className="text-muted-foreground">{v.professionalTitle}</p>
           </header>
 

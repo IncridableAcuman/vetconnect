@@ -11,11 +11,16 @@ export type {
   AdminUsersFilters,
   AdminUsersSort,
   AdminUserSummary,
+  CreateAdminUserInput,
+  PasswordResetInitiation,
 } from './model';
 export {
   adminUserQueryKeys,
   blockAdminUser,
+  createAdminUser,
   fetchAdminUser,
   fetchAdminUsers,
+  initiateAdminUserPasswordReset,
   unblockAdminUser,
+  updateAdminUserRoles,
 } from './api';

@@ -40,6 +40,12 @@ public final class AuthDtos {
             @Size(max = 255, message = "Elektron pochta juda uzun")
             String email
     ) {
+        @Override
+        public String toString() {
+            return "RegisterCommand[phoneNumber=" + phoneNumber
+                    + ", password=***, firstName=" + firstName
+                    + ", lastName=" + lastName + ", email=" + email + "]";
+        }
     }
 
     public record LoginCommand(
@@ -50,6 +56,10 @@ public final class AuthDtos {
             @NotBlank(message = "Parol kiritilishi shart")
             String password
     ) {
+        @Override
+        public String toString() {
+            return "LoginCommand[phoneNumber=" + phoneNumber + ", password=***]";
+        }
     }
 
     public record AuthResponse(
@@ -58,6 +68,11 @@ public final class AuthDtos {
             long expiresInSeconds,
             UserProfileResponse user
     ) {
+        @Override
+        public String toString() {
+            return "AuthResponse[accessToken=***, tokenType=" + tokenType
+                    + ", expiresInSeconds=" + expiresInSeconds + ", user=" + user + "]";
+        }
     }
 
     public record UserProfileResponse(

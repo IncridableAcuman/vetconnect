@@ -8,8 +8,11 @@ import com.vetconnect.identity.domain.User;
 import com.vetconnect.identity.domain.UserRepository;
 import com.vetconnect.identity.domain.exception.IdentityErrors;
 import com.vetconnect.shared.exception.ResourceNotFoundException;
+import com.vetconnect.shared.notification.NotificationEvent;
+import com.vetconnect.shared.notification.NotificationPublisher;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,15 +35,28 @@ public class UserModerationService implements UserModerationPort {
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final JdbcTemplate jdbcTemplate;
+    private final NotificationPublisher notificationPublisher;
 
+    /** Unit-test constructor without notification delivery. */
     public UserModerationService(
             UserRepository userRepository,
             RefreshTokenRepository refreshTokenRepository,
             JdbcTemplate jdbcTemplate
     ) {
+        this(userRepository, refreshTokenRepository, jdbcTemplate, NotificationPublisher.NO_OP);
+    }
+
+    @Autowired
+    public UserModerationService(
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            JdbcTemplate jdbcTemplate,
+            NotificationPublisher notificationPublisher
+    ) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.jdbcTemplate = jdbcTemplate;
+        this.notificationPublisher = notificationPublisher;
     }
 
     @Override
@@ -56,6 +72,16 @@ public class UserModerationService implements UserModerationPort {
         user.changeAccountStatus(AccountStatus.BLOCKED);
         userRepository.save(user);
         refreshTokenRepository.revokeAllForUser(targetId, Instant.now());
+        notificationPublisher.publish(new NotificationEvent(
+                targetId,
+                "ACCOUNT_BLOCKED",
+                "ACCOUNT",
+                "Account blocked",
+                "Your account has been blocked by an administrator.",
+                "USER",
+                targetId.toString(),
+                "/profile"
+        ));
     }
 
     @Override
@@ -68,6 +94,16 @@ public class UserModerationService implements UserModerationPort {
         }
         user.changeAccountStatus(AccountStatus.ACTIVE);
         userRepository.save(user);
+        notificationPublisher.publish(new NotificationEvent(
+                targetId,
+                "ACCOUNT_UNBLOCKED",
+                "ACCOUNT",
+                "Account unblocked",
+                "Your account has been unblocked. You can sign in again.",
+                "USER",
+                targetId.toString(),
+                "/profile"
+        ));
     }
 
     private User lockTarget(UUID targetId) {

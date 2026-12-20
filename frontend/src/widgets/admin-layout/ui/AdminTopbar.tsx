@@ -11,6 +11,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthProvider';
+import { NotificationBell } from '@/features/notifications';
 import { cn } from '@/shared/lib/cn';
 
 const SEGMENT_LABELS: Record<string, string> = {
@@ -144,6 +145,8 @@ export function AdminTopbar({ onMenu, onToggleSidebar }: AdminTopbarProps) {
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
           Saytga qaytish
         </Link>
+
+        <NotificationBell />
 
         <div className="relative" ref={menuRef}>
           <button

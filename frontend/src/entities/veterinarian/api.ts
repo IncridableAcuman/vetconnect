@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut } from '@/shared/api/apiClient';
+import { apiDelete, apiGet, apiPost, apiPut } from '@/shared/api/apiClient';
 import type { PageResponse } from '@/shared/types/api';
 import type {
   ApprovalStatus,
@@ -17,8 +17,13 @@ export const veterinarianQueryKeys = {
   details: () => [...veterinarianQueryKeys.all, 'detail'] as const,
   detail: (id: string) => [...veterinarianQueryKeys.details(), id] as const,
   myProfile: ['veterinarians', 'me'] as const,
-  moderation: (status: ApprovalStatus | 'ALL', page: number, size: number) =>
-    ['veterinarians', 'moderation', { status, page, size }] as const,
+  moderation: (
+    status: ApprovalStatus | 'ALL',
+    page: number,
+    size: number,
+    active?: boolean,
+    deleted?: boolean,
+  ) => ['veterinarians', 'moderation', { status, page, size, active, deleted }] as const,
   moderationDetail: (id: string) => ['veterinarians', 'moderation', 'detail', id] as const,
 };
 
@@ -81,12 +86,21 @@ export function resubmitMyVeterinaryProfile(): Promise<VeterinaryProfile> {
   return apiPost<VeterinaryProfile>('/provider/veterinary-profile/me/resubmit');
 }
 
+export function activateMyVeterinaryProfile(): Promise<VeterinaryProfile> {
+  return apiPost<VeterinaryProfile>('/provider/veterinary-profile/me/activate');
+}
+
+export function deactivateMyVeterinaryProfile(): Promise<VeterinaryProfile> {
+  return apiPost<VeterinaryProfile>('/provider/veterinary-profile/me/deactivate');
+}
+
 // ---------------- Admin moderation ----------------
 
 export function fetchModerationVeterinarians(
   status: ApprovalStatus | 'ALL',
   page: number,
   size: number,
+  options?: { active?: boolean; deleted?: boolean },
 ): Promise<PageResponse<VeterinaryModerationProfile>> {
   const params = new URLSearchParams();
   params.set('page', String(page));
@@ -94,6 +108,8 @@ export function fetchModerationVeterinarians(
   // Always send the status: the backend defaults an absent status to PENDING,
   // so omitting it for 'ALL' would silently show only pending profiles.
   params.set('status', status);
+  if (options?.active !== undefined) params.set('active', String(options.active));
+  if (options?.deleted !== undefined) params.set('deleted', String(options.deleted));
   return apiGet<PageResponse<VeterinaryModerationProfile>>(
     `/admin/veterinarians?${params.toString()}`,
   );
@@ -109,4 +125,20 @@ export function approveVeterinarian(id: string): Promise<VeterinaryModerationPro
 
 export function rejectVeterinarian(id: string, reason: string): Promise<VeterinaryModerationProfile> {
   return apiPost<VeterinaryModerationProfile>(`/admin/veterinarians/${id}/reject`, { reason });
+}
+
+export function activateVeterinarian(id: string): Promise<VeterinaryModerationProfile> {
+  return apiPost<VeterinaryModerationProfile>(`/admin/veterinarians/${id}/activate`);
+}
+
+export function deactivateVeterinarian(id: string): Promise<VeterinaryModerationProfile> {
+  return apiPost<VeterinaryModerationProfile>(`/admin/veterinarians/${id}/deactivate`);
+}
+
+export function softDeleteVeterinarian(id: string): Promise<void> {
+  return apiDelete<void>(`/admin/veterinarians/${id}`);
+}
+
+export function restoreVeterinarian(id: string): Promise<VeterinaryModerationProfile> {
+  return apiPost<VeterinaryModerationProfile>(`/admin/veterinarians/${id}/restore`);
 }

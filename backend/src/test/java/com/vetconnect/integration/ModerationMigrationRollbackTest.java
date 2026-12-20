@@ -16,9 +16,11 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Executes the full changelog, then rolls back the two newest changeSets
- * (009 and 008), then re-applies them on a disposable PostgreSQL 16 container
- * (never the shared test DB).
+ * Executes the full changelog, then rolls back 008 and every changeSet applied
+ * after it, then re-applies them on a disposable PostgreSQL 16 container
+ * (never the shared test DB). The rollback count is derived from
+ * {@code DATABASECHANGELOG} so adding new migrations does not silently change
+ * which changeSets this test rolls back.
  */
 @Testcontainers
 class ModerationMigrationRollbackTest {
@@ -42,7 +44,9 @@ class ModerationMigrationRollbackTest {
             assertThat(tableExists(connection, "moderation_actions")).isTrue();
             assertThat(tableExists(connection, "users")).isTrue();
 
-            liquibase.rollback(2, (String) null);
+            int changesetsAfter008 = countChangesetsAfter(
+                    connection, "008-create-moderation-actions-table");
+            liquibase.rollback(changesetsAfter008 + 1, (String) null);
             assertThat(tableExists(connection, "moderation_actions")).isFalse();
             assertThat(functionExists(connection, "prevent_moderation_action_mutation")).isFalse();
             // 009 rolls back cleanly too (no leftover column or throttle table).
@@ -57,6 +61,19 @@ class ModerationMigrationRollbackTest {
             assertThat(functionExists(connection, "prevent_moderation_action_mutation")).isTrue();
             assertThat(tableExists(connection, "login_throttles")).isTrue();
             assertThat(columnExists(connection, "refresh_tokens", "family_expires_at")).isTrue();
+        }
+    }
+
+    private static int countChangesetsAfter(Connection connection, String changeSetId)
+            throws Exception {
+        try (var statement = connection.prepareStatement(
+                "SELECT count(*) FROM databasechangelog WHERE orderexecuted > "
+                        + "(SELECT max(orderexecuted) FROM databasechangelog WHERE id = ?)")) {
+            statement.setString(1, changeSetId);
+            try (var result = statement.executeQuery()) {
+                result.next();
+                return result.getInt(1);
+            }
         }
     }
 

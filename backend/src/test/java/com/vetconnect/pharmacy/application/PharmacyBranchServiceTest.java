@@ -535,9 +535,22 @@ class PharmacyBranchServiceTest {
                 int page,
                 int size
         ) {
+            return findForModeration(status, null, false, page, size);
+        }
+
+        @Override
+        public PharmacyBranchPage findForModeration(
+                ApprovalStatus status,
+                Boolean active,
+                Boolean deleted,
+                int page,
+                int size
+        ) {
+            boolean wantDeleted = Boolean.TRUE.equals(deleted);
             List<PharmacyBranch> items = store.stream()
-                    .filter(b -> b.getDeletedAt() == null)
+                    .filter(b -> wantDeleted ? b.getDeletedAt() != null : b.getDeletedAt() == null)
                     .filter(b -> status == null || b.getApprovalStatus() == status)
+                    .filter(b -> active == null || b.isActive() == active)
                     .toList();
             return slice(items, page, size);
         }

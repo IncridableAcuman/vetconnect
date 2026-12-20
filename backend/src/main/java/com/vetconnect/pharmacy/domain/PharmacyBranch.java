@@ -70,6 +70,9 @@ public class PharmacyBranch extends BaseAuditableEntity {
     @Column(name = "is_owner_blocked", nullable = false)
     private boolean ownerBlocked;
 
+    @Column(name = "is_active", nullable = false)
+    private boolean active = true;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
@@ -81,6 +84,7 @@ public class PharmacyBranch extends BaseAuditableEntity {
         this.providerUserId = providerUserId;
         this.approvalStatus = ApprovalStatus.PENDING;
         this.ownerBlocked = false;
+        this.active = true;
         applyDetails(details);
     }
 
@@ -169,6 +173,23 @@ public class PharmacyBranch extends BaseAuditableEntity {
         this.deletedAt = Objects.requireNonNull(now, "deletedAt");
     }
 
+    public void restore() {
+        if (this.deletedAt == null) {
+            throw PharmacyErrors.invalidStateTransition("Branch is not deleted");
+        }
+        this.deletedAt = null;
+    }
+
+    public void activate() {
+        requireNotDeleted();
+        this.active = true;
+    }
+
+    public void deactivate() {
+        requireNotDeleted();
+        this.active = false;
+    }
+
     public void markOwnerBlocked() {
         this.ownerBlocked = true;
     }
@@ -179,6 +200,7 @@ public class PharmacyBranch extends BaseAuditableEntity {
 
     public boolean isPubliclyVisible() {
         return this.approvalStatus == ApprovalStatus.APPROVED
+                && this.active
                 && !this.ownerBlocked
                 && this.deletedAt == null;
     }
@@ -287,6 +309,10 @@ public class PharmacyBranch extends BaseAuditableEntity {
 
     public boolean isOwnerBlocked() {
         return ownerBlocked;
+    }
+
+    public boolean isActive() {
+        return active;
     }
 
     public Instant getDeletedAt() {

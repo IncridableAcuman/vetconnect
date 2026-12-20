@@ -1,8 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
+  activateVeterinarian,
   approveVeterinarian,
+  deactivateVeterinarian,
   rejectVeterinarian,
+  restoreVeterinarian,
+  softDeleteVeterinarian,
   veterinarianQueryKeys,
   type ApprovalStatus,
   type VeterinaryModerationProfile,
@@ -16,25 +20,34 @@ import { Textarea } from '@/shared/ui/textarea';
 interface VeterinarianModerationActionsProps {
   profileId: string;
   approvalStatus: ApprovalStatus;
+  active?: boolean;
+  deletedAt?: string | null;
   onReviewed?: (profile: VeterinaryModerationProfile) => void;
 }
 
 /**
- * Admin moderation actions for one veterinary profile. The UI mirrors (but never
- * replaces) the backend contract: approve only from PENDING, reject from
- * PENDING/APPROVED, no admin action once REJECTED (the owner resubmits).
+ * Admin moderation and lifecycle actions for one veterinary profile. The UI
+ * mirrors (but never replaces) the backend contract: approve only from PENDING,
+ * reject from PENDING/APPROVED, activate/deactivate/soft-delete for non-deleted
+ * profiles, and restore for deleted profiles.
  */
 export function VeterinarianModerationActions({
   profileId,
   approvalStatus,
+  active = true,
+  deletedAt = null,
   onReviewed,
 }: VeterinarianModerationActionsProps) {
   const queryClient = useQueryClient();
   const [confirmApprove, setConfirmApprove] = useState(false);
+  const [confirmToggleActive, setConfirmToggleActive] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmRestore, setConfirmRestore] = useState(false);
   const [rejectMode, setRejectMode] = useState(false);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: veterinarianQueryKeys.all });
@@ -66,6 +79,50 @@ export function VeterinarianModerationActions({
     onError: (error) => setFormError(messageOf(error)),
   });
 
+  const toggleActiveMutation = useMutation({
+    mutationFn: () => (active ? deactivateVeterinarian(profileId) : activateVeterinarian(profileId)),
+    onSuccess: async (profile) => {
+      setConfirmToggleActive(false);
+      setFormError(null);
+      setFeedback(profile.active ? 'Profil faollashtirildi.' : 'Profil nofaol qilindi.');
+      await invalidate();
+      onReviewed?.(profile);
+    },
+    onError: (error) => {
+      setConfirmToggleActive(false);
+      setFormError(messageOf(error));
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: () => softDeleteVeterinarian(profileId),
+    onSuccess: async () => {
+      setConfirmDelete(false);
+      setFormError(null);
+      setFeedback('Profil o‘chirildi.');
+      await invalidate();
+    },
+    onError: (error) => {
+      setConfirmDelete(false);
+      setFormError(messageOf(error));
+    },
+  });
+
+  const restoreMutation = useMutation({
+    mutationFn: () => restoreVeterinarian(profileId),
+    onSuccess: async (profile) => {
+      setConfirmRestore(false);
+      setFormError(null);
+      setFeedback('Profil tiklandi.');
+      await invalidate();
+      onReviewed?.(profile);
+    },
+    onError: (error) => {
+      setConfirmRestore(false);
+      setFormError(messageOf(error));
+    },
+  });
+
   const submitReject = () => {
     const trimmed = reason.trim();
     if (trimmed.length < 3) {
@@ -77,9 +134,15 @@ export function VeterinarianModerationActions({
     rejectMutation.mutate(trimmed);
   };
 
-  const busy = approveMutation.isPending || rejectMutation.isPending;
-  const canApprove = approvalStatus === 'PENDING';
-  const canReject = approvalStatus === 'PENDING' || approvalStatus === 'APPROVED';
+  const isDeleted = Boolean(deletedAt);
+  const busy =
+    approveMutation.isPending ||
+    rejectMutation.isPending ||
+    toggleActiveMutation.isPending ||
+    deleteMutation.isPending ||
+    restoreMutation.isPending;
+  const canApprove = !isDeleted && approvalStatus === 'PENDING';
+  const canReject = !isDeleted && (approvalStatus === 'PENDING' || approvalStatus === 'APPROVED');
 
   return (
     <div className="space-y-3">
@@ -88,37 +151,84 @@ export function VeterinarianModerationActions({
           {formError}
         </p>
       ) : null}
+      {feedback ? (
+        <p role="status" className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm text-primary">
+          {feedback}
+        </p>
+      ) : null}
 
-      {canApprove || canReject ? (
-        <div className="flex flex-wrap gap-2">
-          {canApprove ? (
-            <Button
-              type="button"
-              onClick={() => {
-                setFormError(null);
-                setConfirmApprove(true);
-              }}
-              disabled={busy}
-            >
-              {approveMutation.isPending ? 'Tasdiqlanmoqda…' : 'Tasdiqlash'}
-            </Button>
-          ) : null}
-          {canReject ? (
+      <div className="flex flex-wrap gap-2">
+        {canApprove ? (
+          <Button
+            type="button"
+            onClick={() => {
+              setFormError(null);
+              setFeedback(null);
+              setConfirmApprove(true);
+            }}
+            disabled={busy}
+          >
+            {approveMutation.isPending ? 'Tasdiqlanmoqda…' : 'Tasdiqlash'}
+          </Button>
+        ) : null}
+        {canReject ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setRejectMode((v) => !v)}
+            disabled={busy}
+          >
+            Rad etish
+          </Button>
+        ) : null}
+        {!isDeleted ? (
+          <>
             <Button
               type="button"
               variant="outline"
-              onClick={() => setRejectMode((v) => !v)}
+              onClick={() => {
+                setFormError(null);
+                setFeedback(null);
+                setConfirmToggleActive(true);
+              }}
               disabled={busy}
             >
-              Rad etish
+              {active ? 'Nofaol qilish' : 'Faollashtirish'}
             </Button>
-          ) : null}
-        </div>
-      ) : (
+            <Button
+              type="button"
+              variant="outline"
+              className="border-destructive/40 text-destructive hover:bg-destructive/10"
+              onClick={() => {
+                setFormError(null);
+                setFeedback(null);
+                setConfirmDelete(true);
+              }}
+              disabled={busy}
+            >
+              O‘chirish
+            </Button>
+          </>
+        ) : (
+          <Button
+            type="button"
+            onClick={() => {
+              setFormError(null);
+              setFeedback(null);
+              setConfirmRestore(true);
+            }}
+            disabled={busy}
+          >
+            Tiklash
+          </Button>
+        )}
+      </div>
+
+      {!isDeleted && !canApprove && !canReject ? (
         <p className="rounded-md border border-input bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
           Bu holatda moderatsiya amallari mavjud emas. Profil qayta yuborilishini egasi amalga oshiradi.
         </p>
-      )}
+      ) : null}
 
       {rejectMode ? (
         <div className="space-y-2 rounded-md border border-input p-3">
@@ -152,6 +262,40 @@ export function VeterinarianModerationActions({
         pending={approveMutation.isPending}
         onConfirm={() => approveMutation.mutate()}
         onCancel={() => setConfirmApprove(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmToggleActive}
+        title={active ? 'Profilni nofaol qilasizmi?' : 'Profilni faollashtirasizmi?'}
+        description={
+          active
+            ? 'Nofaol qilingan profil ommaviy katalogda ko‘rinmaydi, lekin tasdiqlash holati saqlanadi.'
+            : 'Faollashtirilgach tasdiqlangan profil yana ommaviy katalogda ko‘rinadi.'
+        }
+        confirmLabel={active ? 'Nofaol qilish' : 'Faollashtirish'}
+        pending={toggleActiveMutation.isPending}
+        onConfirm={() => toggleActiveMutation.mutate()}
+        onCancel={() => setConfirmToggleActive(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Ushbu veterinar profilini o‘chirasizmi?"
+        description="Profil ommaviy katalogdan yashiriladi va keyinchalik tiklash mumkin bo‘ladi."
+        confirmLabel="O‘chirish"
+        pending={deleteMutation.isPending}
+        onConfirm={() => deleteMutation.mutate()}
+        onCancel={() => setConfirmDelete(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmRestore}
+        title="O‘chirilgan profilni tiklaysizmi?"
+        description="Profil avvalgi tasdiqlash holati bilan tiklanadi."
+        confirmLabel="Tiklash"
+        pending={restoreMutation.isPending}
+        onConfirm={() => restoreMutation.mutate()}
+        onCancel={() => setConfirmRestore(false)}
       />
     </div>
   );

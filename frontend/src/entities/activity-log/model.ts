@@ -1,4 +1,12 @@
-export type ActivityAction = 'APPROVE' | 'REJECT' | 'BLOCK_USER' | 'UNBLOCK_USER';
+export type ActivityAction =
+  | 'APPROVE'
+  | 'REJECT'
+  | 'BLOCK_USER'
+  | 'UNBLOCK_USER'
+  | 'ACTIVATE'
+  | 'DEACTIVATE'
+  | 'SOFT_DELETE'
+  | 'RESTORE';
 
 export type ActivityTargetType =
   | 'VETERINARIAN_PROFILE'
@@ -47,6 +55,10 @@ export const ACTIVITY_ACTION_LABELS: Record<ActivityAction, string> = {
   REJECT: 'Rad etish',
   BLOCK_USER: 'Bloklash',
   UNBLOCK_USER: 'Blokdan chiqarish',
+  ACTIVATE: 'Faollashtirish',
+  DEACTIVATE: 'Nofaol qilish',
+  SOFT_DELETE: 'O‘chirish',
+  RESTORE: 'Tiklash',
 };
 
 export const ACTIVITY_TARGET_TYPE_LABELS: Record<ActivityTargetType, string> = {

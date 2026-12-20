@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VeterinaryProfile } from '@/entities/veterinarian';
 import { renderWithProviders } from '@/shared/lib/test-utils';
@@ -84,5 +84,21 @@ describe('ProviderVeterinaryProfileStatusPage', () => {
     apiGet.mockRejectedValue(new Error('network'));
     renderWithProviders(<ProviderVeterinaryProfileStatusPage />);
     expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('deactivates and reactivates own veterinary profile', async () => {
+    apiGet.mockResolvedValue(profile({ approvalStatus: 'APPROVED', active: true }));
+    apiPost.mockResolvedValue(profile({ approvalStatus: 'APPROVED', active: false }));
+
+    renderWithProviders(<ProviderVeterinaryProfileStatusPage />);
+    expect(await screen.findByText('Faol')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Profilni nofaol qilish' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Nofaol qilish' }));
+
+    await waitFor(() => {
+      expect(apiPost).toHaveBeenCalledWith('/provider/veterinary-profile/me/deactivate');
+    });
   });
 });

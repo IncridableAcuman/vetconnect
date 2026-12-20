@@ -19,11 +19,14 @@ import com.vetconnect.shared.exception.BusinessException;
 import com.vetconnect.shared.location.api.DistrictDto;
 import com.vetconnect.shared.location.api.LocationQueryPort;
 import com.vetconnect.shared.location.api.RegionDto;
+import com.vetconnect.shared.notification.NotificationEvent;
+import com.vetconnect.shared.notification.NotificationPublisher;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,18 +44,33 @@ public class PharmacyBranchService implements PharmacyModerationPort {
 
     private static final int MAX_PAGE_SIZE = 50;
 
+    private static final String BRANCH_ACTION_URL = "/provider/pharmacies";
+
     private final PharmacyBranchRepository branchRepository;
     private final LocationQueryPort locationQueryPort;
     private final AdminAuditPort adminAuditPort;
+    private final NotificationPublisher notificationPublisher;
 
+    /** Unit-test constructor without notification delivery. */
     public PharmacyBranchService(
             PharmacyBranchRepository branchRepository,
             LocationQueryPort locationQueryPort,
             AdminAuditPort adminAuditPort
     ) {
+        this(branchRepository, locationQueryPort, adminAuditPort, NotificationPublisher.NO_OP);
+    }
+
+    @Autowired
+    public PharmacyBranchService(
+            PharmacyBranchRepository branchRepository,
+            LocationQueryPort locationQueryPort,
+            AdminAuditPort adminAuditPort,
+            NotificationPublisher notificationPublisher
+    ) {
         this.branchRepository = branchRepository;
         this.locationQueryPort = locationQueryPort;
         this.adminAuditPort = adminAuditPort;
+        this.notificationPublisher = notificationPublisher;
     }
 
     // ------------------------------------------------------------------
@@ -118,6 +136,30 @@ public class PharmacyBranchService implements PharmacyModerationPort {
         return toOwnerDto(branchRepository.save(branch));
     }
 
+    @Transactional
+    public PharmacyDtos.PharmacyBranchDto activateMyBranch(UUID providerUserId, UUID branchId) {
+        requireProvider(providerUserId);
+        PharmacyBranch branch = findActiveOwnedBranch(providerUserId, branchId);
+        branch.activate();
+        return toOwnerDto(branchRepository.save(branch));
+    }
+
+    @Transactional
+    public PharmacyDtos.PharmacyBranchDto deactivateMyBranch(UUID providerUserId, UUID branchId) {
+        requireProvider(providerUserId);
+        PharmacyBranch branch = findActiveOwnedBranch(providerUserId, branchId);
+        branch.deactivate();
+        return toOwnerDto(branchRepository.save(branch));
+    }
+
+    @Transactional
+    public void deleteMyBranch(UUID providerUserId, UUID branchId) {
+        requireProvider(providerUserId);
+        PharmacyBranch branch = findActiveOwnedBranch(providerUserId, branchId);
+        branch.softDelete(Instant.now());
+        branchRepository.save(branch);
+    }
+
     // ------------------------------------------------------------------
     // Public directory use cases (approved, unblocked, non-deleted only)
     // ------------------------------------------------------------------
@@ -162,9 +204,20 @@ public class PharmacyBranchService implements PharmacyModerationPort {
             int page,
             int size
     ) {
+        return listForModeration(status, null, false, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<PharmacyDtos.PharmacyModerationDto> listForModeration(
+            ApprovalStatus status,
+            Boolean active,
+            Boolean deleted,
+            int page,
+            int size
+    ) {
         int safePage = Math.max(page, 0);
         int safeSize = clampSize(size);
-        PharmacyBranchPage result = branchRepository.findForModeration(status, safePage, safeSize);
+        PharmacyBranchPage result = branchRepository.findForModeration(status, active, deleted, safePage, safeSize);
         List<PharmacyDtos.PharmacyModerationDto> items = result.items().stream()
                 .map(this::toModerationDto)
                 .toList();
@@ -173,7 +226,7 @@ public class PharmacyBranchService implements PharmacyModerationPort {
 
     @Transactional(readOnly = true)
     public PharmacyDtos.PharmacyModerationDto getForModeration(UUID id) {
-        return toModerationDto(loadActive(id));
+        return toModerationDto(loadAny(id));
     }
 
     @Transactional
@@ -183,6 +236,9 @@ public class PharmacyBranchService implements PharmacyModerationPort {
         branch.approve(reviewerId, Instant.now());
         PharmacyBranch saved = branchRepository.save(branch);
         recordAudit(reviewerId, saved, AdminAuditAction.APPROVE, null, previousStatus);
+        notifyProvider(saved, "PHARMACY_APPROVED", "Pharmacy branch approved",
+                "Your pharmacy branch was approved and is now publicly visible.",
+                "pharmacy.approved:" + saved.getId() + ":" + saved.getReviewedAt().toEpochMilli());
         return toModerationDto(saved);
     }
 
@@ -197,7 +253,96 @@ public class PharmacyBranchService implements PharmacyModerationPort {
         branch.reject(reviewerId, reason, Instant.now());
         PharmacyBranch saved = branchRepository.save(branch);
         recordAudit(reviewerId, saved, AdminAuditAction.REJECT, saved.getRejectionReason(), previousStatus);
+        notifyProvider(saved, "PHARMACY_REJECTED", "Pharmacy branch rejected",
+                "Your pharmacy branch was rejected."
+                        + (saved.getRejectionReason() == null ? "" : " Reason: " + saved.getRejectionReason()),
+                "pharmacy.rejected:" + saved.getId() + ":" + saved.getReviewedAt().toEpochMilli());
         return toModerationDto(saved);
+    }
+
+    @Transactional
+    public PharmacyDtos.PharmacyModerationDto activate(UUID branchId, UUID actorId) {
+        PharmacyBranch branch = loadActive(branchId);
+        String previousStatus = branch.isActive() ? "ACTIVE" : "INACTIVE";
+        branch.activate();
+        PharmacyBranch saved = branchRepository.save(branch);
+        recordLifecycleAudit(actorId, saved, AdminAuditAction.ACTIVATE,
+                Map.of("previousStatus", previousStatus, "newStatus", "ACTIVE"));
+        notifyProvider(saved, "PHARMACY_ACTIVATED", "Pharmacy branch activated",
+                "Your pharmacy branch was activated by an administrator.", null);
+        return toModerationDto(saved);
+    }
+
+    @Transactional
+    public PharmacyDtos.PharmacyModerationDto deactivate(UUID branchId, UUID actorId) {
+        PharmacyBranch branch = loadActive(branchId);
+        String previousStatus = branch.isActive() ? "ACTIVE" : "INACTIVE";
+        branch.deactivate();
+        PharmacyBranch saved = branchRepository.save(branch);
+        recordLifecycleAudit(actorId, saved, AdminAuditAction.DEACTIVATE,
+                Map.of("previousStatus", previousStatus, "newStatus", "INACTIVE"));
+        notifyProvider(saved, "PHARMACY_DEACTIVATED", "Pharmacy branch deactivated",
+                "Your pharmacy branch was deactivated by an administrator.", null);
+        return toModerationDto(saved);
+    }
+
+    @Transactional
+    public void softDelete(UUID branchId, UUID actorId) {
+        PharmacyBranch branch = loadActive(branchId);
+        branch.softDelete(Instant.now());
+        PharmacyBranch saved = branchRepository.save(branch);
+        recordLifecycleAudit(actorId, saved, AdminAuditAction.SOFT_DELETE,
+                Map.of("previousStatus", saved.getApprovalStatus().name(), "newStatus", "DELETED"));
+        notifyProvider(saved, "PHARMACY_DELETED", "Pharmacy branch deleted",
+                "Your pharmacy branch was removed by an administrator.", null);
+    }
+
+    @Transactional
+    public PharmacyDtos.PharmacyModerationDto restore(UUID branchId, UUID actorId) {
+        PharmacyBranch branch = loadAny(branchId);
+        branch.restore();
+        PharmacyBranch saved = branchRepository.save(branch);
+        recordLifecycleAudit(actorId, saved, AdminAuditAction.RESTORE,
+                Map.of("previousStatus", "DELETED", "newStatus", saved.getApprovalStatus().name()));
+        notifyProvider(saved, "PHARMACY_RESTORED", "Pharmacy branch restored",
+                "Your pharmacy branch was restored by an administrator.", null);
+        return toModerationDto(saved);
+    }
+
+    private void notifyProvider(
+            PharmacyBranch branch,
+            String type,
+            String title,
+            String message,
+            String dedupeKey
+    ) {
+        notificationPublisher.publish(new NotificationEvent(
+                branch.getProviderUserId(),
+                type,
+                "MODERATION",
+                title,
+                message,
+                "PHARMACY_PROFILE",
+                branch.getId().toString(),
+                BRANCH_ACTION_URL,
+                dedupeKey
+        ));
+    }
+
+    private void recordLifecycleAudit(
+            UUID actorId,
+            PharmacyBranch branch,
+            AdminAuditAction action,
+            Map<String, String> metadata
+    ) {
+        adminAuditPort.record(new AdminAuditEvent(
+                actorId,
+                AdminAuditTargetType.PHARMACY_PROFILE,
+                branch.getId(),
+                action,
+                null,
+                metadata
+        ));
     }
 
     private void recordAudit(
@@ -289,6 +434,11 @@ public class PharmacyBranchService implements PharmacyModerationPort {
 
     private PharmacyBranch loadActive(UUID id) {
         return branchRepository.findActiveById(id)
+                .orElseThrow(PharmacyErrors::branchNotFound);
+    }
+
+    private PharmacyBranch loadAny(UUID id) {
+        return branchRepository.findById(id)
                 .orElseThrow(PharmacyErrors::branchNotFound);
     }
 
@@ -393,6 +543,7 @@ public class PharmacyBranchService implements PharmacyModerationPort {
                 b.getWorkingHours(),
                 b.getApprovalStatus(),
                 b.getRejectionReason(),
+                b.isActive(),
                 b.getCreatedAt(),
                 b.getUpdatedAt()
         );
@@ -414,6 +565,8 @@ public class PharmacyBranchService implements PharmacyModerationPort {
                 b.getReviewedBy(),
                 b.getReviewedAt(),
                 b.isOwnerBlocked(),
+                b.isActive(),
+                b.getDeletedAt(),
                 b.getCreatedAt(),
                 b.getUpdatedAt()
         );

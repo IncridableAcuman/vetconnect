@@ -504,9 +504,22 @@ class VeterinaryProfileServiceTest {
 
         @Override
         public VeterinaryProfilePage findForModeration(ApprovalStatus status, int page, int size) {
+            return findForModeration(status, null, false, page, size);
+        }
+
+        @Override
+        public VeterinaryProfilePage findForModeration(
+                ApprovalStatus status,
+                Boolean active,
+                Boolean deleted,
+                int page,
+                int size
+        ) {
+            boolean wantDeleted = Boolean.TRUE.equals(deleted);
             List<VeterinaryProfile> items = store.stream()
-                    .filter(p -> p.getDeletedAt() == null)
+                    .filter(p -> wantDeleted ? p.getDeletedAt() != null : p.getDeletedAt() == null)
                     .filter(p -> status == null || p.getApprovalStatus() == status)
+                    .filter(p -> active == null || p.isActive() == active)
                     .toList();
             return new VeterinaryProfilePage(items, items.size());
         }

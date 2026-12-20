@@ -55,6 +55,10 @@ const ACTION_LABELS: Record<string, string> = {
   REJECT: 'Rad etish',
   BLOCK_USER: 'Bloklash',
   UNBLOCK_USER: 'Blokdan chiqarish',
+  ACTIVATE: 'Faollashtirish',
+  DEACTIVATE: 'Nofaol qilish',
+  SOFT_DELETE: 'O‘chirish',
+  RESTORE: 'Tiklash',
 };
 
 const TARGET_LABELS: Record<string, string> = {

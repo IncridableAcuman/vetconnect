@@ -18,15 +18,24 @@ import { Label } from '@/shared/ui/label';
 const PAGE_SIZE = 10;
 
 type StatusFilter = ApprovalStatus | 'ALL';
+type LifecycleFilter = 'ALL' | 'ACTIVE' | 'INACTIVE' | 'DELETED';
 
 export function AdminVeterinariansPage() {
   const [status, setStatus] = useState<StatusFilter>('PENDING');
+  const [lifecycle, setLifecycle] = useState<LifecycleFilter>('ALL');
   const [page, setPage] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
+  const activeParam = lifecycle === 'ACTIVE' ? true : lifecycle === 'INACTIVE' ? false : undefined;
+  const deletedParam = lifecycle === 'DELETED' ? true : false;
+
   const listQuery = useQuery({
-    queryKey: veterinarianQueryKeys.moderation(status, page, PAGE_SIZE),
-    queryFn: () => fetchModerationVeterinarians(status, page, PAGE_SIZE),
+    queryKey: veterinarianQueryKeys.moderation(status, page, PAGE_SIZE, activeParam, deletedParam),
+    queryFn: () =>
+      fetchModerationVeterinarians(status, page, PAGE_SIZE, {
+        active: activeParam,
+        deleted: deletedParam,
+      }),
   });
 
   return (
@@ -38,23 +47,44 @@ export function AdminVeterinariansPage() {
         </p>
       </header>
 
-      <div className="mb-4 space-y-1.5 max-w-xs">
-        <Label htmlFor="status-filter">Holat</Label>
-        <select
-          id="status-filter"
-          className={selectClassName}
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value as StatusFilter);
-            setPage(0);
-            setSelectedId(null);
-          }}
-        >
-          <option value="PENDING">Kutilmoqda</option>
-          <option value="APPROVED">Tasdiqlangan</option>
-          <option value="REJECTED">Rad etilgan</option>
-          <option value="ALL">Barchasi</option>
-        </select>
+      <div className="mb-4 grid gap-4 sm:grid-cols-2 max-w-xl">
+        <div className="space-y-1.5">
+          <Label htmlFor="status-filter">Holat</Label>
+          <select
+            id="status-filter"
+            className={selectClassName}
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value as StatusFilter);
+              setPage(0);
+              setSelectedId(null);
+            }}
+          >
+            <option value="PENDING">Kutilmoqda</option>
+            <option value="APPROVED">Tasdiqlangan</option>
+            <option value="REJECTED">Rad etilgan</option>
+            <option value="ALL">Barchasi</option>
+          </select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="lifecycle-filter">Faollik</Label>
+          <select
+            id="lifecycle-filter"
+            className={selectClassName}
+            value={lifecycle}
+            onChange={(e) => {
+              setLifecycle(e.target.value as LifecycleFilter);
+              setPage(0);
+              setSelectedId(null);
+            }}
+          >
+            <option value="ALL">Barchasi (faol va nofaol)</option>
+            <option value="ACTIVE">Faqat faollar</option>
+            <option value="INACTIVE">Faqat nofaollar</option>
+            <option value="DELETED">O‘chirilganlar</option>
+          </select>
+        </div>
       </div>
 
       {listQuery.isLoading ? (
@@ -123,7 +153,20 @@ function ModerationRow({
               {data.professionalTitle} · {data.specialization} · {data.experienceYears} yil
             </p>
           </div>
-          <Badge>{APPROVAL_STATUS_LABELS[data.approvalStatus]}</Badge>
+          <div className="flex flex-wrap gap-1.5">
+            <Badge>{APPROVAL_STATUS_LABELS[data.approvalStatus]}</Badge>
+            <Badge
+              className={
+                data.deletedAt
+                  ? 'border-destructive/30 bg-destructive/10 text-destructive'
+                  : data.active === false
+                    ? 'border-input bg-muted text-muted-foreground'
+                    : undefined
+              }
+            >
+              {data.deletedAt ? 'O‘chirilgan' : data.active === false ? 'Nofaol' : 'Faol'}
+            </Badge>
+          </div>
         </div>
 
         <Button variant="outline" size="sm" onClick={onToggle}>
@@ -147,12 +190,12 @@ function ModerationRow({
               </dl>
             )}
 
-            {data.approvalStatus === 'PENDING' || data.approvalStatus === 'APPROVED' ? (
-              <VeterinarianModerationActions
-                profileId={data.id}
-                approvalStatus={data.approvalStatus}
-              />
-            ) : null}
+            <VeterinarianModerationActions
+              profileId={data.id}
+              approvalStatus={data.approvalStatus}
+              active={data.active}
+              deletedAt={data.deletedAt}
+            />
           </div>
         ) : null}
       </CardContent>

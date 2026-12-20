@@ -279,15 +279,17 @@ describe('settings dashboard', () => {
     expect(screen.queryByText('O‘zgarishlar avtomatik saqlanadi')).not.toBeInTheDocument();
   });
 
-  it('shows real security data and does not expose credentials', async () => {
+  it('shows real security data and a working password form without exposing credentials', async () => {
     await renderSettings('/profile/settings?tab=security');
 
     const panel = screen.getByRole('region', { name: 'Xavfsizlik' });
     expect(within(panel).getByText('Faol')).toBeInTheDocument();
     expect(within(panel).getByText('Foydalanuvchi')).toBeInTheDocument();
     expect(within(panel).getByText('Parolni o‘zgartirish')).toBeInTheDocument();
-    expect(within(panel).getByText('Mavjud emas')).toBeInTheDocument();
-    expect(within(panel).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(within(panel).getByLabelText('Joriy parol')).toBeInTheDocument();
+    expect(within(panel).getByLabelText('Yangi parol')).toBeInTheDocument();
+    expect(within(panel).getByLabelText('Yangi parolni tasdiqlang')).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Parolni yangilash' })).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: 'Tizimdan chiqish' })).toBeInTheDocument();
 
     expect(panel.textContent).not.toMatch(/token|hash|jwt/i);

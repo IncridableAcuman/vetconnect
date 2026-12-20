@@ -1,0 +1,30 @@
+databaseChangeLog:
+  # R1 admin user lifecycle: additive audit action types. The append-only
+  # moderation_actions table already targets USER; only the action CHECK
+  # constraint is widened. Rollback restores the original constraint.
+  - changeSet:
+      id: 011-admin-user-lifecycle-audit-actions
+      author: vetconnect
+      comment: >
+        Allow CREATE_USER, UPDATE_USER_ROLES and RESET_USER_PASSWORD audit
+        actions. Reason stays optional for these actions; block/reject rules
+        are unchanged.
+      changes:
+        - sql:
+            sql: >
+              ALTER TABLE moderation_actions
+              DROP CONSTRAINT ck_moderation_actions_action_type;
+        - sql:
+            sql: >
+              ALTER TABLE moderation_actions ADD CONSTRAINT ck_moderation_actions_action_type
+              CHECK (action_type IN ('APPROVE','REJECT','BLOCK_USER','UNBLOCK_USER',
+              'CREATE_USER','UPDATE_USER_ROLES','RESET_USER_PASSWORD'));
+      rollback:
+        - sql:
+            sql: >
+              ALTER TABLE moderation_actions
+              DROP CONSTRAINT ck_moderation_actions_action_type;
+        - sql:
+            sql: >
+              ALTER TABLE moderation_actions ADD CONSTRAINT ck_moderation_actions_action_type
+              CHECK (action_type IN ('APPROVE','REJECT','BLOCK_USER','UNBLOCK_USER'));

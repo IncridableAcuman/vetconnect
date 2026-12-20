@@ -27,6 +27,7 @@ export interface PharmacyBranch {
   workingHours: string;
   approvalStatus: PharmacyApprovalStatus;
   rejectionReason: string | null;
+  active?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -35,6 +36,7 @@ export interface PharmacyBranch {
 export interface PharmacyModeration extends PharmacyBranch {
   reviewedBy: string | null;
   reviewedAt: string | null;
+  deletedAt?: string | null;
   /** Owner-blocked flag (server sends `isOwnerBlocked`; `ownerBlocked` kept for compatibility). */
   isOwnerBlocked?: boolean;
   ownerBlocked?: boolean;

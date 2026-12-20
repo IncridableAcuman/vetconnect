@@ -6,6 +6,7 @@ import type { PharmacyApprovalStatus } from '@/entities/pharmacy';
 import { PharmacyModerationActions } from './PharmacyModerationActions';
 
 const apiPost = vi.fn();
+const apiDelete = vi.fn();
 
 vi.mock('@/shared/api/apiClient', async () => {
   const actual = await vi.importActual<typeof import('@/shared/api/apiClient')>(
@@ -14,6 +15,7 @@ vi.mock('@/shared/api/apiClient', async () => {
   return {
     ...actual,
     apiPost: (...args: unknown[]) => apiPost(...args),
+    apiDelete: (...args: unknown[]) => apiDelete(...args),
   };
 });
 
@@ -118,5 +120,49 @@ describe('PharmacyModerationActions', () => {
 
     resolveRequest({ id: BRANCH_ID });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('deactivates, soft-deletes, and restores a pharmacy branch through confirmation dialogs', async () => {
+    apiPost.mockResolvedValue({ id: BRANCH_ID, active: false });
+    apiDelete.mockResolvedValue(undefined);
+
+    renderWithProviders(
+      <PharmacyModerationActions branchId={BRANCH_ID} approvalStatus="APPROVED" active />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nofaol qilish' }));
+    let dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Nofaol qilish' }));
+    await waitFor(() => {
+      expect(apiPost).toHaveBeenCalledWith(`/admin/pharmacies/${BRANCH_ID}/deactivate`);
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent('Filial nofaol qilindi.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'O‘chirish' }));
+    dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'O‘chirish' }));
+    await waitFor(() => {
+      expect(apiDelete).toHaveBeenCalledWith(`/admin/pharmacies/${BRANCH_ID}`);
+    });
+  });
+
+  it('renders only restore action when branch is soft-deleted', async () => {
+    apiPost.mockResolvedValue({ id: BRANCH_ID, active: true, deletedAt: null });
+
+    renderWithProviders(
+      <PharmacyModerationActions
+        branchId={BRANCH_ID}
+        approvalStatus="APPROVED"
+        deletedAt="2026-12-19T10:00:00Z"
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Nofaol qilish' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tiklash' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tiklash' }));
+    await waitFor(() => {
+      expect(apiPost).toHaveBeenCalledWith(`/admin/pharmacies/${BRANCH_ID}/restore`);
+    });
   });
 });

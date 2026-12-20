@@ -30,9 +30,9 @@ export function AuthLayout() {
                 {t.auth.heroBadge}
               </div>
               
-              <h1 className="max-w-xl text-4xl font-extrabold leading-tight tracking-tight text-ink lg:text-5xl">
+              <p className="max-w-xl text-4xl font-extrabold leading-tight tracking-tight text-ink lg:text-5xl">
                 {t.auth.heroHeadline}
-              </h1>
+              </p>
               
               <p className="max-w-lg text-lg leading-relaxed text-[#3d4b43]/80">
                 {t.auth.heroDescription}
@@ -45,7 +45,7 @@ export function AuthLayout() {
                   <Stethoscope className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-ink">{t.auth.serviceVeterinarians}</h3>
+                  <p className="font-bold text-ink">{t.auth.serviceVeterinarians}</p>
                 </div>
               </div>
               
@@ -54,7 +54,7 @@ export function AuthLayout() {
                   <Pill className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-ink">{t.auth.servicePharmacies}</h3>
+                  <p className="font-bold text-ink">{t.auth.servicePharmacies}</p>
                 </div>
               </div>
               
@@ -63,7 +63,7 @@ export function AuthLayout() {
                   <Store className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-ink">{t.auth.serviceMarketplace}</h3>
+                  <p className="font-bold text-ink">{t.auth.serviceMarketplace}</p>
                 </div>
               </div>
             </div>

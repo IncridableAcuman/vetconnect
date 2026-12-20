@@ -123,6 +123,7 @@ public final class VeterinaryDtos {
             String address,
             ApprovalStatus approvalStatus,
             String rejectionReason,
+            boolean active,
             Instant createdAt,
             Instant updatedAt
     ) {
@@ -151,6 +152,8 @@ public final class VeterinaryDtos {
             UUID reviewedBy,
             Instant reviewedAt,
             boolean ownerBlocked,
+            boolean active,
+            Instant deletedAt,
             Instant createdAt,
             Instant updatedAt
     ) {

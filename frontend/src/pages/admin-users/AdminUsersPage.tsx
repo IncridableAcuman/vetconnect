@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  UserPlus,
   UserRound,
   X,
 } from 'lucide-react';
@@ -25,6 +26,9 @@ import {
   type AdminUserSummary,
 } from '@/entities/admin-user';
 import { AdminUserModerationDialog } from '@/features/admin-user-moderation';
+import { CreateAdminUserDialog } from '@/features/admin-user-create';
+import { AdminUserRolesDialog } from '@/features/admin-user-roles';
+import { AdminUserPasswordResetDialog } from '@/features/admin-user-password-reset';
 import { ApiClientError } from '@/shared/api/apiClient';
 import type { AccountStatus, RoleName } from '@/shared/types/auth';
 import { Badge } from '@/shared/ui/badge';
@@ -66,6 +70,9 @@ export function AdminUsersPage() {
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [rolesUser, setRolesUser] = useState<AdminUserSummary | null>(null);
+  const [resetUser, setResetUser] = useState<AdminUserSummary | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   // Debounced free-text search: the server is queried after typing settles,
@@ -121,11 +128,16 @@ export function AdminUsersPage() {
             Platformadagi hisoblarni qidiring, filtrlang va bloklashingiz mumkin.
           </p>
         </div>
-        {listQuery.data && !listQuery.isLoading ? (
-          <p className="shrink-0 self-start rounded-full border border-line bg-white px-3 py-1.5 text-[12px] font-semibold text-ink">
-            {hasActiveFilters ? `${total} ta natija` : `Jami ${total} ta foydalanuvchi`}
-          </p>
-        ) : null}
+        <div className="flex shrink-0 flex-wrap items-center gap-2 self-start">
+          {listQuery.data && !listQuery.isLoading ? (
+            <p className="rounded-full border border-line bg-white px-3 py-1.5 text-[12px] font-semibold text-ink">
+              {hasActiveFilters ? `${total} ta natija` : `Jami ${total} ta foydalanuvchi`}
+            </p>
+          ) : null}
+          <Button type="button" onClick={() => setCreateOpen(true)}>
+            <UserPlus className="mr-1.5 h-4 w-4" aria-hidden="true" /> Yangi foydalanuvchi
+          </Button>
+        </div>
       </header>
 
       {notice ? (
@@ -338,6 +350,20 @@ export function AdminUsersPage() {
                           >
                             Batafsil
                           </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setRolesUser(user)}
+                          >
+                            Rollar
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setResetUser(user)}
+                          >
+                            Parolni tiklash
+                          </Button>
                           <ModerationButton
                             user={user}
                             onAction={(action) => setDialog({ action, user })}
@@ -377,6 +403,12 @@ export function AdminUsersPage() {
                   <div className="flex flex-wrap gap-1.5">
                     <Button variant="outline" size="sm" onClick={() => setSelectedId(user.id)}>
                       Batafsil
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => setRolesUser(user)}>
+                      Rollar
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => setResetUser(user)}>
+                      Parolni tiklash
                     </Button>
                     <ModerationButton
                       user={user}
@@ -428,6 +460,8 @@ export function AdminUsersPage() {
           userId={selectedId}
           onClose={() => setSelectedId(null)}
           onAction={(action, user) => setDialog({ action, user })}
+          onRoles={(user) => setRolesUser(user)}
+          onReset={(user) => setResetUser(user)}
         />
       ) : null}
 
@@ -436,6 +470,24 @@ export function AdminUsersPage() {
         action={dialog?.action ?? 'block'}
         user={dialog?.user ?? null}
         onClose={() => setDialog(null)}
+        onSuccess={(message) => setNotice(message)}
+      />
+
+      <CreateAdminUserDialog
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onSuccess={(message) => setNotice(message)}
+      />
+
+      <AdminUserRolesDialog
+        user={rolesUser}
+        onClose={() => setRolesUser(null)}
+        onSuccess={(message) => setNotice(message)}
+      />
+
+      <AdminUserPasswordResetDialog
+        user={resetUser}
+        onClose={() => setResetUser(null)}
         onSuccess={(message) => setNotice(message)}
       />
     </div>
@@ -493,10 +545,14 @@ function UserDetailDrawer({
   userId,
   onClose,
   onAction,
+  onRoles,
+  onReset,
 }: {
   userId: string;
   onClose: () => void;
   onAction: (action: AdminUserAction, user: AdminUserSummary) => void;
+  onRoles: (user: AdminUserSummary) => void;
+  onReset: (user: AdminUserSummary) => void;
 }) {
   const detailQuery = useQuery({
     queryKey: adminUserQueryKeys.detail(userId),
@@ -588,7 +644,21 @@ function UserDetailDrawer({
               />
             </dl>
 
-            <div className="border-t border-line pt-4">
+            <div className="flex flex-wrap gap-2 border-t border-line pt-4">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onRoles(detailQuery.data)}
+              >
+                Rollarni boshqarish
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onReset(detailQuery.data)}
+              >
+                Parolni tiklash
+              </Button>
               <ModerationButton
                 user={detailQuery.data}
                 onAction={(action) => onAction(action, detailQuery.data)}

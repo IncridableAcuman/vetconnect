@@ -1,6 +1,7 @@
 import { Lock, LogOut, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { LogoutButton } from '@/features/auth-logout/ui/LogoutButton';
+import { ChangePasswordForm } from '@/features/account-security/ui/ChangePasswordForm';
 import { useI18n } from '@/shared/i18n';
 import { primaryRole } from '@/widgets/profile-dashboard';
 import { SettingsCard } from './SettingsCard';
@@ -62,11 +63,8 @@ export function SecuritySettings() {
         title={copy.passwordTitle}
         description={copy.passwordDescription}
         icon={Lock}
-        badge={<SettingsValue tone="muted">{t.settings.unavailable}</SettingsValue>}
       >
-        <p className="rounded-xl border border-warning/20 bg-warning-soft/60 p-3.5 text-[12px] leading-relaxed text-[#7c4a11]">
-          {copy.passwordUnavailable}
-        </p>
+        <ChangePasswordForm />
       </SettingsCard>
 
       <SettingsCard

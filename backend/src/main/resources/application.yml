@@ -107,6 +107,13 @@ vetconnect:
       path: ${REFRESH_COOKIE_PATH:/api/v1/auth}
       secure: ${REFRESH_COOKIE_SECURE:false}
       same-site: ${REFRESH_COOKIE_SAME_SITE:Lax}
+    # Password recovery. `delivery=file` writes owner-only files to a local
+    # outbox for development only; production must provide a real sender.
+    password-reset:
+      token-ttl: ${PASSWORD_RESET_TOKEN_TTL:PT30M}
+      delivery: ${PASSWORD_RESET_DELIVERY:none}
+      dev-outbox: ${PASSWORD_RESET_DEV_OUTBOX:${java.io.tmpdir}/vetconnect-password-reset-outbox}
+      frontend-base-url: ${PASSWORD_RESET_FRONTEND_BASE_URL:http://localhost:5173}
     admin-bootstrap:
       enabled: ${ADMIN_BOOTSTRAP_ENABLED:false}
       phone-number: ${ADMIN_BOOTSTRAP_PHONE_NUMBER:}

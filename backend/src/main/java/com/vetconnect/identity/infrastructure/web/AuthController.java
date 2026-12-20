@@ -1,7 +1,9 @@
 package com.vetconnect.identity.infrastructure.web;
 
+import com.vetconnect.identity.application.AccountSecurityService;
 import com.vetconnect.identity.application.AuthService;
 import com.vetconnect.identity.application.AuthSession;
+import com.vetconnect.identity.application.dto.AccountSecurityDtos;
 import com.vetconnect.identity.application.dto.AuthDtos;
 import com.vetconnect.shared.api.ApiResponse;
 import jakarta.servlet.http.Cookie;
@@ -26,13 +28,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final AccountSecurityService accountSecurityService;
     private final RefreshCookieFactory refreshCookieFactory;
 
     public AuthController(
             AuthService authService,
+            AccountSecurityService accountSecurityService,
             RefreshCookieFactory refreshCookieFactory
     ) {
         this.authService = authService;
+        this.accountSecurityService = accountSecurityService;
         this.refreshCookieFactory = refreshCookieFactory;
     }
 
@@ -72,6 +77,30 @@ public class AuthController {
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, refreshCookieFactory.clear().toString())
                 .build();
+    }
+
+    /**
+     * Always 204, whether or not the address belongs to an account, so the
+     * endpoint cannot be used for account enumeration.
+     */
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Void> forgotPassword(
+            @Valid @RequestBody AccountSecurityDtos.ForgotPasswordCommand command
+    ) {
+        accountSecurityService.forgotPassword(command);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Consumes a single-use reset token. Unknown, expired and already-used
+     * tokens share one generic error response.
+     */
+    @PostMapping("/reset-password")
+    public ResponseEntity<Void> resetPassword(
+            @Valid @RequestBody AccountSecurityDtos.ResetPasswordCommand command
+    ) {
+        accountSecurityService.resetPassword(command);
+        return ResponseEntity.noContent().build();
     }
 
     private ResponseCookie refreshCookie(AuthSession session) {

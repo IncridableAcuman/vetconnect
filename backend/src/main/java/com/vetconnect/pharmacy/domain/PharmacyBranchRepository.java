@@ -48,6 +48,17 @@ public interface PharmacyBranchRepository {
     PharmacyBranchPage findForModeration(ApprovalStatus status, int page, int size);
 
     /**
+     * Admin lifecycle queue with optional active and deleted filters.
+     */
+    PharmacyBranchPage findForModeration(
+            ApprovalStatus status,
+            Boolean active,
+            Boolean deleted,
+            int page,
+            int size
+    );
+
+    /**
      * Dashboard statistics.
      */
     long countTotal();

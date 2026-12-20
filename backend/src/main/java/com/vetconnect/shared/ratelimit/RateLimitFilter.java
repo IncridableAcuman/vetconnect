@@ -137,7 +137,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String path = normalizedPath(request);
         String method = request.getMethod();
         if ("POST".equalsIgnoreCase(method)) {
-            if (path.equals("/api/v1/auth/login") || path.equals("/api/v1/auth/register")) {
+            if (path.equals("/api/v1/auth/login")
+                    || path.equals("/api/v1/auth/register")
+                    || path.equals("/api/v1/auth/forgot-password")
+                    || path.equals("/api/v1/auth/reset-password")) {
                 return new PolicyMatch("auth", properties.auth());
             }
             if (path.equals("/api/v1/auth/refresh")) {

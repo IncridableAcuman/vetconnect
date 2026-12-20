@@ -1,10 +1,38 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
-import { DashboardSkeleton } from '@/shared/ui/loading';
+import {
+  CardGridSkeleton,
+  DashboardSkeleton,
+  DetailPageSkeleton,
+  PageLoader,
+} from '@/shared/ui/loading';
 
 function AdminPageSuspense({ children }: { children: ReactNode }) {
   return <Suspense fallback={<DashboardSkeleton />}>{children}</Suspense>;
 }
+function PublicListSuspense({ children }: { children: ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="container py-10">
+          <CardGridSkeleton />
+        </div>
+      }
+    >
+      {children}
+    </Suspense>
+  );
+}
+function PublicDetailSuspense({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<DetailPageSkeleton />}>{children}</Suspense>;
+}
+function AuthPageSuspense({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<PageLoader />}>{children}</Suspense>;
+}
+function DashboardPageSuspense({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<DashboardSkeleton />}>{children}</Suspense>;
+}
+
 const AdminDashboardPage = lazy(() => import('@/pages/admin-dashboard').then(m => ({ default: m.AdminDashboardPage })));
 const AdminVeterinariansPage = lazy(() => import('@/pages/admin-veterinarians').then(m => ({ default: m.AdminVeterinariansPage })));
 const AdminLivestockPage = lazy(() => import('@/pages/admin-livestock').then(m => ({ default: m.AdminLivestockPage })));
@@ -16,30 +44,32 @@ const AdminActivityLogPage = lazy(() => import('@/pages/admin-activity-log').the
 const AdminSettingsPage = lazy(() => import('@/pages/admin-settings').then(m => ({ default: m.AdminSettingsPage })));
 const AdminProfilePage = lazy(() => import('@/pages/admin-profile').then(m => ({ default: m.AdminProfilePage })));
 
+const VeterinariansPage = lazy(() => import('@/pages/veterinarians').then(m => ({ default: m.VeterinariansPage })));
+const VeterinarianDetailPage = lazy(() => import('@/pages/veterinarian-detail').then(m => ({ default: m.VeterinarianDetailPage })));
+const LivestockPage = lazy(() => import('@/pages/livestock').then(m => ({ default: m.LivestockPage })));
+const LivestockDetailPage = lazy(() => import('@/pages/livestock-detail').then(m => ({ default: m.LivestockDetailPage })));
+const PharmaciesPage = lazy(() => import('@/pages/pharmacies').then(m => ({ default: m.PharmaciesPage })));
+const PharmacyDetailPage = lazy(() => import('@/pages/pharmacy-detail').then(m => ({ default: m.PharmacyDetailPage })));
+const LoginPage = lazy(() => import('@/pages/login/LoginPage').then(m => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('@/pages/register/RegisterPage').then(m => ({ default: m.RegisterPage })));
+const ForgotPasswordPage = lazy(() => import('@/pages/forgot-password').then(m => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import('@/pages/reset-password').then(m => ({ default: m.ResetPasswordPage })));
+const ProfilePage = lazy(() => import('@/pages/profile/ProfilePage').then(m => ({ default: m.ProfilePage })));
+const ProfileOverviewPage = lazy(() => import('@/pages/profile/ProfileOverviewPage').then(m => ({ default: m.ProfileOverviewPage })));
+const ProfileEditPage = lazy(() => import('@/pages/profile/ProfileEditPage').then(m => ({ default: m.ProfileEditPage })));
+const MyLivestockPage = lazy(() => import('@/pages/my-livestock').then(m => ({ default: m.MyLivestockPage })));
+const LivestockCreatePage = lazy(() => import('@/pages/my-livestock').then(m => ({ default: m.LivestockCreatePage })));
+const LivestockOwnerViewPage = lazy(() => import('@/pages/my-livestock').then(m => ({ default: m.LivestockOwnerViewPage })));
+const LivestockEditPage = lazy(() => import('@/pages/my-livestock').then(m => ({ default: m.LivestockEditPage })));
+const ProviderApplicationPage = lazy(() => import('@/pages/provider-application/ProviderApplicationPage').then(m => ({ default: m.ProviderApplicationPage })));
+const SettingsPage = lazy(() => import('@/pages/settings/SettingsPage').then(m => ({ default: m.SettingsPage })));
+const ProviderVeterinaryProfilePage = lazy(() => import('@/pages/provider-veterinary-profile').then(m => ({ default: m.ProviderVeterinaryProfilePage })));
+const ProviderVeterinaryProfileStatusPage = lazy(() => import('@/pages/provider-veterinary-profile-status').then(m => ({ default: m.ProviderVeterinaryProfileStatusPage })));
+const ProviderPharmaciesPage = lazy(() => import('@/pages/provider-pharmacies').then(m => ({ default: m.ProviderPharmaciesPage })));
+const NotificationsPage = lazy(() => import('@/pages/notifications').then(m => ({ default: m.NotificationsPage })));
+
 import { HomePage } from '@/pages/home/HomePage';
-import { LoginPage } from '@/pages/login/LoginPage';
-import { LivestockDetailPage } from '@/pages/livestock-detail';
-import { LivestockPage } from '@/pages/livestock';
-import {
-  LivestockCreatePage,
-  LivestockEditPage,
-  LivestockOwnerViewPage,
-  MyLivestockPage,
-} from '@/pages/my-livestock';
 import { NotFoundPage } from '@/pages/not-found/NotFoundPage';
-import { PharmaciesPage } from '@/pages/pharmacies';
-import { PharmacyDetailPage } from '@/pages/pharmacy-detail';
-import { ProfileEditPage } from '@/pages/profile/ProfileEditPage';
-import { ProfileOverviewPage } from '@/pages/profile/ProfileOverviewPage';
-import { ProfilePage } from '@/pages/profile/ProfilePage';
-import { ProviderApplicationPage } from '@/pages/provider-application/ProviderApplicationPage';
-import { ProviderPharmaciesPage } from '@/pages/provider-pharmacies';
-import { ProviderVeterinaryProfilePage } from '@/pages/provider-veterinary-profile';
-import { ProviderVeterinaryProfileStatusPage } from '@/pages/provider-veterinary-profile-status';
-import { RegisterPage } from '@/pages/register/RegisterPage';
-import { SettingsPage } from '@/pages/settings/SettingsPage';
-import { VeterinarianDetailPage } from '@/pages/veterinarian-detail';
-import { VeterinariansPage } from '@/pages/veterinarians';
 import { DashboardLayout } from '@/widgets/dashboard';
 import { AdminLayout } from '@/widgets/admin-layout';
 import { AppShell } from '@/widgets/layout/AppShell';
@@ -65,24 +95,26 @@ export function AppRouter() {
         <Route path="/" element={<HomePage />} />
 
         {/* Public veterinary directory */}
-        <Route path="/veterinarians" element={<VeterinariansPage />} />
-        <Route path="/veterinarians/:id" element={<VeterinarianDetailPage />} />
+        <Route path="/veterinarians" element={<PublicListSuspense><VeterinariansPage /></PublicListSuspense>} />
+        <Route path="/veterinarians/:id" element={<PublicDetailSuspense><VeterinarianDetailPage /></PublicDetailSuspense>} />
 
         {/* Public livestock marketplace */}
-        <Route path="/livestock" element={<LivestockPage />} />
-        <Route path="/livestock/:id" element={<LivestockDetailPage />} />
+        <Route path="/livestock" element={<PublicListSuspense><LivestockPage /></PublicListSuspense>} />
+        <Route path="/livestock/:id" element={<PublicDetailSuspense><LivestockDetailPage /></PublicDetailSuspense>} />
 
         {/* Public pharmacy directory */}
-        <Route path="/pharmacies" element={<PharmaciesPage />} />
-        <Route path="/pharmacies/:id" element={<PharmacyDetailPage />} />
+        <Route path="/pharmacies" element={<PublicListSuspense><PharmaciesPage /></PublicListSuspense>} />
+        <Route path="/pharmacies/:id" element={<PublicDetailSuspense><PharmacyDetailPage /></PublicDetailSuspense>} />
 
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 
       {/* ---------------- Authentication routes (custom layout) ---------------- */}
       <Route element={<AuthLayout />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/login" element={<AuthPageSuspense><LoginPage /></AuthPageSuspense>} />
+        <Route path="/register" element={<AuthPageSuspense><RegisterPage /></AuthPageSuspense>} />
+        <Route path="/forgot-password" element={<AuthPageSuspense><ForgotPasswordPage /></AuthPageSuspense>} />
+        <Route path="/reset-password" element={<AuthPageSuspense><ResetPasswordPage /></AuthPageSuspense>} />
       </Route>
 
       {/* ---------------- Persistent authenticated dashboard ---------------- */}
@@ -94,18 +126,18 @@ export function AppRouter() {
         }
       >
         {/* Dashboard home */}
-        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/profile" element={<DashboardPageSuspense><ProfilePage /></DashboardPageSuspense>} />
 
         {/* Personal profile */}
-        <Route path="/profile/me" element={<ProfileOverviewPage />} />
-        <Route path="/profile/edit" element={<ProfileEditPage />} />
+        <Route path="/profile/me" element={<DashboardPageSuspense><ProfileOverviewPage /></DashboardPageSuspense>} />
+        <Route path="/profile/edit" element={<DashboardPageSuspense><ProfileEditPage /></DashboardPageSuspense>} />
 
         {/* My listings */}
         <Route
           path="/profile/listings"
           element={
             <RequireAuth roles={['USER', 'PROVIDER']}>
-              <MyLivestockPage />
+              <DashboardPageSuspense><MyLivestockPage /></DashboardPageSuspense>
             </RequireAuth>
           }
         />
@@ -113,7 +145,7 @@ export function AppRouter() {
           path="/profile/listings/new"
           element={
             <RequireAuth roles={['USER', 'PROVIDER']}>
-              <LivestockCreatePage />
+              <DashboardPageSuspense><LivestockCreatePage /></DashboardPageSuspense>
             </RequireAuth>
           }
         />
@@ -121,7 +153,7 @@ export function AppRouter() {
           path="/profile/listings/:id"
           element={
             <RequireAuth roles={['USER', 'PROVIDER']}>
-              <LivestockOwnerViewPage />
+              <DashboardPageSuspense><LivestockOwnerViewPage /></DashboardPageSuspense>
             </RequireAuth>
           }
         />
@@ -129,7 +161,7 @@ export function AppRouter() {
           path="/profile/listings/:id/edit"
           element={
             <RequireAuth roles={['USER', 'PROVIDER']}>
-              <LivestockEditPage />
+              <DashboardPageSuspense><LivestockEditPage /></DashboardPageSuspense>
             </RequireAuth>
           }
         />
@@ -137,24 +169,27 @@ export function AppRouter() {
           path="/my/livestock"
           element={
             <RequireAuth roles={['USER', 'PROVIDER']}>
-              <MyLivestockPage />
+              <DashboardPageSuspense><MyLivestockPage /></DashboardPageSuspense>
             </RequireAuth>
           }
         />
 
         {/* Provider application */}
-        <Route path="/profile/provider-application" element={<ProviderApplicationPage />} />
+        <Route path="/profile/provider-application" element={<DashboardPageSuspense><ProviderApplicationPage /></DashboardPageSuspense>} />
         <Route path="/provider-application" element={<Navigate to="/profile/provider-application" replace />} />
 
         {/* Settings */}
-        <Route path="/profile/settings" element={<SettingsPage />} />
+        <Route path="/profile/settings" element={<DashboardPageSuspense><SettingsPage /></DashboardPageSuspense>} />
+
+        {/* Notification history */}
+        <Route path="/profile/notifications" element={<DashboardPageSuspense><NotificationsPage /></DashboardPageSuspense>} />
 
         {/* PROVIDER veterinary profile management */}
         <Route
           path="/provider/veterinary-profile"
           element={
             <RequireAuth roles={['PROVIDER']}>
-              <ProviderVeterinaryProfilePage />
+              <DashboardPageSuspense><ProviderVeterinaryProfilePage /></DashboardPageSuspense>
             </RequireAuth>
           }
         />
@@ -162,7 +197,7 @@ export function AppRouter() {
           path="/provider/veterinary-profile/status"
           element={
             <RequireAuth roles={['PROVIDER']}>
-              <ProviderVeterinaryProfileStatusPage />
+              <DashboardPageSuspense><ProviderVeterinaryProfileStatusPage /></DashboardPageSuspense>
             </RequireAuth>
           }
         />
@@ -172,7 +207,7 @@ export function AppRouter() {
           path="/provider/pharmacies"
           element={
             <RequireAuth roles={['PROVIDER']}>
-              <ProviderPharmaciesPage />
+              <DashboardPageSuspense><ProviderPharmaciesPage /></DashboardPageSuspense>
             </RequireAuth>
           }
         />

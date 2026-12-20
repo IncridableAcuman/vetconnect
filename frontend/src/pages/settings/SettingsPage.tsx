@@ -18,11 +18,10 @@ import {
  *
  * Renders inside the persistent `DashboardLayout`. Sections are selected by a
  * `?tab=` search param (no extra routes), so deep links, refresh and browser
- * back/forward work while the sidebar/topbar stay mounted. Only settings with
- * real persistence are interactive: language applies immediately through the
- * i18n provider; appearance, notifications and password change are presented
- * as clearly labelled unavailable states because the app has no support for
- * them yet.
+ * back/forward work while the sidebar/topbar stay mounted. Language applies
+ * immediately through the i18n provider, password change calls the real
+ * account-security API, and appearance/notifications are presented as clearly
+ * labelled unavailable states because the app has no support for them yet.
  */
 export function SettingsPage() {
   const { user } = useAuth();

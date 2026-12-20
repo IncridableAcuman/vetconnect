@@ -97,6 +97,7 @@ public final class PharmacyDtos {
             String workingHours,
             ApprovalStatus approvalStatus,
             String rejectionReason,
+            boolean active,
             Instant createdAt,
             Instant updatedAt
     ) {
@@ -121,6 +122,8 @@ public final class PharmacyDtos {
             UUID reviewedBy,
             Instant reviewedAt,
             boolean isOwnerBlocked,
+            boolean active,
+            Instant deletedAt,
             Instant createdAt,
             Instant updatedAt
     ) {

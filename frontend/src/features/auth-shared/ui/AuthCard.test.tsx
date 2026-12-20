@@ -38,6 +38,9 @@ describe('AuthCard', () => {
     );
 
     expect(screen.getByText(/Xush kelibsiz!/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: /Xush kelibsiz!/i }),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText(/Telefon raqami/i)).toBeInTheDocument();
   });
 
@@ -57,5 +60,8 @@ describe('AuthCard', () => {
 
     fireEvent.click(screen.getByText(/Ro‘yxatdan o‘tish/i));
     expect(screen.getByText(/VetConnect bilan birga bo‘ling!/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: /VetConnect bilan birga bo‘ling!/i }),
+    ).toBeInTheDocument();
   });
 });

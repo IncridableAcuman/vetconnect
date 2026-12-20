@@ -12,6 +12,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { displayName, hasRole } from '@/entities/user/model';
 import { LogoutButton } from '@/features/auth-logout/ui/LogoutButton';
+import { NotificationBell } from '@/features/notifications';
 import { LANGUAGES, useI18n } from '@/shared/i18n';
 import { cn } from '@/shared/lib/cn';
 import { env } from '@/shared/lib/env';
@@ -282,6 +283,7 @@ export function Navbar() {
 
           {user ? (
             <div className="hidden xl:flex items-center gap-3">
+              <NotificationBell />
               {hasRole(user, 'ADMIN') ? (
                 <span
                   className="hidden xl:inline-flex shrink-0 items-center gap-1.5 rounded-full bg-mint px-2.5 py-1 text-[11px] font-semibold text-primary"
@@ -401,6 +403,13 @@ export function Navbar() {
 
             {user ? (
               <div className="mt-3 flex flex-col gap-2">
+                <Link
+                  to="/profile/notifications"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex h-11 w-full items-center justify-center rounded-full border border-primary/50 px-5 text-sm font-semibold text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  {t.notifications.viewAll}
+                </Link>
                 <Link
                   to="/profile"
                   className="flex h-11 w-full items-center justify-center rounded-full border border-primary/50 px-5 text-sm font-semibold text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"

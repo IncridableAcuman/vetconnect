@@ -26,6 +26,8 @@ import com.vetconnect.shared.exception.BusinessException;
 import com.vetconnect.shared.location.api.DistrictDto;
 import com.vetconnect.shared.location.api.LocationQueryPort;
 import com.vetconnect.shared.location.api.RegionDto;
+import com.vetconnect.shared.notification.NotificationEvent;
+import com.vetconnect.shared.notification.NotificationPublisher;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -40,6 +42,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,7 +68,9 @@ public class LivestockListingService implements LivestockModerationPort {
     private final LivestockPhotoStoragePort photoStorage;
     private final LocationQueryPort locationQueryPort;
     private final AdminAuditPort adminAuditPort;
+    private final NotificationPublisher notificationPublisher;
 
+    /** Unit-test constructor without notification delivery. */
     public LivestockListingService(
             LivestockListingRepository listingRepository,
             LivestockPhotoRepository photoRepository,
@@ -73,11 +78,25 @@ public class LivestockListingService implements LivestockModerationPort {
             LocationQueryPort locationQueryPort,
             AdminAuditPort adminAuditPort
     ) {
+        this(listingRepository, photoRepository, photoStorage, locationQueryPort,
+                adminAuditPort, NotificationPublisher.NO_OP);
+    }
+
+    @Autowired
+    public LivestockListingService(
+            LivestockListingRepository listingRepository,
+            LivestockPhotoRepository photoRepository,
+            LivestockPhotoStoragePort photoStorage,
+            LocationQueryPort locationQueryPort,
+            AdminAuditPort adminAuditPort,
+            NotificationPublisher notificationPublisher
+    ) {
         this.listingRepository = listingRepository;
         this.photoRepository = photoRepository;
         this.photoStorage = photoStorage;
         this.locationQueryPort = locationQueryPort;
         this.adminAuditPort = adminAuditPort;
+        this.notificationPublisher = notificationPublisher;
     }
 
     // ---------------- owner use cases ----------------
@@ -360,6 +379,9 @@ public class LivestockListingService implements LivestockModerationPort {
         listing.approve(reviewerId, Instant.now());
         LivestockListing saved = listingRepository.save(listing);
         recordAudit(reviewerId, saved, AdminAuditAction.APPROVE, null, previousStatus);
+        notifyOwner(saved, "LIVESTOCK_APPROVED", "Listing approved",
+                "Your listing was approved and is now publicly visible.",
+                "livestock.approved:" + saved.getId() + ":" + saved.getReviewedAt().toEpochMilli());
         return toModerationDto(saved);
     }
 
@@ -370,7 +392,31 @@ public class LivestockListingService implements LivestockModerationPort {
         listing.reject(reviewerId, reason, Instant.now());
         LivestockListing saved = listingRepository.save(listing);
         recordAudit(reviewerId, saved, AdminAuditAction.REJECT, saved.getRejectionReason(), previousStatus);
+        notifyOwner(saved, "LIVESTOCK_REJECTED", "Listing rejected",
+                "Your listing was rejected."
+                        + (saved.getRejectionReason() == null ? "" : " Reason: " + saved.getRejectionReason()),
+                "livestock.rejected:" + saved.getId() + ":" + saved.getReviewedAt().toEpochMilli());
         return toModerationDto(saved);
+    }
+
+    private void notifyOwner(
+            LivestockListing listing,
+            String type,
+            String title,
+            String message,
+            String dedupeKey
+    ) {
+        notificationPublisher.publish(new NotificationEvent(
+                listing.getOwnerUserId(),
+                type,
+                "MODERATION",
+                title,
+                message,
+                "LIVESTOCK_LISTING",
+                listing.getId().toString(),
+                "/profile/listings/" + listing.getId(),
+                dedupeKey
+        ));
     }
 
     private void recordAudit(

@@ -23,6 +23,7 @@ export interface VeterinaryProfile extends Omit<Veterinarian, 'regionNameUz' | '
   providerUserId: string;
   approvalStatus: ApprovalStatus;
   rejectionReason: string | null;
+  active?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -32,6 +33,7 @@ export interface VeterinaryModerationProfile extends VeterinaryProfile {
   reviewedBy: string | null;
   reviewedAt: string | null;
   ownerBlocked: boolean;
+  deletedAt?: string | null;
 }
 
 /** Owner-editable profile content. Never includes moderation or identity fields. */

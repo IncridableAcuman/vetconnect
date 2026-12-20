@@ -46,7 +46,7 @@ export function PharmacyDetailPage() {
       <Card>
         <CardContent className="space-y-4 p-6">
           <header>
-            <h1 className="text-2xl font-bold">{p.name}</h1>
+            <h1 className="break-words text-2xl font-bold">{p.name}</h1>
           </header>
 
           {p.description ? (

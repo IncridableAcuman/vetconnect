@@ -11,7 +11,9 @@ import jakarta.validation.Valid;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -50,11 +52,13 @@ public class AdminVeterinaryController {
     @GetMapping
     public ApiResponse<PageResponse<VeterinaryDtos.VeterinaryModerationDto>> listForReview(
             @RequestParam(defaultValue = "PENDING") String status,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) Boolean deleted,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
         return ApiResponse.ok(
-                veterinaryProfileService.listForModeration(parseStatus(status), page, size));
+                veterinaryProfileService.listForModeration(parseStatus(status), active, deleted, page, size));
     }
 
     /** `ALL` (any case) means no status filter; unknown values are a 400. */
@@ -98,5 +102,32 @@ public class AdminVeterinaryController {
                 currentUserProvider.currentUserId(),
                 command.reason()
         ));
+    }
+
+    @PostMapping("/{id}/activate")
+    public ApiResponse<VeterinaryDtos.VeterinaryModerationDto> activate(
+            @PathVariable("id") UUID id
+    ) {
+        return ApiResponse.ok(veterinaryProfileService.activate(id, currentUserProvider.currentUserId()));
+    }
+
+    @PostMapping("/{id}/deactivate")
+    public ApiResponse<VeterinaryDtos.VeterinaryModerationDto> deactivate(
+            @PathVariable("id") UUID id
+    ) {
+        return ApiResponse.ok(veterinaryProfileService.deactivate(id, currentUserProvider.currentUserId()));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> softDelete(@PathVariable("id") UUID id) {
+        veterinaryProfileService.softDelete(id, currentUserProvider.currentUserId());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/restore")
+    public ApiResponse<VeterinaryDtos.VeterinaryModerationDto> restore(
+            @PathVariable("id") UUID id
+    ) {
+        return ApiResponse.ok(veterinaryProfileService.restore(id, currentUserProvider.currentUserId()));
     }
 }

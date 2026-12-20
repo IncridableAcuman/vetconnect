@@ -84,6 +84,13 @@ class UserRepositoryAdapter implements UserRepository {
     }
 
     @Override
+    public long countActiveByRoleNamesExcluding(
+            UUID excludedUserId, Collection<RoleName> roleNames) {
+        return repository.countActiveByRoleNamesExcluding(
+                AccountStatus.ACTIVE, excludedUserId, roleNames);
+    }
+
+    @Override
     public long countSearch(UserSearchCriteria criteria) {
         SearchTerm term = SearchTerm.from(criteria.query());
         return repository.countSearch(

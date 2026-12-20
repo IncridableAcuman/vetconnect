@@ -80,6 +80,9 @@ public class VeterinaryProfile extends BaseAuditableEntity {
     @Column(name = "is_owner_blocked", nullable = false)
     private boolean ownerBlocked;
 
+    @Column(name = "is_active", nullable = false)
+    private boolean active = true;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
@@ -94,6 +97,7 @@ public class VeterinaryProfile extends BaseAuditableEntity {
         this.id = id;
         this.providerUserId = providerUserId;
         this.approvalStatus = ApprovalStatus.PENDING;
+        this.active = true;
         applyDetails(details);
     }
 
@@ -188,6 +192,23 @@ public class VeterinaryProfile extends BaseAuditableEntity {
         this.deletedAt = Objects.requireNonNull(now, "deletedAt");
     }
 
+    public void restore() {
+        if (this.deletedAt == null) {
+            throw VeterinaryErrors.invalidStateTransition("Profile is not deleted");
+        }
+        this.deletedAt = null;
+    }
+
+    public void activate() {
+        requireNotDeleted();
+        this.active = true;
+    }
+
+    public void deactivate() {
+        requireNotDeleted();
+        this.active = false;
+    }
+
     public void markOwnerBlocked() {
         this.ownerBlocked = true;
     }
@@ -198,6 +219,7 @@ public class VeterinaryProfile extends BaseAuditableEntity {
 
     public boolean isPubliclyVisible() {
         return this.approvalStatus == ApprovalStatus.APPROVED
+                && this.active
                 && !this.ownerBlocked
                 && this.deletedAt == null;
     }
@@ -330,6 +352,10 @@ public class VeterinaryProfile extends BaseAuditableEntity {
 
     public boolean isOwnerBlocked() {
         return ownerBlocked;
+    }
+
+    public boolean isActive() {
+        return active;
     }
 
     public Instant getDeletedAt() {

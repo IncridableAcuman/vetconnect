@@ -40,7 +40,7 @@ beforeEach(() => {
 });
 
 describe('pharmacy routes', () => {
-  it('serves the public directory without authentication', () => {
+  it('serves the public directory without authentication', async () => {
     useAuth.mockReturnValue({
       status: 'anonymous',
       user: null,
@@ -51,7 +51,7 @@ describe('pharmacy routes', () => {
 
     // The public directory was redesigned (Checkpoint E): the visible title is
     // now "Dorixonalar" instead of the old "Dorixonalar katalogi".
-    expect(screen.getByRole('heading', { name: 'Dorixonalar' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Dorixonalar' })).toBeInTheDocument();
   });
 
   it('redirects authenticated non-providers away from provider pharmacy management', () => {

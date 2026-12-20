@@ -1,0 +1,77 @@
+databaseChangeLog:
+  # R3 — Provider Content Lifecycle (pharmacy branches & veterinarian profiles).
+  # Additive changeSet; never modifies earlier changeSets.
+  - changeSet:
+      id: 013-provider-content-lifecycle
+      author: vetconnect
+      changes:
+        - addColumn:
+            tableName: pharmacy_branches
+            columns:
+              - column:
+                  name: is_active
+                  type: boolean
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+        - addColumn:
+            tableName: veterinarian_profiles
+            columns:
+              - column:
+                  name: is_active
+                  type: boolean
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: >
+              CREATE INDEX idx_pharmacy_public_active
+              ON pharmacy_branches (region_id, district_id)
+              WHERE approval_status = 'APPROVED' AND is_active = TRUE AND is_owner_blocked = FALSE AND deleted_at IS NULL;
+        - sql:
+            sql: >
+              CREATE INDEX idx_pharmacy_lifecycle
+              ON pharmacy_branches (approval_status, is_active, deleted_at);
+        - sql:
+            sql: >
+              CREATE INDEX idx_vet_public_active
+              ON veterinarian_profiles (region_id, district_id, specialization)
+              WHERE approval_status = 'APPROVED' AND is_active = TRUE AND is_owner_blocked = FALSE AND deleted_at IS NULL;
+        - sql:
+            sql: >
+              CREATE INDEX idx_vet_lifecycle
+              ON veterinarian_profiles (approval_status, is_active, deleted_at);
+        - sql:
+            sql: >
+              ALTER TABLE moderation_actions
+              DROP CONSTRAINT ck_moderation_actions_action_type;
+        - sql:
+            sql: >
+              ALTER TABLE moderation_actions
+              ADD CONSTRAINT ck_moderation_actions_action_type
+              CHECK (action_type IN ('APPROVE','REJECT','BLOCK_USER','UNBLOCK_USER','CREATE_USER','UPDATE_USER_ROLES','RESET_USER_PASSWORD','ACTIVATE','DEACTIVATE','SOFT_DELETE','RESTORE'));
+      rollback:
+        - sql:
+            sql: >
+              ALTER TABLE moderation_actions
+              DROP CONSTRAINT ck_moderation_actions_action_type;
+        - sql:
+            sql: >
+              ALTER TABLE moderation_actions
+              ADD CONSTRAINT ck_moderation_actions_action_type
+              CHECK (action_type IN ('APPROVE','REJECT','BLOCK_USER','UNBLOCK_USER',
+              'CREATE_USER','UPDATE_USER_ROLES','RESET_USER_PASSWORD'));
+        - sql:
+            sql: DROP INDEX IF EXISTS idx_vet_lifecycle;
+        - sql:
+            sql: DROP INDEX IF EXISTS idx_vet_public_active;
+        - sql:
+            sql: DROP INDEX IF EXISTS idx_pharmacy_lifecycle;
+        - sql:
+            sql: DROP INDEX IF EXISTS idx_pharmacy_public_active;
+        - dropColumn:
+            tableName: veterinarian_profiles
+            columnName: is_active
+        - dropColumn:
+            tableName: pharmacy_branches
+            columnName: is_active

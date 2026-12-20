@@ -6,6 +6,7 @@ import { AdminUsersPage } from './AdminUsersPage';
 
 const apiGet = vi.fn();
 const apiPost = vi.fn();
+const apiPatch = vi.fn();
 
 vi.mock('@/shared/api/apiClient', async () => {
   const actual = await vi.importActual<typeof import('@/shared/api/apiClient')>(
@@ -15,6 +16,7 @@ vi.mock('@/shared/api/apiClient', async () => {
     ...actual,
     apiGet: (...args: unknown[]) => apiGet(...args),
     apiPost: (...args: unknown[]) => apiPost(...args),
+    apiPatch: (...args: unknown[]) => apiPatch(...args),
   };
 });
 
@@ -55,6 +57,7 @@ const DETAIL = { ...ACTIVE_USER, updatedAt: '2026-02-01T12:00:00Z' };
 beforeEach(() => {
   apiGet.mockReset();
   apiPost.mockReset();
+  apiPatch.mockReset();
   apiGet.mockImplementation((path: string) => {
     if (path.startsWith('/admin/users?')) return Promise.resolve(PAGE);
     if (path.startsWith('/admin/users/')) return Promise.resolve(DETAIL);
@@ -65,6 +68,7 @@ beforeEach(() => {
     action: 'BLOCK',
     accountStatus: 'BLOCKED',
   });
+  apiPatch.mockResolvedValue({ ...DETAIL, roles: ['USER', 'PROVIDER'] });
 });
 
 function renderPage() {
@@ -378,5 +382,199 @@ describe('AdminUsersPage', () => {
 
     expect(within(dialog).getByRole('alert')).toHaveTextContent(/2000 belgidan oshmasligi/);
     expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('validates the create-user form before calling the API', async () => {
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    fireEvent.click(screen.getByRole('button', { name: /Yangi foydalanuvchi/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Yangi foydalanuvchi' });
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Foydalanuvchi yaratish' }));
+
+    expect(await within(dialog).findByText('Ism kiritilishi shart')).toBeInTheDocument();
+    expect(within(dialog).getByText('Familiya kiritilishi shart')).toBeInTheDocument();
+    expect(within(dialog).getByText('Telefon raqami kiritilishi shart')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Parol kamida 8 belgi/)).toBeInTheDocument();
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('creates a user with selected roles and shows success feedback', async () => {
+    apiPost.mockImplementation((path: string) => {
+      if (path === '/admin/users') {
+        return Promise.resolve({
+          ...DETAIL,
+          id: '33333333-3333-3333-3333-333333333333',
+          firstName: 'Yangi',
+          lastName: 'User',
+          email: 'yangi@example.uz',
+          roles: ['USER', 'PROVIDER'],
+        });
+      }
+      return Promise.resolve({ userId: ACTIVE_USER.id, action: 'BLOCK', accountStatus: 'BLOCKED' });
+    });
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    fireEvent.click(screen.getByRole('button', { name: /Yangi foydalanuvchi/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Yangi foydalanuvchi' });
+    fireEvent.change(within(dialog).getByLabelText('Ism'), { target: { value: 'Yangi' } });
+    fireEvent.change(within(dialog).getByLabelText('Familiya'), { target: { value: 'User' } });
+    fireEvent.change(within(dialog).getByLabelText('Telefon raqami'), {
+      target: { value: '+998901234567' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Email (ixtiyoriy)'), {
+      target: { value: 'yangi@example.uz' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Boshlang‘ich parol'), {
+      target: { value: 'InitialPass1' },
+    });
+    fireEvent.click(within(dialog).getByLabelText('Provayder'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Foydalanuvchi yaratish' }));
+
+    await waitFor(() =>
+      expect(apiPost).toHaveBeenCalledWith('/admin/users', {
+        firstName: 'Yangi',
+        lastName: 'User',
+        phoneNumber: '+998901234567',
+        email: 'yangi@example.uz',
+        password: 'InitialPass1',
+        roles: ['USER', 'PROVIDER'],
+      }),
+    );
+    expect(await screen.findByText('Yangi User yaratildi.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('shows a friendly duplicate error when creating a user', async () => {
+    apiPost.mockRejectedValue(
+      new ApiClientError(409, 'PHONE_NUMBER_ALREADY_REGISTERED', 'Phone number is already registered'),
+    );
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    fireEvent.click(screen.getByRole('button', { name: /Yangi foydalanuvchi/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Yangi foydalanuvchi' });
+    fireEvent.change(within(dialog).getByLabelText('Ism'), { target: { value: 'Dup' } });
+    fireEvent.change(within(dialog).getByLabelText('Familiya'), { target: { value: 'User' } });
+    fireEvent.change(within(dialog).getByLabelText('Telefon raqami'), {
+      target: { value: '+998901234567' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Boshlang‘ich parol'), {
+      target: { value: 'InitialPass1' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Foydalanuvchi yaratish' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/allaqachon ro‘yxatdan o‘tgan/);
+  });
+
+  it('updates non-sensitive roles without an extra confirmation', async () => {
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    fireEvent.click(
+      within(tableRow('Ali Valiyev')).getByRole('button', { name: 'Rollar' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Rollarni boshqarish' });
+    expect(within(dialog).getByLabelText('Foydalanuvchi')).toBeChecked();
+    expect(within(dialog).getByLabelText('Provayder')).not.toBeChecked();
+
+    fireEvent.click(within(dialog).getByLabelText('Provayder'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Saqlash' }));
+
+    await waitFor(() =>
+      expect(apiPatch).toHaveBeenCalledWith(`/admin/users/${ACTIVE_USER.id}/roles`, {
+        roles: ['USER', 'PROVIDER'],
+      }),
+    );
+    expect(await screen.findByText('Ali Valiyev rollari yangilandi.')).toBeInTheDocument();
+  });
+
+  it('requires confirmation before granting the ADMIN role', async () => {
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    fireEvent.click(
+      within(tableRow('Ali Valiyev')).getByRole('button', { name: 'Rollar' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Rollarni boshqarish' });
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Administrator/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Saqlash' }));
+
+    const confirm = await screen.findByRole('dialog', {
+      name: 'Rol o‘zgarishini tasdiqlash',
+    });
+    expect(apiPatch).not.toHaveBeenCalled();
+
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Tasdiqlash' }));
+
+    await waitFor(() =>
+      expect(apiPatch).toHaveBeenCalledWith(`/admin/users/${ACTIVE_USER.id}/roles`, {
+        roles: ['USER', 'ADMIN'],
+      }),
+    );
+  });
+
+  it('shows a clear error when the last active admin cannot be demoted', async () => {
+    apiPatch.mockRejectedValue(
+      new ApiClientError(409, 'LAST_ACTIVE_ADMIN', 'The last active administrator cannot lose the ADMIN role'),
+    );
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    fireEvent.click(
+      within(tableRow('Ali Valiyev')).getByRole('button', { name: 'Rollar' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Rollarni boshqarish' });
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Administrator/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Saqlash' }));
+    const confirm = await screen.findByRole('dialog', {
+      name: 'Rol o‘zgarishini tasdiqlash',
+    });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Tasdiqlash' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      /Oxirgi faol administrator/,
+    );
+  });
+
+  it('initiates a password reset only after confirmation and never shows a token', async () => {
+    apiPost.mockResolvedValue({
+      userId: ACTIVE_USER.id,
+      expiresAt: '2026-12-19T12:30:00Z',
+    });
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    fireEvent.click(
+      within(tableRow('Ali Valiyev')).getByRole('button', { name: 'Parolni tiklash' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Parolni tiklashni boshlash' });
+    expect(apiPost).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Havola yaratish' }));
+
+    await waitFor(() =>
+      expect(apiPost).toHaveBeenCalledWith(`/admin/users/${ACTIVE_USER.id}/password-reset`, {}),
+    );
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent(/parolni tiklash havolasi yaratildi/i);
+    expect(notice).toHaveTextContent(/bir martalik/);
+    expect(notice.textContent?.toLowerCase()).not.toContain('token');
+  });
+
+  it('shows an error when password reset initiation fails', async () => {
+    apiPost.mockRejectedValue(new ApiClientError(404, 'RESOURCE_NOT_FOUND', 'User not found'));
+    renderPage();
+    await screen.findAllByText('Ali Valiyev');
+
+    fireEvent.click(
+      within(tableRow('Ali Valiyev')).getByRole('button', { name: 'Parolni tiklash' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Parolni tiklashni boshlash' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Havola yaratish' }));
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(/Foydalanuvchi topilmadi/);
   });
 });

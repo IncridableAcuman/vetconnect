@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
+  activateMyPharmacyBranch,
+  deactivateMyPharmacyBranch,
+  deleteMyPharmacyBranch,
   fetchMyPharmacyBranches,
   pharmacyQueryKeys,
   PHARMACY_APPROVAL_STATUS_LABELS,
@@ -8,15 +11,19 @@ import {
   type PharmacyBranch,
 } from '@/entities/pharmacy';
 import { PharmacyBranchForm } from '@/features/manage-pharmacy';
+import { ApiClientError } from '@/shared/api/apiClient';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 
 /** PROVIDER self-service: manage any number of own pharmacy branches. */
 export function ProviderPharmaciesPage() {
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PharmacyBranch | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const branchesQuery = useQuery({
     queryKey: pharmacyQueryKeys.myBranches,
@@ -31,8 +38,35 @@ export function ProviderPharmaciesPage() {
   const resubmitMutation = useMutation({
     mutationFn: (id: string) => resubmitMyPharmacyBranch(id),
     onSuccess: async () => {
+      setActionError(null);
       await queryClient.invalidateQueries({ queryKey: pharmacyQueryKeys.myBranches });
       await queryClient.invalidateQueries({ queryKey: pharmacyQueryKeys.all });
+    },
+    onError: (err) => setActionError(err instanceof ApiClientError ? err.message : 'Xatolik yuz berdi.'),
+  });
+
+  const toggleActiveMutation = useMutation({
+    mutationFn: (branch: PharmacyBranch) =>
+      branch.active === false ? activateMyPharmacyBranch(branch.id) : deactivateMyPharmacyBranch(branch.id),
+    onSuccess: async () => {
+      setActionError(null);
+      await queryClient.invalidateQueries({ queryKey: pharmacyQueryKeys.myBranches });
+      await queryClient.invalidateQueries({ queryKey: pharmacyQueryKeys.all });
+    },
+    onError: (err) => setActionError(err instanceof ApiClientError ? err.message : 'Xatolik yuz berdi.'),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteMyPharmacyBranch(id),
+    onSuccess: async () => {
+      setDeleteTarget(null);
+      setActionError(null);
+      await queryClient.invalidateQueries({ queryKey: pharmacyQueryKeys.myBranches });
+      await queryClient.invalidateQueries({ queryKey: pharmacyQueryKeys.all });
+    },
+    onError: (err) => {
+      setDeleteTarget(null);
+      setActionError(err instanceof ApiClientError ? err.message : 'O‘chirishda xatolik yuz berdi.');
     },
   });
 
@@ -76,6 +110,12 @@ export function ProviderPharmaciesPage() {
         </Card>
       ) : null}
 
+      {actionError ? (
+        <p role="alert" className="mb-4 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          {actionError}
+        </p>
+      ) : null}
+
       {branchesQuery.isLoading ? (
         <p role="status" className="py-12 text-center text-muted-foreground">Yuklanmoqda…</p>
       ) : branchesQuery.isError ? (
@@ -99,11 +139,32 @@ export function ProviderPharmaciesPage() {
               onToggleEdit={() => setEditingId((id) => (id === branch.id ? null : branch.id))}
               onResubmit={() => resubmitMutation.mutate(branch.id)}
               resubmitting={resubmitMutation.isPending && resubmitMutation.variables === branch.id}
+              onToggleActive={() => toggleActiveMutation.mutate(branch)}
+              togglingActive={
+                toggleActiveMutation.isPending && toggleActiveMutation.variables?.id === branch.id
+              }
+              onRequestDelete={() => setDeleteTarget(branch)}
               onCancelEdit={() => setEditingId(null)}
             />
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Filialni o‘chirasizmi?"
+        description={
+          deleteTarget
+            ? `“${deleteTarget.name}” filiali katalogdan yashiriladi.`
+            : ''
+        }
+        confirmLabel="O‘chirish"
+        pending={deleteMutation.isPending}
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+        }}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }
@@ -123,6 +184,9 @@ function BranchCard({
   onToggleEdit,
   onResubmit,
   resubmitting,
+  onToggleActive,
+  togglingActive,
+  onRequestDelete,
   onCancelEdit,
 }: {
   branch: PharmacyBranch;
@@ -130,9 +194,13 @@ function BranchCard({
   onToggleEdit: () => void;
   onResubmit: () => void;
   resubmitting: boolean;
+  onToggleActive: () => void;
+  togglingActive: boolean;
+  onRequestDelete: () => void;
   onCancelEdit: () => void;
 }) {
   const location = [branch.address].filter(Boolean).join(', ');
+  const isActive = branch.active !== false;
 
   return (
     <Card>
@@ -143,7 +211,12 @@ function BranchCard({
             <p className="text-sm text-muted-foreground">{location}</p>
             <p className="text-sm text-muted-foreground">Tel: {branch.phone} · {branch.workingHours}</p>
           </div>
-          <Badge>{PHARMACY_APPROVAL_STATUS_LABELS[branch.approvalStatus]}</Badge>
+          <div className="flex flex-wrap gap-1.5">
+            <Badge>{PHARMACY_APPROVAL_STATUS_LABELS[branch.approvalStatus]}</Badge>
+            <Badge className={isActive ? undefined : 'border-input bg-muted text-muted-foreground'}>
+              {isActive ? 'Faol' : 'Nofaol'}
+            </Badge>
+          </div>
         </div>
 
         {branch.approvalStatus === 'REJECTED' && branch.rejectionReason ? (
@@ -161,6 +234,17 @@ function BranchCard({
               {resubmitting ? 'Yuborilmoqda…' : 'Qayta yuborish'}
             </Button>
           ) : null}
+          <Button variant="outline" size="sm" onClick={onToggleActive} disabled={togglingActive}>
+            {togglingActive ? 'Saqlanmoqda…' : isActive ? 'Nofaol qilish' : 'Faollashtirish'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="border-destructive/40 text-destructive hover:bg-destructive/10"
+            onClick={onRequestDelete}
+          >
+            O‘chirish
+          </Button>
         </div>
 
         {editing ? (

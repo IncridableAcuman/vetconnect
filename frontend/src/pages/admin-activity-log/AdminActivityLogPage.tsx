@@ -39,7 +39,16 @@ const dateTimeFormatter = new Intl.DateTimeFormat('uz-UZ', {
   minute: '2-digit',
 });
 
-const ACTION_OPTIONS: ActivityAction[] = ['APPROVE', 'REJECT', 'BLOCK_USER', 'UNBLOCK_USER'];
+const ACTION_OPTIONS: ActivityAction[] = [
+  'APPROVE',
+  'REJECT',
+  'BLOCK_USER',
+  'UNBLOCK_USER',
+  'ACTIVATE',
+  'DEACTIVATE',
+  'SOFT_DELETE',
+  'RESTORE',
+];
 const TARGET_OPTIONS: ActivityTargetType[] = [
   'USER',
   'PROVIDER_APPLICATION',

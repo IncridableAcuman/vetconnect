@@ -8,6 +8,8 @@ import com.vetconnect.shared.audit.AdminAuditTargetType;
 import com.vetconnect.shared.location.api.DistrictDto;
 import com.vetconnect.shared.location.api.LocationQueryPort;
 import com.vetconnect.shared.location.api.RegionDto;
+import com.vetconnect.shared.notification.NotificationEvent;
+import com.vetconnect.shared.notification.NotificationPublisher;
 import com.vetconnect.veterinary.api.VeterinaryModerationPort;
 import com.vetconnect.veterinary.application.dto.VeterinaryDtos;
 import com.vetconnect.veterinary.domain.ApprovalStatus;
@@ -23,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,18 +42,33 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
 
     private static final int MAX_PAGE_SIZE = 50;
 
+    private static final String PROFILE_ACTION_URL = "/provider/veterinary-profile/status";
+
     private final VeterinaryProfileRepository profileRepository;
     private final LocationQueryPort locationQueryPort;
     private final AdminAuditPort adminAuditPort;
+    private final NotificationPublisher notificationPublisher;
 
+    /** Unit-test constructor without notification delivery. */
     public VeterinaryProfileService(
             VeterinaryProfileRepository profileRepository,
             LocationQueryPort locationQueryPort,
             AdminAuditPort adminAuditPort
     ) {
+        this(profileRepository, locationQueryPort, adminAuditPort, NotificationPublisher.NO_OP);
+    }
+
+    @Autowired
+    public VeterinaryProfileService(
+            VeterinaryProfileRepository profileRepository,
+            LocationQueryPort locationQueryPort,
+            AdminAuditPort adminAuditPort,
+            NotificationPublisher notificationPublisher
+    ) {
         this.profileRepository = profileRepository;
         this.locationQueryPort = locationQueryPort;
         this.adminAuditPort = adminAuditPort;
+        this.notificationPublisher = notificationPublisher;
     }
 
     // ------------------------------------------------------------------
@@ -103,6 +121,22 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
         return toOwnerDto(profileRepository.save(profile));
     }
 
+    @Transactional
+    public VeterinaryDtos.VeterinaryProfileDto activateMyProfile(UUID providerUserId) {
+        requireProvider(providerUserId);
+        VeterinaryProfile profile = findActiveOwnedProfile(providerUserId);
+        profile.activate();
+        return toOwnerDto(profileRepository.save(profile));
+    }
+
+    @Transactional
+    public VeterinaryDtos.VeterinaryProfileDto deactivateMyProfile(UUID providerUserId) {
+        requireProvider(providerUserId);
+        VeterinaryProfile profile = findActiveOwnedProfile(providerUserId);
+        profile.deactivate();
+        return toOwnerDto(profileRepository.save(profile));
+    }
+
     // ------------------------------------------------------------------
     // Public directory use cases (approved, unblocked, non-deleted only)
     // ------------------------------------------------------------------
@@ -147,9 +181,20 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
             int page,
             int size
     ) {
+        return listForModeration(status, null, false, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<VeterinaryDtos.VeterinaryModerationDto> listForModeration(
+            ApprovalStatus status,
+            Boolean active,
+            Boolean deleted,
+            int page,
+            int size
+    ) {
         int safePage = Math.max(page, 0);
         int safeSize = clampSize(size);
-        VeterinaryProfilePage result = profileRepository.findForModeration(status, safePage, safeSize);
+        VeterinaryProfilePage result = profileRepository.findForModeration(status, active, deleted, safePage, safeSize);
         List<VeterinaryDtos.VeterinaryModerationDto> items = result.items().stream()
                 .map(this::toModerationDto)
                 .toList();
@@ -158,7 +203,7 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
 
     @Transactional(readOnly = true)
     public VeterinaryDtos.VeterinaryModerationDto getForModeration(UUID id) {
-        return toModerationDto(loadActive(id));
+        return toModerationDto(loadAny(id));
     }
 
     @Transactional
@@ -168,6 +213,9 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
         profile.approve(reviewerId, Instant.now());
         VeterinaryProfile saved = profileRepository.save(profile);
         recordAudit(reviewerId, saved, AdminAuditAction.APPROVE, null, previousStatus);
+        notifyProvider(saved, "VETERINARY_APPROVED", "Veterinary profile approved",
+                "Your veterinary profile was approved and is now publicly visible.",
+                "veterinary.approved:" + saved.getId() + ":" + saved.getReviewedAt().toEpochMilli());
         return toModerationDto(saved);
     }
 
@@ -178,7 +226,100 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
         profile.reject(reviewerId, reason, Instant.now());
         VeterinaryProfile saved = profileRepository.save(profile);
         recordAudit(reviewerId, saved, AdminAuditAction.REJECT, saved.getRejectionReason(), previousStatus);
+        notifyProvider(saved, "VETERINARY_REJECTED", "Veterinary profile rejected",
+                "Your veterinary profile was rejected."
+                        + (saved.getRejectionReason() == null ? "" : " Reason: " + saved.getRejectionReason()),
+                "veterinary.rejected:" + saved.getId() + ":" + saved.getReviewedAt().toEpochMilli());
         return toModerationDto(saved);
+    }
+
+    @Transactional
+    public VeterinaryDtos.VeterinaryModerationDto activate(UUID profileId, UUID actorId) {
+        VeterinaryProfile profile = loadActive(profileId);
+        String previousStatus = profile.isActive() ? "ACTIVE" : "INACTIVE";
+        profile.activate();
+        VeterinaryProfile saved = profileRepository.save(profile);
+        recordLifecycleAudit(actorId, saved, AdminAuditAction.ACTIVATE,
+                Map.of("previousStatus", previousStatus, "newStatus", "ACTIVE"));
+        notifyProvider(saved, "VETERINARY_ACTIVATED", "Veterinary profile activated",
+                "Your veterinary profile was activated by an administrator.", null);
+        return toModerationDto(saved);
+    }
+
+    @Transactional
+    public VeterinaryDtos.VeterinaryModerationDto deactivate(UUID profileId, UUID actorId) {
+        VeterinaryProfile profile = loadActive(profileId);
+        String previousStatus = profile.isActive() ? "ACTIVE" : "INACTIVE";
+        profile.deactivate();
+        VeterinaryProfile saved = profileRepository.save(profile);
+        recordLifecycleAudit(actorId, saved, AdminAuditAction.DEACTIVATE,
+                Map.of("previousStatus", previousStatus, "newStatus", "INACTIVE"));
+        notifyProvider(saved, "VETERINARY_DEACTIVATED", "Veterinary profile deactivated",
+                "Your veterinary profile was deactivated by an administrator.", null);
+        return toModerationDto(saved);
+    }
+
+    @Transactional
+    public void softDelete(UUID profileId, UUID actorId) {
+        VeterinaryProfile profile = loadActive(profileId);
+        profile.softDelete(Instant.now());
+        VeterinaryProfile saved = profileRepository.save(profile);
+        recordLifecycleAudit(actorId, saved, AdminAuditAction.SOFT_DELETE,
+                Map.of("previousStatus", saved.getApprovalStatus().name(), "newStatus", "DELETED"));
+        notifyProvider(saved, "VETERINARY_DELETED", "Veterinary profile deleted",
+                "Your veterinary profile was removed by an administrator.", null);
+    }
+
+    @Transactional
+    public VeterinaryDtos.VeterinaryModerationDto restore(UUID profileId, UUID actorId) {
+        VeterinaryProfile profile = loadAny(profileId);
+        if (profile.getDeletedAt() != null
+                && profileRepository.existsActiveByProviderUserId(profile.getProviderUserId())) {
+            throw VeterinaryErrors.duplicateActiveProfile();
+        }
+        profile.restore();
+        VeterinaryProfile saved = profileRepository.save(profile);
+        recordLifecycleAudit(actorId, saved, AdminAuditAction.RESTORE,
+                Map.of("previousStatus", "DELETED", "newStatus", saved.getApprovalStatus().name()));
+        notifyProvider(saved, "VETERINARY_RESTORED", "Veterinary profile restored",
+                "Your veterinary profile was restored by an administrator.", null);
+        return toModerationDto(saved);
+    }
+
+    private void notifyProvider(
+            VeterinaryProfile profile,
+            String type,
+            String title,
+            String message,
+            String dedupeKey
+    ) {
+        notificationPublisher.publish(new NotificationEvent(
+                profile.getProviderUserId(),
+                type,
+                "MODERATION",
+                title,
+                message,
+                "VETERINARY_PROFILE",
+                profile.getId().toString(),
+                PROFILE_ACTION_URL,
+                dedupeKey
+        ));
+    }
+
+    private void recordLifecycleAudit(
+            UUID actorId,
+            VeterinaryProfile profile,
+            AdminAuditAction action,
+            Map<String, String> metadata
+    ) {
+        adminAuditPort.record(new AdminAuditEvent(
+                actorId,
+                AdminAuditTargetType.VETERINARIAN_PROFILE,
+                profile.getId(),
+                action,
+                null,
+                metadata
+        ));
     }
 
     private void recordAudit(
@@ -269,6 +410,11 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
 
     private VeterinaryProfile loadActive(UUID id) {
         return profileRepository.findActiveById(id)
+                .orElseThrow(VeterinaryErrors::profileNotFound);
+    }
+
+    private VeterinaryProfile loadAny(UUID id) {
+        return profileRepository.findById(id)
                 .orElseThrow(VeterinaryErrors::profileNotFound);
     }
 
@@ -385,6 +531,7 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
                 p.getAddress(),
                 p.getApprovalStatus(),
                 p.getRejectionReason(),
+                p.isActive(),
                 p.getCreatedAt(),
                 p.getUpdatedAt()
         );
@@ -410,6 +557,8 @@ public class VeterinaryProfileService implements VeterinaryModerationPort {
                 p.getReviewedBy(),
                 p.getReviewedAt(),
                 p.isOwnerBlocked(),
+                p.isActive(),
+                p.getDeletedAt(),
                 p.getCreatedAt(),
                 p.getUpdatedAt()
         );
