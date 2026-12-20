@@ -132,13 +132,14 @@ services:
     environment:
       SERVER_NAME: ${PUBLIC_HOST:?PUBLIC_HOST is required}
     ports:
-      - "80:80"
-      - "443:443"
+      # The proxy runs unprivileged on 8080/8443; host still exposes 80/443.
+      - "80:8080"
+      - "443:8443"
     volumes:
       - ./infrastructure/docker/nginx.prod.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ${TLS_CERT_DIR:?TLS_CERT_DIR is required}:/etc/nginx/tls:ro
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz | grep -q ok"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz | grep -q ok"]
       interval: 15s
       timeout: 5s
       retries: 3

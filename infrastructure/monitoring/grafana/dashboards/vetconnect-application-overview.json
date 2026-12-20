@@ -1,0 +1,84 @@
+{
+  "uid": "vetconnect-application-overview",
+  "title": "VetConnect Application Overview",
+  "tags": ["vetconnect", "application"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {"from": "now-6h", "to": "now"},
+  "templating": {"list": []},
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Backend health",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
+      "targets": [{"refId": "A", "expr": "vetconnect_backend_healthy"}],
+      "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": {"0": {"text": "DOWN", "color": "red"}, "1": {"text": "UP", "color": "green"}}}], "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []}
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Probe success (blackbox)",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 6, "y": 0},
+      "targets": [{"refId": "A", "expr": "min(probe_success{job=\"blackbox\"})"}],
+      "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": {"0": {"text": "FAIL", "color": "red"}, "1": {"text": "OK", "color": "green"}}}], "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []}
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Healthy containers",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 12, "y": 0},
+      "targets": [{"refId": "A", "expr": "sum(vetconnect_container_healthy)"}],
+      "fieldConfig": {"defaults": {}, "overrides": []}
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Health probe latency (avg s)",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 18, "y": 0},
+      "targets": [{"refId": "A", "expr": "avg(probe_duration_seconds{job=\"blackbox\"})"}],
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Probe success per target",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 6},
+      "targets": [{"refId": "A", "expr": "probe_success{job=\"blackbox\"}", "legendFormat": "{{instance}}"}]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "HTTP 5xx / 429 rate (per second)",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 6},
+      "targets": [
+        {"refId": "A", "expr": "rate(vetconnect_http_5xx_total[5m])", "legendFormat": "5xx/s"},
+        {"refId": "B", "expr": "rate(vetconnect_http_429_total[5m])", "legendFormat": "429/s"}
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Auth failures rate (per second)",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 14},
+      "targets": [{"refId": "A", "expr": "rate(vetconnect_auth_failures_total[5m])", "legendFormat": "auth failures/s"}]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Container health",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 14},
+      "targets": [{"refId": "A", "expr": "vetconnect_container_healthy", "legendFormat": "{{container}}"}]
+    }
+  ]
+}

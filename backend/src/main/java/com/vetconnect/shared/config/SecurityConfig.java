@@ -69,6 +69,9 @@ public class SecurityConfig {
                                 "/api/v1/locations/**",
                                 "/actuator/health",
                                 "/actuator/health/**").permitAll()
+                        // Internal-only scrape endpoint: the backend publishes no
+                        // host port and the TLS proxy does not route /actuator.
+                        .requestMatchers(HttpMethod.GET, "/actuator/prometheus").permitAll()
                         // Public veterinary and pharmacy directories: approved records readable by GUEST.
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/veterinarians",

@@ -61,10 +61,15 @@ configuration, so alerting is **READY FOR CONFIGURATION**.
 | `scripts/ops/backup-job.sh` | The single backup entry point; alerts on failure and (optionally) on success |
 | `scripts/backup/check-backup-health.sh` | Narrow CLI: exit 1 when the last run failed, is missing or is older than `RPO_HOURS`; reads the same status file |
 | `scripts/ops/collect-metrics.sh` | Optional Prometheus textfile metrics from the same status file |
+| `scripts/ops/restore-verify.sh` | Weekly restore verification wrapper; records `.last-restore-verify.env` |
 | `scripts/ops/systemd/vetconnect-monitor.*` | 5-minute health check timer |
-| `scripts/ops/install-schedulers.sh` | Renders and installs both timers (the only scheduler source) |
-| `infrastructure/monitoring/` | Optional Prometheus/Alertmanager stack; not required |
+| `scripts/ops/systemd/vetconnect-restore-verify.*` | Weekly restore verification timer (default Sunday 04:00) |
+| `scripts/ops/install-schedulers.sh` | Renders and installs all three timers (the only scheduler source) |
+| `infrastructure/monitoring/` | Optional Prometheus/Alertmanager/exporters/Grafana stack; not required |
+| `infrastructure/monitoring/grafana/dashboards/*.json` | Five provisioned dashboards: Application Overview, PostgreSQL Health, Docker Infrastructure, Backup Status, Resource Utilization |
+| `infrastructure/monitoring/alerts.yml` | 22 Prometheus/Alertmanager rules with runbook references |
 | `/etc/vetconnect/monitor.env` | Protected configuration (mode 600) |
+| `/etc/vetconnect/restore-verify.env` | Protected restore-verification configuration (mode 600) |
 
 Monitoring is read-only. It does not write to the application, the database or
 the uploads directory. `check-health.sh` exits non-zero on a critical finding,
@@ -144,14 +149,52 @@ repository. Slack and PagerDuty incoming webhooks work directly.
 sudo scripts/ops/install-schedulers.sh \
   --backup-schedule "*-*-* 02:15:00" \
   --monitor-schedule "*:0/5" \
+  --restore-schedule "Sun *-*-* 04:00:00" \
   --user vetconnect
 ```
 
 Without `--enable` the script only renders and verifies the units (default
 `/etc/systemd/system`) and prints the remaining operator steps. With `--enable`
-(root) it reloads systemd and starts both timers. The health check runs every
-five minutes; the backup once a day with a 15-minute random delay and
-`Persistent=true` (a missed run after downtime starts on boot).
+(root) it reloads systemd and starts all three timers. The health check runs
+every five minutes; the backup once a day with a 15-minute random delay and
+`Persistent=true` (a missed run after downtime starts on boot); the restore
+verification runs weekly on Sunday 04:00 with a 20-minute random delay.
+
+### Prometheus metrics for backup and restore
+
+`collect-metrics.sh` exposes, in addition to the backup status/age metrics:
+
+| Metric | Meaning |
+|---|---|
+| `vetconnect_backup_offsite_status` | `1` VERIFIED, `0` FAILED, `-1` SKIPPED/PENDING |
+| `vetconnect_backup_verify_status` | `1` VERIFIED, `0` FAILED, `-1` PENDING |
+| `vetconnect_restore_verify_status` | `1` last drill PASSED, `0` FAILED or never passed |
+| `vetconnect_restore_verify_age_seconds` | Seconds since the last PASS, `-1` if none |
+| `vetconnect_restore_verify_max_age_seconds` | Weekly target (`RESTORE_VERIFY_MAX_AGE_HOURS`, default 168) |
+
+`alerts.yml` covers backend/proxy/frontend/database down, high 5xx, high
+health-probe latency, CPU, memory, disk, container restarts, backup failure,
+missing backup, backup older than RPO, offsite upload failure, restore
+verification failure and stale restore verification. Every rule names its
+runbook. Alertmanager uses a mounted `url_file` placeholder; no real receiver
+is configured.
+
+### Grafana
+
+The monitoring Compose stack includes Grafana with provisioning for the
+Prometheus datasource and five dashboards. Grafana has no published host port;
+reach it through an SSH tunnel. Set `GRAFANA_ADMIN_PASSWORD` in
+`/etc/vetconnect/monitoring.env` before starting the stack. The dashboard JSON
+uses only metrics that the current exporters/collector produce. The Grafana
+image is pinned by release tag but not by digest; record a verified digest
+before production rollout.
+
+### Validation
+
+`promtool check config` and `amtool check-config` accept the configuration
+(22 alert rules). Dashboard JSON files parse as valid JSON. The Compose stack
+has not been started on this host; validate dashboards and alerts against the
+running stack before relying on them.
 
 ## 5. Alert response
 
@@ -193,7 +236,14 @@ alert provider token was used.
 - The disk check observes usage, not inode exhaustion.
 - Container restart counts reset when a container is recreated.
 - The optional Prometheus stack in `infrastructure/monitoring/` is configured
-  but has not been started or exercised on this host; the tested path is
-  `check-health.sh` plus `collect-metrics.sh` output.
+  and its configs are validated with `promtool`/`amtool`, but it has not been
+  started or exercised on this host; the tested path is `check-health.sh` plus
+  `collect-metrics.sh` output.
+- The backend exposes `/actuator/health` only. JVM heap/threads and per-request
+  HTTP rate/latency metrics are not exposed, so the dashboards show health-probe
+  latency and nginx-log-derived 5xx/429 counters instead. Adding
+  `micrometer-registry-prometheus` is an R19 recommendation.
+- No real Alertmanager webhook receiver is configured; the webhook is a
+  placeholder file and no notification delivery is claimed.
 - Status is one file per backup root. Two different `BACKUP_ROOT` values are two
   independent backup universes; monitoring reads one of them.

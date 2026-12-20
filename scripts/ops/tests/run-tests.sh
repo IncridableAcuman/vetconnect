@@ -416,6 +416,18 @@ ok_if "offsite fetch downloads, decrypts and extracts a run" s3_offsite fetch "$
    "$(sha256sum "$WORK/offsite-fetched/$(basename "$RUN_DIR")/manifest.env" 2>/dev/null | awk '{print $1}')" ]] \
   && pass "fetched content matches the backup" || fail "fetched content differs"
 
+# A wrong encryption key must never decrypt a backup.
+WRONG_KEY="$WORK/wrong.key"
+printf 'wrong-passphrase\n' > "$WRONG_KEY"
+chmod 600 "$WRONG_KEY"
+bad_if "offsite fetch fails with the wrong encryption key" \
+  env OFFSITE_ADAPTER=s3 OFFSITE_ENDPOINT="http://127.0.0.1:${S3_PORT}" OFFSITE_BUCKET=backups \
+      OFFSITE_ACCESS_KEY_ID=test-access-key OFFSITE_SECRET_ACCESS_KEY="$SECRET_CANARY" \
+      OFFSITE_REGION=us-east-1 OFFSITE_RETRIES=1 OFFSITE_TIMEOUT=10 \
+      OFFSITE_ALLOW_INSECURE=1 OFFSITE_PREFIX=backups \
+      ENCRYPTION_MODE=gpg ENCRYPTION_KEY_FILE="$WRONG_KEY" \
+      "$BACKUP_SCRIPTS/offsite.sh" fetch "$OBJECT_NAME" "$WORK/offsite-wrong-key"
+
 printf 'tamper' >> "$REMOTE_OBJECT"
 bad_if "offsite verify detects a corrupted remote object" s3_offsite verify "$RUN_DIR"
 s3_offsite upload "$RUN_DIR" >/dev/null 2>&1 || true
@@ -539,6 +551,9 @@ grep -qx 'Persistent=true' "$UNITS_DIR/vetconnect-backup.timer" \
   && pass "backup timer catches up after downtime" || fail "backup timer is not persistent"
 grep -q 'EnvironmentFile=-/etc/vetconnect/backup.env' "$UNITS_DIR/vetconnect-backup.service" \
   && pass "backup unit loads the protected env file" || fail "backup unit does not load the env file"
+grep -qx 'OnCalendar=Sun \*-\*-\* 04:00:00' "$UNITS_DIR/vetconnect-restore-verify.timer" \
+  && pass "weekly restore verification timer rendered" || fail "restore verification timer missing"
+ok_if "restore-verify.sh --help works" "$OPS_DIR/restore-verify.sh" --help
 if command -v systemd-analyze >/dev/null 2>&1; then
   ok_if "systemd-analyze verify accepts the rendered units" \
     systemd-analyze verify "$UNITS_DIR/vetconnect-backup.service" "$UNITS_DIR/vetconnect-backup.timer" \
@@ -623,10 +638,24 @@ grep -qx 'vetconnect_backup_last_status 1' "$WORK/metrics-ok.prom" \
   && pass "monitoring reads a SUCCESS status as healthy" || fail "monitoring did not read SUCCESS"
 grep -qx 'vetconnect_backup_rpo_seconds 86400' "$WORK/metrics-ok.prom" \
   && pass "monitoring exposes the 24h RPO target" || fail "monitoring RPO metric missing"
-printf 'BACKUP_STATUS=FAILED\nBACKUP_RUN_DIR=%s\nOFFSITE_STATUS=FAILED\n' "$JOB_RUN_DIR" > "$METRICS_ROOT/.last-backup.env"
+printf 'BACKUP_STATUS=FAILED\nBACKUP_RUN_DIR=%s\nOFFSITE_STATUS=FAILED\nVERIFY_STATUS=FAILED\n' "$JOB_RUN_DIR" > "$METRICS_ROOT/.last-backup.env"
 BACKUP_ROOT="$METRICS_ROOT" "$OPS_DIR/collect-metrics.sh" > "$WORK/metrics-fail.prom" 2>/dev/null
 grep -qx 'vetconnect_backup_last_status 0' "$WORK/metrics-fail.prom" \
   && pass "monitoring reads FAILED as unhealthy" || fail "monitoring did not read FAILED"
+grep -qx 'vetconnect_backup_offsite_status 0' "$WORK/metrics-fail.prom" \
+  && pass "monitoring exposes offsite upload failure" || fail "offsite failure metric missing"
+grep -qx 'vetconnect_backup_verify_status 0' "$WORK/metrics-fail.prom" \
+  && pass "monitoring exposes verification failure" || fail "verify failure metric missing"
+printf 'RESTORE_VERIFY_STATUS=FAILED\nRESTORE_VERIFY_TIMESTAMP=%s\nRESTORE_VERIFY_CHECKS=35\nRESTORE_VERIFY_FAILURES=1\n' \
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$METRICS_ROOT/.last-restore-verify.env"
+BACKUP_ROOT="$METRICS_ROOT" "$OPS_DIR/collect-metrics.sh" > "$WORK/metrics-rv-fail.prom" 2>/dev/null
+grep -qx 'vetconnect_restore_verify_status 0' "$WORK/metrics-rv-fail.prom" \
+  && pass "monitoring exposes a failed restore verification" || fail "restore verify failure metric missing"
+printf 'RESTORE_VERIFY_STATUS=SUCCESS\nRESTORE_VERIFY_TIMESTAMP=%s\n' \
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$METRICS_ROOT/.last-restore-verify.env"
+BACKUP_ROOT="$METRICS_ROOT" "$OPS_DIR/collect-metrics.sh" > "$WORK/metrics-rv-ok.prom" 2>/dev/null
+grep -qx 'vetconnect_restore_verify_status 1' "$WORK/metrics-rv-ok.prom" \
+  && pass "monitoring exposes a passing restore verification" || fail "restore verify success metric missing"
 
 # --- consolidation contracts (Phase C4.3) -----------------------------------
 echo "== consolidation contracts =="

@@ -58,3 +58,18 @@
 
 - **Backup:** `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSFILE`, `UPLOADS_DIR`, `BACKUP_ROOT`, `RETENTION_DAYS=7`, `MIN_VERIFIED_BACKUPS=7`, `ENCRYPTION_MODE` (`gpg` or `age`, `none` is rejected for offsite), `OFFSITE_ENABLED`.
 - **Monitoring:** `BACKEND_HEALTH_URL`, `ALERT_WEBHOOK_URL`, `DISK_WARN_PERCENT=85`, `DISK_CRIT_PERCENT=95`, `RPO_HOURS=24`.
+
+## 6. Password Reset Delivery
+
+| Variable | Default | Description |
+|---|---|---|
+| `VETCONNECT_SECURITY_PASSWORD_RESET_DELIVERY` | `none` | `none` discards the link; `file` is a non-production outbox only |
+| `VETCONNECT_SECURITY_PASSWORD_RESET_DEV_OUTBOX` | `${java.io.tmpdir}/vetconnect-password-reset-outbox` | `file` delivery directory (non-production) |
+| `VETCONNECT_SECURITY_PASSWORD_RESET_FRONTEND_BASE_URL` | `http://localhost:5173` | Reset link frontend base |
+| `VETCONNECT_SECURITY_PASSWORD_RESET_TOKEN_TTL` | `PT30M` | Single-use token lifetime |
+
+`delivery=file` is rejected in the `prod` profile (no bean is created, so the
+context fails closed). Production email delivery requires a new
+`PasswordResetDelivery` bean with a real email provider; no provider
+credential is configured in this repository. Never log the raw token or the
+account email.

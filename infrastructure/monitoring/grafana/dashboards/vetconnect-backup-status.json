@@ -1,0 +1,85 @@
+{
+  "uid": "vetconnect-backup-status",
+  "title": "Backup Status",
+  "tags": ["vetconnect", "backup"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "60s",
+  "time": {"from": "now-7d", "to": "now"},
+  "templating": {"list": []},
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Last backup status",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
+      "targets": [{"refId": "A", "expr": "vetconnect_backup_last_status"}],
+      "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": {"0": {"text": "FAILED", "color": "red"}, "1": {"text": "SUCCESS", "color": "green"}}}], "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []}
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Offsite copy status",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 6, "y": 0},
+      "targets": [{"refId": "A", "expr": "vetconnect_backup_offsite_status"}],
+      "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": {"-1": {"text": "SKIPPED/NOT CONFIGURED", "color": "grey"}, "0": {"text": "FAILED", "color": "red"}, "1": {"text": "VERIFIED", "color": "green"}}}], "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []}
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Backup verification",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 12, "y": 0},
+      "targets": [{"refId": "A", "expr": "vetconnect_backup_verify_status"}],
+      "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": {"-1": {"text": "PENDING", "color": "grey"}, "0": {"text": "FAILED", "color": "red"}, "1": {"text": "VERIFIED", "color": "green"}}}], "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []}
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Restore verification",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 18, "y": 0},
+      "targets": [{"refId": "A", "expr": "vetconnect_restore_verify_status"}],
+      "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": {"0": {"text": "FAILED/MISSING", "color": "red"}, "1": {"text": "PASSED", "color": "green"}}}], "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []}
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Backup age vs RPO (seconds)",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 6},
+      "targets": [
+        {"refId": "A", "expr": "vetconnect_backup_age_seconds", "legendFormat": "backup age"},
+        {"refId": "B", "expr": "vetconnect_backup_rpo_seconds", "legendFormat": "RPO"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Restore verification age vs target (seconds)",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 6},
+      "targets": [
+        {"refId": "A", "expr": "vetconnect_restore_verify_age_seconds", "legendFormat": "restore verify age"},
+        {"refId": "B", "expr": "vetconnect_restore_verify_max_age_seconds", "legendFormat": "max age (7d)"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Last successful backup / restore verification timestamp",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 14},
+      "targets": [
+        {"refId": "A", "expr": "vetconnect_backup_last_success_timestamp_seconds", "legendFormat": "last backup success"},
+        {"refId": "B", "expr": "vetconnect_restore_verify_last_success_timestamp_seconds", "legendFormat": "last restore verify success"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "dateTimeAsIso"}, "overrides": []}
+    }
+  ]
+}

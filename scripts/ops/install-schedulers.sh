@@ -16,8 +16,11 @@
 #   BACKUP_RANDOM_DELAY    default 15m
 #   MONITOR_SCHEDULE       default "*:0/5" (every five minutes)
 #   MONITOR_RANDOM_DELAY   default 1m
+#   RESTORE_VERIFY_SCHEDULE  default "Sun *-*-* 04:00:00" (weekly)
+#   RESTORE_VERIFY_RANDOM_DELAY default 20m
 #   JOB_TIMEOUT            backup TimeoutStartSec, default 21600 (6h)
 #   MONITOR_TIMEOUT        monitor TimeoutStartSec, default 300
+#   RESTORE_VERIFY_TIMEOUT restore verification TimeoutStartSec, default 7200
 #   BACKUP_ROOT            rendered into the unit sandbox, default /var/backups/vetconnect
 #   UPLOADS_DIR            rendered into the monitor sandbox
 #
@@ -37,8 +40,11 @@ BACKUP_SCHEDULE="${BACKUP_SCHEDULE:-*-*-* 02:15:00}"
 BACKUP_RANDOM_DELAY="${BACKUP_RANDOM_DELAY:-15m}"
 MONITOR_SCHEDULE="${MONITOR_SCHEDULE:-*:0/5}"
 MONITOR_RANDOM_DELAY="${MONITOR_RANDOM_DELAY:-1m}"
+RESTORE_VERIFY_SCHEDULE="${RESTORE_VERIFY_SCHEDULE:-Sun *-*-* 04:00:00}"
+RESTORE_VERIFY_RANDOM_DELAY="${RESTORE_VERIFY_RANDOM_DELAY:-20m}"
 JOB_TIMEOUT="${JOB_TIMEOUT:-21600}"
 MONITOR_TIMEOUT="${MONITOR_TIMEOUT:-300}"
+RESTORE_VERIFY_TIMEOUT="${RESTORE_VERIFY_TIMEOUT:-7200}"
 BACKUP_ROOT="${BACKUP_ROOT:-/var/backups/vetconnect}"
 UPLOADS_DIR="${UPLOADS_DIR:-/var/lib/vetconnect/livestock-photos}"
 RUN_USER="${RUN_USER:-}"
@@ -51,6 +57,7 @@ while [[ $# -gt 0 ]]; do
     --enable) ENABLE=1; shift ;;
     --backup-schedule) BACKUP_SCHEDULE="${2:?missing value}"; shift 2 ;;
     --monitor-schedule) MONITOR_SCHEDULE="${2:?missing value}"; shift 2 ;;
+    --restore-schedule) RESTORE_VERIFY_SCHEDULE="${2:?missing value}"; shift 2 ;;
     --user) RUN_USER="${2:?missing value}"; shift 2 ;;
     --group) RUN_GROUP="${2:?missing value}"; shift 2 ;;
     -h|--help) sed -n '2,28p' "${BASH_SOURCE[0]}"; exit 0 ;;
@@ -77,8 +84,11 @@ render() {
     -e "s|@BACKUP_RANDOM_DELAY@|$BACKUP_RANDOM_DELAY|g" \
     -e "s|@MONITOR_SCHEDULE@|$MONITOR_SCHEDULE|g" \
     -e "s|@MONITOR_RANDOM_DELAY@|$MONITOR_RANDOM_DELAY|g" \
+    -e "s|@RESTORE_VERIFY_SCHEDULE@|$RESTORE_VERIFY_SCHEDULE|g" \
+    -e "s|@RESTORE_VERIFY_RANDOM_DELAY@|$RESTORE_VERIFY_RANDOM_DELAY|g" \
     -e "s|@JOB_TIMEOUT@|$JOB_TIMEOUT|g" \
     -e "s|@MONITOR_TIMEOUT@|$MONITOR_TIMEOUT|g" \
+    -e "s|@RESTORE_VERIFY_TIMEOUT@|$RESTORE_VERIFY_TIMEOUT|g" \
     "$template" > "$target"
   if grep -q '@[A-Z_]*@' "$target"; then
     die "unrendered placeholder in $target: $(grep -o '@[A-Z_]*@' "$target" | sort -u | tr '\n' ' ')"
@@ -91,6 +101,8 @@ UNITS=(
   vetconnect-backup.timer
   vetconnect-monitor.service
   vetconnect-monitor.timer
+  vetconnect-restore-verify.service
+  vetconnect-restore-verify.timer
 )
 for unit in "${UNITS[@]}"; do
   template="$TEMPLATE_DIR/${unit}.template"
@@ -118,7 +130,7 @@ fi
 if [[ "$ENABLE" == "1" ]]; then
   (( EUID == 0 )) || die "--enable requires root"
   systemctl daemon-reload
-  systemctl enable --now vetconnect-backup.timer vetconnect-monitor.timer
+  systemctl enable --now vetconnect-backup.timer vetconnect-monitor.timer vetconnect-restore-verify.timer
   systemctl list-timers 'vetconnect-*' --no-pager || true
 else
   cat <<EOF
@@ -129,7 +141,7 @@ Before enabling, the operator must:
   2. Create the service account (user '$RUN_USER') and grant access to $BACKUP_ROOT
      and read access to $UPLOADS_DIR.
   3. Install the units:  sudo systemctl daemon-reload
-  4. Enable the timers:  sudo systemctl enable --now vetconnect-backup.timer vetconnect-monitor.timer
+  4. Enable the timers:  sudo systemctl enable --now vetconnect-backup.timer vetconnect-monitor.timer vetconnect-restore-verify.timer
   5. Confirm the first run: systemctl list-timers 'vetconnect-*'; journalctl -u vetconnect-backup
      and the log in BACKUP_JOB_LOG (default /var/log/vetconnect/backup.log).
 

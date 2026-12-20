@@ -1,0 +1,23 @@
+[Unit]
+Description=VetConnect weekly restore verification drill
+Documentation=file://@PROJECT_DIR@/docs/operations/DISASTER_RECOVERY.md
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=@RUN_USER@
+Group=@RUN_GROUP@
+EnvironmentFile=-/etc/vetconnect/backup.env
+EnvironmentFile=-/etc/vetconnect/restore-verify.env
+ExecStart=@PROJECT_DIR@/scripts/ops/restore-verify.sh
+# 75 = another restore verification holds the lock. That is a skipped run.
+SuccessExitStatus=75
+TimeoutStartSec=@RESTORE_VERIFY_TIMEOUT@
+Nice=10
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=-@BACKUP_ROOT@ -/var/log/vetconnect

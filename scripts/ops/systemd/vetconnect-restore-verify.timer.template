@@ -1,0 +1,12 @@
+[Unit]
+Description=Weekly VetConnect restore verification timer
+Documentation=file://@PROJECT_DIR@/docs/operations/DISASTER_RECOVERY.md
+
+[Timer]
+OnCalendar=@RESTORE_VERIFY_SCHEDULE@
+RandomizedDelaySec=@RESTORE_VERIFY_RANDOM_DELAY@
+Persistent=true
+Unit=vetconnect-restore-verify.service
+
+[Install]
+WantedBy=timers.target

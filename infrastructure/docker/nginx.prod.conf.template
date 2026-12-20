@@ -8,6 +8,11 @@
 #   /etc/nginx/tls/fullchain.pem  (certificate chain)
 #   /etc/nginx/tls/privkey.pem    (private key)
 #
+# The proxy runs as the unprivileged nginx user (uid 101) and listens on
+# 8080/8443. Both TLS files must be readable by uid 101 (for example
+# fullchain.pem 0644, privkey.pem 0640 with group gid 101, directory 0755).
+# docker-compose.prod.yml publishes them as host ports 80/443.
+#
 # No domain or certificate is assumed here. Set SERVER_NAME/PUBLIC_HOST and
 # provide real certificates before claiming HTTPS is operational.
 
@@ -22,7 +27,7 @@ limit_req_zone $binary_remote_addr zone=public_limit:10m rate=5r/s;
 limit_req_status 429;
 
 server {
-    listen 80;
+    listen 8080;
     server_name ${SERVER_NAME};
 
     # Liveness probe for the container healthcheck; never redirected.
@@ -37,7 +42,7 @@ server {
 }
 
 server {
-    listen 443 ssl;
+    listen 8443 ssl;
     http2 on;
     server_name ${SERVER_NAME};
 

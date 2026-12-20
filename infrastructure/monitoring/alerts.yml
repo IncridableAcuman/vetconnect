@@ -8,7 +8,9 @@ groups:
           severity: critical
         annotations:
           summary: "VetConnect backend is not healthy"
+          description: "The backend health endpoint has not returned HTTP 200 for 2 minutes."
           operator_action: "Check `docker compose -f docker-compose.prod.yml ps` and backend logs; restart the backend container if it is crash-looping."
+          runbook: "docs/operations/MONITORING_AND_ALERTING.md#5-alert-response"
 
       - alert: DatabaseDown
         expr: pg_up == 0
@@ -17,7 +19,9 @@ groups:
           severity: critical
         annotations:
           summary: "PostgreSQL is unreachable"
+          description: "postgres-exporter reports the database is down for 2 minutes."
           operator_action: "Check the postgres container and its healthcheck; verify disk space before restarting."
+          runbook: "docs/operations/MONITORING_AND_ALERTING.md#5-alert-response"
 
       - alert: FrontendDown
         expr: probe_success{job="blackbox", instance=~".*frontend.*"} == 0
@@ -26,7 +30,9 @@ groups:
           severity: critical
         annotations:
           summary: "VetConnect frontend is not serving HTTP 200"
+          description: "The frontend probe has failed for 2 minutes."
           operator_action: "Check the frontend container and Nginx logs; rebuild the frontend image if assets are missing."
+          runbook: "docs/operations/MONITORING_AND_ALERTING.md#5-alert-response"
 
       - alert: ProxyDown
         expr: probe_success{job="blackbox", instance=~".*proxy.*"} == 0
@@ -35,7 +41,9 @@ groups:
           severity: critical
         annotations:
           summary: "VetConnect TLS proxy health endpoint is down"
+          description: "The proxy /healthz probe has failed for 2 minutes."
           operator_action: "Check the proxy container, certificate validity and Nginx error log."
+          runbook: "docs/operations/MONITORING_AND_ALERTING.md#5-alert-response"
 
       - alert: ContainerRestarted
         expr: delta(vetconnect_container_restarts_total[15m]) > 0
@@ -43,7 +51,9 @@ groups:
           severity: warning
         annotations:
           summary: "A VetConnect container restarted"
+          description: "Container {{ $labels.container }} restarted in the last 15 minutes."
           operator_action: "Inspect `docker inspect` and the container logs for the cause."
+          runbook: "docs/operations/MONITORING_AND_ALERTING.md#5-alert-response"
 
       - alert: ContainerUnhealthy
         expr: vetconnect_container_healthy == 0
@@ -52,7 +62,9 @@ groups:
           severity: critical
         annotations:
           summary: "A VetConnect container reports unhealthy"
+          description: "Container {{ $labels.container }} has been unhealthy for 5 minutes."
           operator_action: "Run `docker compose -f docker-compose.prod.yml ps` and inspect the failing healthcheck."
+          runbook: "docs/operations/MONITORING_AND_ALERTING.md#5-alert-response"
 
   - name: vetconnect-http
     rules:
@@ -63,7 +75,20 @@ groups:
           severity: critical
         annotations:
           summary: "Elevated 5xx responses"
+          description: "The nginx 5xx counter is rising faster than 0.5/s over 5 minutes."
           operator_action: "Check backend logs for stack traces and the database health."
+          runbook: "docs/operations/MONITORING_AND_ALERTING.md#5-alert-response"
+
+      - alert: HighResponseLatency
+        expr: avg by (instance) (probe_duration_seconds{job="blackbox"}) > 2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "VetConnect health probe latency is high"
+          description: "The blackbox probe for {{ $labels.instance }} took longer than 2s for 10 minutes. This measures health-endpoint latency; per-request application latency is not exposed yet."
+          operator_action: "Check host CPU/memory, database latency and proxy logs."
+          runbook: "docs/operations/MONITORING_AND_ALERTING.md#5-alert-response"
 
       - alert: High429Rate
         expr: sum(rate(vetconnect_http_429_total[5m])) > 5
@@ -72,7 +97,9 @@ groups:
           severity: warning
         annotations:
           summary: "Elevated 429 (rate limited) responses"
+          description: "Rate-limited responses exceed 5/s over 5 minutes."
           operator_action: "Check for abuse or a misconfigured client; review nginx/app rate-limit logs."
+          runbook: "docs/operations/MONITORING_AND_ALERTING.md#5-alert-response"
 
       - alert: AuthFailureSpike
         expr: sum(rate(vetconnect_auth_failures_total[5m])) > 2
@@ -81,7 +108,9 @@ groups:
           severity: warning
         annotations:
           summary: "Authentication failure spike"
+          description: "Authentication failures exceed 2/s over 5 minutes."
           operator_action: "Check for credential stuffing; review source IPs and consider tightening limits."
+          runbook: "docs/operations/MONITORING_AND_ALERTING.md#5-alert-response"
 
   - name: vetconnect-backup
     rules:
@@ -92,7 +121,20 @@ groups:
           severity: critical
         annotations:
           summary: "Last backup run failed"
+          description: "The canonical backup status file reports FAILED or is not SUCCESS."
           operator_action: "Read the backup log and the alert message; rerun `scripts/ops/backup-job.sh` manually after fixing the cause."
+          runbook: "docs/operations/BACKUP_AND_RESTORE.md#9-retention-and-scheduling"
+
+      - alert: BackupMissing
+        expr: vetconnect_backup_last_success_timestamp_seconds == 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No successful backup has ever been recorded"
+          description: "The backup status has no successful timestamp."
+          operator_action: "Run `scripts/ops/backup-job.sh` once by hand and confirm a SUCCESS manifest."
+          runbook: "docs/operations/BACKUP_AND_RESTORE.md#9-retention-and-scheduling"
 
       - alert: BackupOlderThanRPO
         expr: vetconnect_backup_age_seconds > vetconnect_backup_rpo_seconds
@@ -101,7 +143,9 @@ groups:
           severity: critical
         annotations:
           summary: "No successful backup within the RPO window"
+          description: "The last backup is older than the configured 24h RPO."
           operator_action: "Run a backup immediately and check the timer with `systemctl list-timers`."
+          runbook: "docs/operations/DISASTER_RECOVERY.md#1-recovery-targets-mvp"
 
       - alert: BackupMetricsMissing
         expr: absent(vetconnect_backup_last_status)
@@ -110,7 +154,42 @@ groups:
           severity: warning
         annotations:
           summary: "Backup metrics are not being collected"
+          description: "The textfile collector has not produced backup metrics for 15 minutes."
           operator_action: "Check the textfile collector and the cron/systemd job that runs collect-metrics.sh."
+          runbook: "docs/operations/MONITORING_AND_ALERTING.md#1-components"
+
+      - alert: BackupUploadFailed
+        expr: vetconnect_backup_offsite_status == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Offsite backup upload or verification failed"
+          description: "The last backup job recorded OFFSITE_STATUS=FAILED."
+          operator_action: "Check the offsite adapter configuration and the backup log, then rerun the offsite upload for the newest run."
+          runbook: "docs/operations/BACKUP_AND_RESTORE.md#10-offsite-copy-s3-compatible"
+
+      - alert: RestoreVerificationFailed
+        expr: vetconnect_restore_verify_status == 0 and vetconnect_restore_verify_last_success_timestamp_seconds >= 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Restore verification failed"
+          description: "The last restore verification run did not pass, or no successful verification exists."
+          operator_action: "Read the restore verification log, run `scripts/ops/restore-verify.sh` by hand, and inspect `scripts/ops/dr-drill.sh` output."
+          runbook: "docs/operations/DISASTER_RECOVERY.md#9-drill-schedule-and-record"
+
+      - alert: RestoreVerificationStale
+        expr: vetconnect_restore_verify_age_seconds > vetconnect_restore_verify_max_age_seconds
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Restore verification is older than one week"
+          description: "No successful restore drill has been recorded within the 7-day target."
+          operator_action: "Check the restore verification timer and run `scripts/ops/restore-verify.sh`."
+          runbook: "docs/operations/DISASTER_RECOVERY.md#9-drill-schedule-and-record"
 
   - name: vetconnect-capacity
     rules:
@@ -121,7 +200,9 @@ groups:
           severity: warning
         annotations:
           summary: "Disk usage above 85%"
+          description: "Mount {{ $labels.mount }} is above 85% for 15 minutes."
           operator_action: "Check backup retention and Docker image/volume growth."
+          runbook: "docs/operations/BACKUP_AND_RESTORE.md#9-retention-and-scheduling"
 
       - alert: DiskCritical
         expr: vetconnect_disk_used_percent > 95
@@ -130,7 +211,31 @@ groups:
           severity: critical
         annotations:
           summary: "Disk usage above 95%"
+          description: "Mount {{ $labels.mount }} is above 95% for 5 minutes."
           operator_action: "Free space immediately; backups and PostgreSQL writes can fail."
+          runbook: "docs/operations/BACKUP_AND_RESTORE.md#9-retention-and-scheduling"
+
+      - alert: HighCpuUsage
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage"
+          description: "Host {{ $labels.instance }} CPU usage is above 85% for 10 minutes."
+          operator_action: "Identify the busiest container with `docker stats` and check for a runaway job or backup overlap."
+          runbook: "docs/operations/MONITORING_AND_ALERTING.md#5-alert-response"
+
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage"
+          description: "Host {{ $labels.instance }} memory usage is above 85% for 10 minutes."
+          operator_action: "Check `docker stats` and container memory limits; look for a leak or an undersized host."
+          runbook: "docs/operations/MONITORING_AND_ALERTING.md#5-alert-response"
 
       - alert: UploadsUnavailable
         expr: vetconnect_uploads_available == 0
@@ -139,4 +244,6 @@ groups:
           severity: critical
         annotations:
           summary: "Uploads storage is unavailable"
+          description: "The uploads directory is missing or not writable."
           operator_action: "Check the livestock_photos volume mount and permissions; uploads will fail."
+          runbook: "docs/operations/MONITORING_AND_ALERTING.md#5-alert-response"

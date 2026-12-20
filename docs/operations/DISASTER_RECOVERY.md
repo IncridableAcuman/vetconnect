@@ -175,10 +175,15 @@ exist. Treat production offsite backups as **READY FOR CONFIGURATION**.
 ## 9. Drill schedule and record
 
 Run the drill after every change to `scripts/backup/` and at least once per
-quarter:
+week. The weekly schedule is a systemd timer (`vetconnect-restore-verify.timer`,
+default Sunday 04:00) that runs `scripts/ops/restore-verify.sh`. That wrapper
+runs the canonical drill, records `RESTORE_VERIFY_STATUS` in
+`<BACKUP_ROOT>/.last-restore-verify.env` for Prometheus/Alertmanager, and sends
+a CRITICAL alert on failure.
 
 ```bash
-scripts/ops/dr-drill.sh --report /tmp/drill.env
+scripts/ops/restore-verify.sh                 # scheduled path (records status)
+scripts/ops/dr-drill.sh --report /tmp/drill.env  # direct drill only
 ```
 
 It starts a disposable PostgreSQL 16 container on `127.0.0.1` (default port
@@ -192,7 +197,8 @@ is a compatibility wrapper for the same drill.
 Record the date, `DRILL_CHECKS`, `DRILL_FAILURES`, `DRILL_BACKUP_SECONDS` and
 `DRILL_RESTORE_SECONDS`. A passing drill must exit 0 and write
 `DRILL_RESULT=PASS`; a failed drill must exit non-zero and must not write a PASS
-report. The latest recorded result is in the Phase C4.2 audit report.
+report. The latest recorded result is in the R18 audit report
+(`docs/audit/R18_BACKUP_MONITORING_ALERTING_REPORT.md`).
 
 ## 10. Do not
 

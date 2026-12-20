@@ -1,0 +1,82 @@
+{
+  "uid": "vetconnect-docker-infrastructure",
+  "title": "Docker Infrastructure",
+  "tags": ["vetconnect", "docker", "infrastructure"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {"from": "now-6h", "to": "now"},
+  "templating": {"list": []},
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Scrape targets up",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
+      "targets": [{"refId": "A", "expr": "sum(up)"}],
+      "fieldConfig": {"defaults": {}, "overrides": []}
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Containers healthy",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 6, "y": 0},
+      "targets": [{"refId": "A", "expr": "sum(vetconnect_container_healthy)"}],
+      "fieldConfig": {"defaults": {}, "overrides": []}
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Uploads storage available",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 12, "y": 0},
+      "targets": [{"refId": "A", "expr": "vetconnect_uploads_available"}],
+      "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": {"0": {"text": "NO", "color": "red"}, "1": {"text": "YES", "color": "green"}}}], "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []}
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Disk used %",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 18, "y": 0},
+      "targets": [{"refId": "A", "expr": "max(vetconnect_disk_used_percent)"}],
+      "fieldConfig": {"defaults": {"unit": "percent", "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 85}, {"color": "red", "value": 95}]}}, "overrides": []}
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Container restart count",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 6},
+      "targets": [{"refId": "A", "expr": "vetconnect_container_restarts_total", "legendFormat": "{{container}}"}]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Container health by name",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 6},
+      "targets": [{"refId": "A", "expr": "vetconnect_container_healthy", "legendFormat": "{{container}}"}]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Disk usage by mount",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 14},
+      "targets": [{"refId": "A", "expr": "vetconnect_disk_used_percent", "legendFormat": "{{mount}}"}],
+      "fieldConfig": {"defaults": {"unit": "percent"}, "overrides": []}
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Scrape target availability",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 14},
+      "targets": [{"refId": "A", "expr": "up", "legendFormat": "{{job}} {{instance}}"}]
+    }
+  ]
+}

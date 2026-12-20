@@ -23,6 +23,13 @@ scrape_configs:
     static_configs:
       - targets: ["postgres-exporter:9187"]
 
+  # Spring Boot Actuator + Micrometer (JVM, HTTP, HikariCP). Internal network
+  # only; /actuator is not routed by the TLS proxy.
+  - job_name: backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["backend:8080"]
+
   # Backend, frontend and proxy health via blackbox_exporter.
   - job_name: blackbox
     metrics_path: /probe

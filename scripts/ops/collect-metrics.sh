@@ -7,6 +7,7 @@
 # Environment (all optional; a metric is exposed only when it can be measured):
 #   BACKUP_ROOT           default /var/backups/vetconnect
 #   RPO_HOURS             default 24
+#   RESTORE_VERIFY_MAX_AGE_HOURS  default 168 (weekly restore verification)
 #   UPLOADS_HOST_DIR      uploads directory on the host (availability)
 #   DISK_MOUNTS           space-separated mounts (default: BACKUP_ROOT and uploads)
 #   DOCKER_CONTAINERS     space-separated container names (restarts/health)
@@ -56,10 +57,43 @@ if (( LATEST_TS == 0 )) && [[ -n "$RUN_DIR" && -d "$RUN_DIR" ]]; then
 fi
 AGE=-1
 (( LATEST_TS > 0 )) && AGE=$(( NOW - LATEST_TS ))
+OFFSITE_VALUE=-1
+VERIFY_VALUE=-1
+if [[ -f "$STATUS_FILE" ]]; then
+  OFFSITE_STATE="$(grep -E '^OFFSITE_STATUS=' "$STATUS_FILE" | head -1 | cut -d= -f2- || true)"
+  VERIFY_STATE="$(grep -E '^VERIFY_STATUS=' "$STATUS_FILE" | head -1 | cut -d= -f2- || true)"
+  [[ "$OFFSITE_STATE" == "VERIFIED" ]] && OFFSITE_VALUE=1
+  [[ "$OFFSITE_STATE" == "FAILED" ]] && OFFSITE_VALUE=0
+  [[ "$VERIFY_STATE" == "VERIFIED" ]] && VERIFY_VALUE=1
+  [[ "$VERIFY_STATE" == "FAILED" ]] && VERIFY_VALUE=0
+fi
 metric 'vetconnect_backup_last_status' "$([[ "$STATUS" == "SUCCESS" ]] && echo 1 || echo 0)"
 metric 'vetconnect_backup_last_success_timestamp_seconds' "$LATEST_TS"
 metric 'vetconnect_backup_age_seconds' "$AGE"
 metric 'vetconnect_backup_rpo_seconds' "$(( RPO_HOURS * 3600 ))"
+metric 'vetconnect_backup_offsite_status' "$OFFSITE_VALUE"
+metric 'vetconnect_backup_verify_status' "$VERIFY_VALUE"
+
+# --- restore verification state --------------------------------------------
+RESTORE_VERIFY_MAX_AGE_HOURS="${RESTORE_VERIFY_MAX_AGE_HOURS:-168}"
+RV_STATUS_FILE="$BACKUP_ROOT/.last-restore-verify.env"
+RV_STATUS="MISSING"
+RV_TS=0
+RV_VALUE=0
+if [[ -f "$RV_STATUS_FILE" ]]; then
+  RV_STATUS="$(grep -E '^RESTORE_VERIFY_STATUS=' "$RV_STATUS_FILE" | head -1 | cut -d= -f2- || true)"
+  RV_STAMP="$(grep -E '^RESTORE_VERIFY_TIMESTAMP=' "$RV_STATUS_FILE" | head -1 | cut -d= -f2- || true)"
+  if [[ "$RV_STATUS" == "SUCCESS" && -n "$RV_STAMP" ]]; then
+    RV_TS="$(date -u -d "$RV_STAMP" +%s 2>/dev/null || echo 0)"
+    (( RV_TS > 0 )) && RV_VALUE=1
+  fi
+fi
+RV_AGE=-1
+(( RV_TS > 0 )) && RV_AGE=$(( NOW - RV_TS ))
+metric 'vetconnect_restore_verify_status' "$RV_VALUE"
+metric 'vetconnect_restore_verify_last_success_timestamp_seconds' "$RV_TS"
+metric 'vetconnect_restore_verify_age_seconds' "$RV_AGE"
+metric 'vetconnect_restore_verify_max_age_seconds' "$(( RESTORE_VERIFY_MAX_AGE_HOURS * 3600 ))"
 
 # --- disk usage -------------------------------------------------------------
 for mount in $DISK_MOUNTS; do

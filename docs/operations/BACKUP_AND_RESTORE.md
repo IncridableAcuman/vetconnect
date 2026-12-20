@@ -255,9 +255,15 @@ example `--backup-schedule "*-*-* 02:15:00"`; the default timer is daily at
 success, `75` another run holds the lock (skipped, and the unit declares
 `SuccessExitStatus=75`), `1` failure. Skipped runs are logged, not alerted.
 
-There is one entry point. `scripts/backup/run-scheduled-backup.sh` is a
+There is one backup entry point. `scripts/backup/run-scheduled-backup.sh` is a
 deprecated compatibility wrapper that `exec`s `backup-job.sh`; it shares the
 lock, the status file and the receipt contract. Do not install a second timer.
+
+The same scheduler installs a weekly restore verification timer
+(`vetconnect-restore-verify.timer`, default Sunday 04:00) that runs
+`scripts/ops/restore-verify.sh`. It runs the disposable drill, records
+`<BACKUP_ROOT>/.last-restore-verify.env`, and alerts CRITICAL on failure. See
+`docs/operations/DISASTER_RECOVERY.md` section 9.
 `infrastructure/systemd/backup.env.example` is the example env file (install it
 as `/etc/vetconnect/backup.env`, mode 600).
 

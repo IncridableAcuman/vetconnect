@@ -1,0 +1,77 @@
+{
+  "uid": "vetconnect-postgresql-health",
+  "title": "PostgreSQL Health",
+  "tags": ["vetconnect", "postgresql"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {"from": "now-6h", "to": "now"},
+  "templating": {"list": []},
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "PostgreSQL up (exporter)",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
+      "targets": [{"refId": "A", "expr": "pg_up"}],
+      "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": {"0": {"text": "DOWN", "color": "red"}, "1": {"text": "UP", "color": "green"}}}], "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []}
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Database connectivity (host collector)",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 6, "y": 0},
+      "targets": [{"refId": "A", "expr": "vetconnect_database_up"}],
+      "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": {"0": {"text": "DOWN", "color": "red"}, "1": {"text": "UP", "color": "green"}}}], "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []}
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Active connections",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 12, "y": 0},
+      "targets": [{"refId": "A", "expr": "sum(pg_stat_activity_count)"}],
+      "fieldConfig": {"defaults": {}, "overrides": []}
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Database size (bytes)",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 6, "w": 6, "x": 18, "y": 0},
+      "targets": [{"refId": "A", "expr": "sum(pg_database_size_bytes)"}],
+      "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []}
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Connections by state",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 6},
+      "targets": [{"refId": "A", "expr": "pg_stat_activity_count", "legendFormat": "{{state}}"}]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Connection usage vs max_connections",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 6},
+      "targets": [
+        {"refId": "A", "expr": "sum(pg_stat_activity_count)", "legendFormat": "active/total"},
+        {"refId": "B", "expr": "pg_settings_max_connections", "legendFormat": "max_connections"}
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Database size over time",
+      "datasource": {"type": "prometheus", "uid": "vetconnect-prometheus"},
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 14},
+      "targets": [{"refId": "A", "expr": "pg_database_size_bytes", "legendFormat": "{{datname}}"}],
+      "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []}
+    }
+  ]
+}

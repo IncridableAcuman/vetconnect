@@ -25,81 +25,163 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  TRIVY_IMAGE: aquasec/trivy:0.77.0
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  TRIVY_CACHE_VOLUME: vetconnect-trivy-cache
 
 jobs:
   scan:
     name: Build and scan production images
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Build production images
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Prepare artifact directories
+        run: |
+          mkdir -p ci-logs image-metadata \
+            trivy-reports/json trivy-reports/sarif trivy-reports/config
+
+      - name: Build production images with layer cache
         run: |
           set -euo pipefail
-          docker build -t vetconnect-prod-backend:ci backend
-          docker build -t vetconnect-prod-frontend:ci -f frontend/Dockerfile .
-          docker build -t vetconnect-prod-proxy:ci -f infrastructure/docker/nginx.Dockerfile .
-          docker build -t vetconnect-prod-postgres:ci -f infrastructure/docker/postgres.Dockerfile .
+          TAG="ci-${GITHUB_SHA::12}"
+          echo "IMAGE_TAG=${TAG}" >> "$GITHUB_ENV"
 
-      - name: Trivy scan (CRITICAL/HIGH gate, fail-closed)
-        id: trivy
+          build() {
+            local name="$1" file="$2" context="$3"
+            echo "::group::Build ${name} (${file})"
+            docker buildx build \
+              --load \
+              --file "$file" \
+              --tag "vetconnect-prod-${name}:${TAG}" \
+              --tag "vetconnect-prod-${name}:ci" \
+              --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+              --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+              --label "org.opencontainers.image.version=${TAG}" \
+              --label "org.opencontainers.image.title=vetconnect-prod-${name}" \
+              --cache-from "type=gha,scope=${name}" \
+              --cache-to "type=gha,mode=max,scope=${name}" \
+              --progress=plain \
+              "$context" 2>&1 | tee "ci-logs/docker-build-${name}.log"
+            echo "::endgroup::"
+          }
+
+          build backend backend/Dockerfile backend
+          build frontend frontend/Dockerfile .
+          build proxy infrastructure/docker/nginx.Dockerfile .
+          build postgres infrastructure/docker/postgres.Dockerfile .
+
+      - name: Collect Docker image metadata
         run: |
           set -euo pipefail
-          mkdir -p trivy-reports/json trivy-reports/sarif
-          docker volume create vetconnect-trivy-cache >/dev/null
+          TAG="${IMAGE_TAG}"
+          for name in backend frontend proxy postgres; do
+            image="vetconnect-prod-${name}:${TAG}"
+            docker image inspect "$image" > "image-metadata/${name}.json"
+            {
+              echo "image=${image}"
+              echo "git_sha=${GITHUB_SHA}"
+              echo "git_ref=${GITHUB_REF}"
+              docker image inspect --format 'image_id={{.Id}}' "$image"
+              docker image inspect --format 'created={{.Created}}' "$image"
+              docker image inspect --format 'architecture={{.Architecture}} os={{.Os}}' "$image"
+              docker image inspect --format 'size_bytes={{.Size}}' "$image"
+              docker image inspect --format 'labels={{json .Config.Labels}}' "$image"
+            } | tee "image-metadata/${name}.txt"
+          done
 
-          scan() {
-            local name="$1" image="$2"
-            local gate=0 sarif=0
-            echo "::group::Trivy ${name} (${image})"
+      - name: Trivy vulnerability and misconfiguration gate (fail-closed)
+        run: |
+          set -euo pipefail
 
+          mkdir -p ci-logs image-metadata \
+            trivy-reports/json trivy-reports/sarif trivy-reports/config
+          docker volume create "${TRIVY_CACHE_VOLUME}" >/dev/null
+
+          trivy_run() {
+            local logfile="$1"; shift
             set +e
             docker run --rm \
               -v /var/run/docker.sock:/var/run/docker.sock \
-              -v "$PWD/trivy-reports:/out" \
-              -v vetconnect-trivy-cache:/root/.cache \
-              "$TRIVY_IMAGE" image \
-                --quiet --timeout 30m \
-                --severity CRITICAL,HIGH \
-                --exit-code 1 \
-                --format json --output "/out/json/${name}.json" \
-                "${image}"
-            gate=$?
-
-            docker run --rm \
-              -v /var/run/docker.sock:/var/run/docker.sock \
-              -v "$PWD/trivy-reports:/out" \
-              -v vetconnect-trivy-cache:/root/.cache \
-              "$TRIVY_IMAGE" image \
-                --quiet --timeout 30m \
-                --severity CRITICAL,HIGH \
-                --format sarif --output "/out/sarif/${name}.sarif" \
-                "${image}"
-            sarif=$?
+              -v "$PWD:/workspace" \
+              -v "${TRIVY_CACHE_VOLUME}:/root/.cache" \
+              "${TRIVY_IMAGE}" "$@" 2>&1 | tee "$logfile"
+            local code=${PIPESTATUS[0]}
             set -e
-
-            if [ -f "trivy-reports/json/${name}.json" ]; then
-              echo "--- ${name} severity summary ---"
-              jq -r '[.Results[]?.Vulnerabilities[]?] | group_by(.Severity)[] | "\(.[0].Severity): \(length)"' \
-                "trivy-reports/json/${name}.json" || true
-            fi
-
-            echo "::endgroup::"
-
-            if [ "$gate" -ne 0 ]; then
-              echo "::error::Trivy CRITICAL/HIGH gate failed for ${name} (exit ${gate})"
-              return 1
-            fi
-            if [ "$sarif" -ne 0 ]; then
-              echo "::error::Trivy SARIF scan failed for ${name} (exit ${sarif})"
-              return 1
-            fi
-            return 0
+            return "$code"
           }
 
           failed=0
+
+          scan_image() {
+            local name="$1" image="$2"
+
+            echo "::group::Trivy image ${name} (${image})"
+
+            # Fail-closed gate: CRITICAL/HIGH vulnerabilities must be zero.
+            # A non-zero exit code also covers Trivy DB download failures.
+            trivy_run "ci-logs/trivy-${name}-gate.log" image \
+              --timeout 30m \
+              --severity CRITICAL,HIGH \
+              --exit-code 1 \
+              --format json \
+              --output "/workspace/trivy-reports/json/${name}-gate.json" \
+              "$image"
+            local gate_ec=$?
+
+            if [ ! -s "trivy-reports/json/${name}-gate.json" ] \
+              || ! jq -e '.SchemaVersion' "trivy-reports/json/${name}-gate.json" >/dev/null 2>&1; then
+              echo "::error::Trivy gate report missing or invalid for ${name} (database or scan failure)"
+              failed=1
+            elif [ "$gate_ec" -ne 0 ]; then
+              echo "::error::Trivy CRITICAL/HIGH gate failed for ${name} (exit ${gate_ec})"
+              failed=1
+            fi
+
+            # Full inventory: CRITICAL/HIGH/MEDIUM/LOW OS and application
+            # dependency findings. Any scan error (non-zero exit) fails.
+            if ! trivy_run "ci-logs/trivy-${name}-inventory.log" image \
+              --timeout 30m \
+              --severity CRITICAL,HIGH,MEDIUM,LOW \
+              --exit-code 0 \
+              --format json \
+              --output "/workspace/trivy-reports/json/${name}.json" \
+              "$image"; then
+              echo "::error::Trivy inventory scan failed for ${name}"
+              failed=1
+            elif [ ! -s "trivy-reports/json/${name}.json" ]; then
+              echo "::error::Trivy inventory report missing for ${name}"
+              failed=1
+            fi
+
+            if ! trivy_run "ci-logs/trivy-${name}-sarif.log" image \
+              --timeout 30m \
+              --severity CRITICAL,HIGH,MEDIUM,LOW \
+              --exit-code 0 \
+              --format sarif \
+              --output "/workspace/trivy-reports/sarif/${name}.sarif" \
+              "$image"; then
+              echo "::error::Trivy SARIF scan failed for ${name}"
+              failed=1
+            elif [ ! -s "trivy-reports/sarif/${name}.sarif" ]; then
+              echo "::error::Trivy SARIF report missing for ${name}"
+              failed=1
+            fi
+
+            if [ -s "trivy-reports/json/${name}.json" ]; then
+              echo "--- ${name} severity summary ---"
+              jq -r '[.Results[]?.Vulnerabilities[]?] as $v
+                | ["CRITICAL","HIGH","MEDIUM","LOW"][] as $s
+                | "\($s): \([ $v[] | select(.Severity == $s) ] | length)"' \
+                "trivy-reports/json/${name}.json"
+            fi
+
+            echo "::endgroup::"
+          }
+
           for entry in \
             "backend:vetconnect-prod-backend:ci" \
             "frontend:vetconnect-prod-frontend:ci" \
@@ -107,19 +189,90 @@ jobs:
             "postgres:vetconnect-prod-postgres:ci"; do
             name="${entry%%:*}"
             image="${entry#*:}"
-            scan "$name" "$image" || failed=1
+            scan_image "$name" "$image"
           done
+
+          echo "::group::Trivy misconfiguration scan"
+
+          for target in \
+            backend/Dockerfile \
+            frontend/Dockerfile \
+            infrastructure/docker/nginx.Dockerfile \
+            infrastructure/docker/postgres.Dockerfile \
+            docker-compose.prod.yml; do
+            slug="${target//\//_}"
+            if ! trivy_run "ci-logs/trivy-config-${slug}.log" config \
+              --timeout 15m \
+              --severity CRITICAL,HIGH,MEDIUM,LOW \
+              --exit-code 0 \
+              --format json \
+              --output "/workspace/trivy-reports/config/${slug}.json" \
+              "/workspace/${target}"; then
+              echo "::error::Trivy misconfiguration scan failed for ${target}"
+              failed=1
+              continue
+            fi
+
+            if [ ! -s "trivy-reports/config/${slug}.json" ] \
+              || ! jq -e '.SchemaVersion' "trivy-reports/config/${slug}.json" >/dev/null 2>&1; then
+              echo "::error::Trivy misconfiguration report missing or invalid for ${target}"
+              failed=1
+              continue
+            fi
+
+            if ! trivy_run "ci-logs/trivy-config-${slug}-sarif.log" config \
+              --timeout 15m \
+              --severity CRITICAL,HIGH,MEDIUM,LOW \
+              --exit-code 0 \
+              --format sarif \
+              --output "/workspace/trivy-reports/config/${slug}.sarif" \
+              "/workspace/${target}"; then
+              echo "::error::Trivy misconfiguration SARIF scan failed for ${target}"
+              failed=1
+            fi
+
+            critical="$(jq '[.Results[]?.Misconfigurations[]? | select(.Severity == "CRITICAL")] | length' \
+              "trivy-reports/config/${slug}.json")"
+            high="$(jq '[.Results[]?.Misconfigurations[]? | select(.Severity == "HIGH")] | length' \
+              "trivy-reports/config/${slug}.json")"
+            echo "${target}: CRITICAL=${critical} HIGH=${high}"
+            if [ "$critical" -ne 0 ] || [ "$high" -ne 0 ]; then
+              echo "::error::Trivy CRITICAL/HIGH misconfiguration found in ${target} (CRITICAL=${critical} HIGH=${high})"
+              failed=1
+            fi
+          done
+
+          echo "::endgroup::"
 
           if [ "$failed" -ne 0 ]; then
             echo "::error::One or more container security gates failed"
             exit 1
           fi
+          echo "Container security gates passed"
 
       - name: Upload Trivy reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: trivy-reports
           path: trivy-reports
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload Docker image metadata
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: docker-image-metadata
+          path: image-metadata
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload container build and scan logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: container-build-logs
+          path: ci-logs
           if-no-files-found: warn
           retention-days: 14

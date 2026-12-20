@@ -42,7 +42,13 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
+  metrics:
+    distribution:
+      # Histogram buckets enable p95/p99 latency from Prometheus. The URI tag
+      # is the templated route, so cardinality stays bounded.
+      percentiles-histogram:
+        http.server.requests: true
   endpoint:
     health:
       probes:

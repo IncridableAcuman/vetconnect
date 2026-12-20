@@ -42,6 +42,10 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    // Prometheus scrape endpoint for JVM, HTTP and HikariCP metrics. The
+    // endpoint stays on the internal Docker network (the backend publishes no
+    // host port and the TLS proxy does not route /actuator).
+    runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
     implementation 'org.springframework.boot:spring-boot-starter-liquibase'
     implementation "io.jsonwebtoken:jjwt-api:${jjwtVersion}"
     // Image processing for EXIF stripping on upload
