@@ -1,12 +1,12 @@
 # Deploying VetConnect on Render
 
-VetConnect runs on Render as two Docker web services. Managed data services
-live in Neon:
+VetConnect runs on Render as two Docker web services in one workspace/region,
+with managed data services in Neon:
 
 | Piece | Where | Notes |
 | --- | --- | --- |
-| Spring Boot API | Render web service `backend` | `backend/Dockerfile` |
-| React SPA + nginx | Render web service `frontend` | `frontend/Dockerfile` |
+| Spring Boot API | Render web service `backend` | `backend/Dockerfile`, **paid** `0.5c-512mb` |
+| React SPA + nginx | Render web service `frontend` | `frontend/Dockerfile`, Free plan |
 | PostgreSQL | Neon | pooled connection string |
 | Livestock photo storage | Neon Object Storage | S3-compatible bucket |
 
@@ -14,6 +14,22 @@ The frontend nginx proxies `/api/` to the backend over Render's private
 network (`http://backend:8080`), so the browser talks to a single origin and
 the refresh cookie stays `SameSite=Lax`. Keep the backend service named
 `backend`; `infrastructure/docker/nginx.conf` resolves that hostname.
+
+## Why the backend is paid
+
+Render **Free** web services *cannot receive* private network traffic. The
+frontend nginx proxy reaches the backend privately, so the backend must run on
+a paid plan (`0.5c-512mb`, $7/month). A Free service *can send* private traffic,
+so the frontend may stay Free. Without this, the frontend gets 502/504 from the
+proxy.
+
+The cheaper-looking alternative (Render Static Site + public backend) is **not
+safe on `*.onrender.com`**: `onrender.com` is a Public Suffix List entry, so
+`frontend.onrender.com` and `backend.onrender.com` are different *sites*, and a
+`SameSite=Lax` refresh cookie is not sent on cross-site fetches. It only works
+with two same-site custom domains (for example `app.example.com` and
+`api.example.com`). See
+`docs/audit/R22_RENDER_ARCHITECTURE_DECISION_REPORT.md`.
 
 ## 1. Prerequisites
 
@@ -46,11 +62,15 @@ Already set in `render.yaml`:
 - `S3_BUCKET=uploads`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION=us-east-2`,
 - `LIVESTOCK_STORAGE_TYPE=s3`, `S3_FORCE_PATH_STYLE=true`,
 - `SPRING_PROFILES_ACTIVE=prod`, `PORT=SERVER_PORT=8080`,
-- `CORS_ALLOWED_ORIGINS=https://frontend.onrender.com`.
+- `CORS_ALLOWED_ORIGINS=https://frontend.onrender.com` (update to the real URL),
+- `PASSWORD_RESET_FRONTEND_BASE_URL=https://frontend.onrender.com`,
+- `REFRESH_COOKIE_SECURE=true`, `REFRESH_COOKIE_SAME_SITE=Lax`,
+- `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health` (metrics stay closed).
 
 ## 3. Deploy
 
-1. Push the repository to the branch Render watches.
+1. Push the repository to the branch Render watches (only with the owner's
+   approval).
 2. In Render: **New > Blueprint**, select the repository. Render reads
    `render.yaml`.
 3. Enter the three secret values from the table above.
@@ -62,26 +82,22 @@ Already set in `render.yaml`:
 
 - Open the `frontend` service URL. If it is not
   `https://frontend.onrender.com` (Render can suffix the subdomain when the
-  name is taken), update `CORS_ALLOWED_ORIGINS` on the backend to the real
-  origin and redeploy. Same-origin traffic through the proxy works either
-  way, but direct cross-origin calls and CSRF checks use this value.
+  name is taken), update `CORS_ALLOWED_ORIGINS` **and**
+  `PASSWORD_RESET_FRONTEND_BASE_URL` on the backend to the real origin and
+  redeploy.
 - Optional: provision the first admin by setting `ADMIN_BOOTSTRAP_*` once,
   deploying, then setting `ADMIN_BOOTSTRAP_ENABLED=false` again.
 - Verify uploads: create a listing with a photo and confirm the object appears
   in the Neon bucket under `livestock/<listing-id>/`.
-- For a custom domain, add it to the frontend service and update
-  `CORS_ALLOWED_ORIGINS` (the refresh cookie is host-only, so keep the API
-  behind the same origin).
+- For a custom domain, add it to the frontend service and update the two origin
+  variables. Keep the API behind the same origin.
 
 ## 5. Operational notes
 
-- **Free plan (hard limit)**: Render Free web services *cannot receive private
-  network traffic*. The frontend nginx proxy talks to `backend` privately, so
-  the backend must run on a paid plan (for example `0.5c-512mb`) unless you
-  switch to a static frontend that calls the backend's public URL. Free
-  services also spin down after 15 minutes of inactivity (cold start ~1
-  minute) and share 750 instance hours per workspace per month. Do not use
-  free instances for production traffic.
+- **Free frontend plan**: the frontend web service spins down after 15 minutes
+  of inactivity (cold start ~1 minute) and shares 750 instance hours per
+  workspace per month. The backend is paid and stays warm. Upgrade the
+  frontend to `0.5c-512mb` as well ($14/month total) if cold starts matter.
 - **Storage**: photos are served only through authorized API endpoints; the
   bucket stays private. The local orphan sweeper is disabled for S3
   (`LIVESTOCK_CLEANUP_ENABLED=false`).
@@ -92,3 +108,10 @@ Already set in `render.yaml`:
   the right-most `X-Forwarded-For` hop is appended by Render's edge.
 - **Logs**: `docker logs` output goes to the Render log stream; health probes
   are exposed at `/actuator/health`.
+
+## 6. Rollback
+
+Render Dashboard → service → **Rollback** to the previous successful deploy.
+`render.yaml` changes can be reverted and re-synced. The Neon database is not
+touched by a rollback; Liquibase is forward-only, so a bad migration requires
+stopping the service and restoring a Neon branch with the owner's approval.

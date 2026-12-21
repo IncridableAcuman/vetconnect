@@ -93,9 +93,13 @@ Once running:
 
 `render.yaml` defines the Render Blueprint: a `backend` Docker web service and a
 `frontend` Docker web service (nginx proxies `/api/` to the backend over the
-private network). PostgreSQL and livestock photo storage use Neon (S3-compatible
+private network). The backend runs on the paid `0.5c-512mb` plan ($7/month)
+because Render Free web services cannot receive private traffic; the frontend
+can stay Free. PostgreSQL and livestock photo storage use Neon (S3-compatible
 object storage). See [docs/DEPLOYMENT_RENDER.md](docs/DEPLOYMENT_RENDER.md) for
-the required environment variables and step-by-step instructions.
+the required environment variables and step-by-step instructions, and
+[docs/audit/R22_RENDER_ARCHITECTURE_DECISION_REPORT.md](docs/audit/R22_RENDER_ARCHITECTURE_DECISION_REPORT.md)
+for the architecture comparison.
 
 Object storage is selected with `LIVESTOCK_STORAGE_TYPE` (`local` by default,
 `s3` for Neon) plus `S3_BUCKET` and the standard `AWS_*` variables.
