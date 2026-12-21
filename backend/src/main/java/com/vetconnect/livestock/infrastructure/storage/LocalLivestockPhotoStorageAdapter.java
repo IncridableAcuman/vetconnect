@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
@@ -34,6 +35,7 @@ import org.springframework.stereotype.Component;
  * stale binary is never silently forgotten.</p>
  */
 @Component
+@ConditionalOnProperty(prefix = "livestock.storage", name = "type", havingValue = "local", matchIfMissing = true)
 public class LocalLivestockPhotoStorageAdapter implements LivestockPhotoStoragePort {
 
     private static final Logger log = LoggerFactory.getLogger(LocalLivestockPhotoStorageAdapter.class);

@@ -32,7 +32,11 @@ spring:
     change-log: classpath:db/changelog/db.changelog-master.yaml
 
 server:
-  port: ${SERVER_PORT:8080}
+  # SERVER_PORT wins locally; Render injects PORT, so honour it as a fallback.
+  port: ${SERVER_PORT:${PORT:8080}}
+  # Behind Render's edge proxy and the frontend nginx proxy: honour
+  # X-Forwarded-Proto/Host so https origins are matched correctly.
+  forward-headers-strategy: framework
   shutdown: graceful
   tomcat:
     # Keep the connection usable long enough to return a clean 413 for over-limit uploads.
@@ -56,6 +60,15 @@ management:
       show-details: never
 
 livestock:
+  storage:
+    # local (default) keeps photos on the container filesystem; s3 stores
+    # them in an S3-compatible bucket (Neon Object Storage in production).
+    type: ${LIVESTOCK_STORAGE_TYPE:local}
+    s3:
+      bucket: ${S3_BUCKET:}
+      endpoint: ${AWS_ENDPOINT_URL_S3:}
+      region: ${AWS_REGION:us-east-2}
+      path-style: ${S3_FORCE_PATH_STYLE:true}
   storage-root: ${LIVESTOCK_STORAGE_ROOT:${java.io.tmpdir}/vetconnect-livestock-photos}
   cleanup:
     enabled: ${LIVESTOCK_CLEANUP_ENABLED:false}

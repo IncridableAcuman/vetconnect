@@ -35,6 +35,7 @@ vetconnect/
 │   └── docker/               # Reverse-proxy & container config
 ├── docs/                     # Architecture & planning documentation
 ├── docker-compose.yml
+├── render.yaml               # Render Blueprint (backend + frontend web services)
 ├── .env.example
 └── README.md
 ```
@@ -87,6 +88,17 @@ Once running:
 - Backend Health Check: `http://localhost:8080/actuator/health`
 - API Health Envelope: `http://localhost:8080/api/v1/health`
 - Uzbekistan Regions Reference: `http://localhost:8080/api/v1/locations/regions`
+
+## Deploying to Render
+
+`render.yaml` defines the Render Blueprint: a `backend` Docker web service and a
+`frontend` Docker web service (nginx proxies `/api/` to the backend over the
+private network). PostgreSQL and livestock photo storage use Neon (S3-compatible
+object storage). See [docs/DEPLOYMENT_RENDER.md](docs/DEPLOYMENT_RENDER.md) for
+the required environment variables and step-by-step instructions.
+
+Object storage is selected with `LIVESTOCK_STORAGE_TYPE` (`local` by default,
+`s3` for Neon) plus `S3_BUCKET` and the standard `AWS_*` variables.
 
 ## Local Development Setup
 

@@ -27,6 +27,7 @@ ext {
     archunitVersion = '1.3.0'
     jjwtVersion = '0.12.6'
     thumbnailatorVersion = '0.4.20'
+    awsSdkVersion = '2.61.4'
 }
 
 // No version overrides on top of the Spring Boot 4.2.0 BOM. The former
@@ -50,6 +51,19 @@ dependencies {
     implementation "io.jsonwebtoken:jjwt-api:${jjwtVersion}"
     // Image processing for EXIF stripping on upload
     implementation "net.coobird:thumbnailator:${thumbnailatorVersion}"
+    // S3-compatible object storage (Neon Object Storage in production).
+    // The version is pinned here because the Spring Boot BOM does not manage
+    // the AWS SDK for Java v2.
+    implementation platform("software.amazon.awssdk:bom:${awsSdkVersion}")
+    implementation('software.amazon.awssdk:s3') {
+        // Do not leak AWS's HTTP clients onto the application classpath:
+        // Spring's RestClient auto-detects Apache HttpClient 5, and the Netty
+        // async client changes test/runtime behaviour. URLConnection is enough
+        // for the 5 MB photo objects handled here.
+        exclude group: 'software.amazon.awssdk', module: 'apache5-client'
+        exclude group: 'software.amazon.awssdk', module: 'netty-nio-client'
+    }
+    implementation 'software.amazon.awssdk:url-connection-client'
 
     runtimeOnly 'org.postgresql:postgresql'
     runtimeOnly "io.jsonwebtoken:jjwt-impl:${jjwtVersion}"
